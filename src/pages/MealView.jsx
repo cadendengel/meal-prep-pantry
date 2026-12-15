@@ -156,6 +156,7 @@ function MealView({ user, onLogout, targets }) {
           {meal.servingSize != null && (
             <div className="info-item">
               <strong>Serving Size:</strong> {meal.servingSize} {meal.servingUnit}
+              {meal.servingSizeUsesDensity === true && ' (converted using density)'}
             </div>
           )}
           <div className="info-item">
