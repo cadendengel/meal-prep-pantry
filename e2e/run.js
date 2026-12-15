@@ -16,6 +16,7 @@
 
 import { spawn } from 'node:child_process';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 
 const PORT = Number(process.env.E2E_PORT) || 3210;
@@ -141,7 +142,7 @@ async function main() {
   log(`starting Vite with the API emulator on port ${PORT}`);
   vite = spawn(
     process.execPath,
-    [new URL('../node_modules/vite/bin/vite.js', import.meta.url).pathname, '--config', 'vite.config.e2e.js'],
+    [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url)), '--config', 'vite.config.e2e.js'],
     { env, stdio: ['ignore', 'pipe', 'pipe'] }
   );
 
@@ -173,7 +174,7 @@ async function main() {
 
   const playwright = spawn(
     process.execPath,
-    [new URL('../node_modules/@playwright/test/cli.js', import.meta.url).pathname, 'test', ...process.argv.slice(2)],
+    [fileURLToPath(new URL('../node_modules/@playwright/test/cli.js', import.meta.url)), 'test', ...process.argv.slice(2)],
     { env: { ...env, E2E_BASE_URL: BASE_URL }, stdio: 'inherit' }
   );
 
