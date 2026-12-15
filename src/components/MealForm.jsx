@@ -49,6 +49,7 @@ function fromPantry(item) {
     servingsUsed: null,
     price: item.price ?? null,
     notes: item.notes || '',
+    density: item.density ?? null,
   };
 }
 

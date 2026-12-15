@@ -13,8 +13,21 @@ const EMPTY = {
   name: '', brand: '', barcode: '',
   servingSizeQuantity: '', servingSizeUnit: 'g', servingsPerContainer: '',
   caloriesPerServing: '', proteinPerServing: '', carbsPerServing: '', fatPerServing: '',
-  price: '', productUrl: '', notes: '',
+  price: '', productUrl: '', notes: '', cupWeight: '',
 };
+
+// Density is typed as the weight of 1 US cup, and stored in grams per millilitre.
+const ML_PER_CUP = 236.5882365;
+
+function hasDensity(density) {
+  return density !== null && density !== undefined && density !== ''
+    && Number.isFinite(Number(density)) && Number(density) > 0;
+}
+
+/** Grams in 1 cup for a stored density, to 1 decimal, or '' when there is none. */
+function cupWeightFromDensity(density) {
+  return hasDensity(density) ? String(Math.round(Number(density) * ML_PER_CUP * 10) / 10) : '';
+}
 
 const NUMERIC_FIELDS = [
   ['servingSizeQuantity', 'Serving size', '0.1'],
@@ -72,6 +85,7 @@ function Pantry({ user, onLogout }) {
       proteinPerServing: found.proteinPerServing ?? prev.proteinPerServing,
       carbsPerServing: found.carbsPerServing ?? prev.carbsPerServing,
       fatPerServing: found.fatPerServing ?? prev.fatPerServing,
+      cupWeight: hasDensity(found.density) ? cupWeightFromDensity(found.density) : prev.cupWeight,
     }));
   };
 
@@ -80,6 +94,7 @@ function Pantry({ user, onLogout }) {
     setForm({
       ...EMPTY,
       ...Object.fromEntries(Object.entries(item).map(([k, v]) => [k, v ?? ''])),
+      cupWeight: cupWeightFromDensity(item.density),
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -98,14 +113,20 @@ function Pantry({ user, onLogout }) {
       return;
     }
 
+    const { cupWeight, ...fields } = form;
+    const payload = {
+      ...fields,
+      density: String(cupWeight).trim() === '' ? null : Number(cupWeight) / ML_PER_CUP,
+    };
+
     setSaving(true);
     try {
       if (editingId) {
-        const updated = await updatePantryIngredient(editingId, form);
+        const updated = await updatePantryIngredient(editingId, payload);
         setItems((current) => current.map((i) => (i.id === editingId ? updated : i)));
         toast.success(`Updated ${updated.name}.`);
       } else {
-        const created = await createPantryIngredient(form);
+        const created = await createPantryIngredient(payload);
         setItems((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
         toast.success(`Saved ${created.name} to the pantry.`);
       }
@@ -226,6 +247,17 @@ function Pantry({ user, onLogout }) {
 
             <div className="form-row form-row-1">
               <div className="form-group">
+                <label htmlFor="pantry-cupWeight">Weight of 1 cup (g)</label>
+                <input id="pantry-cupWeight" type="number" min="0" step="any"
+                  value={form.cupWeight}
+                  onChange={(e) => setField('cupWeight', e.target.value)}
+                  onWheel={(e) => e.currentTarget.blur()} />
+                <span className="field-hint">Lets grams and cups of this ingredient convert. Leave empty if unknown.</span>
+              </div>
+            </div>
+
+            <div className="form-row form-row-1">
+              <div className="form-group">
                 <label htmlFor="pantry-notes">Notes</label>
                 <input id="pantry-notes" type="text" value={form.notes}
                   onChange={(e) => setField('notes', e.target.value)} />
@@ -276,6 +308,7 @@ function Pantry({ user, onLogout }) {
                     <span>per {item.servingSizeQuantity} {item.servingSizeUnit}</span>
                   )}
                   {item.price != null && <span>${Number(item.price).toFixed(2)} per container</span>}
+                  {hasDensity(item.density) && <span>1 cup ≈ {cupWeightFromDensity(item.density)} g</span>}
                 </div>
                 <div className="meal-actions">
                   <button onClick={() => startEdit(item)} className="btn btn-secondary">Edit</button>
