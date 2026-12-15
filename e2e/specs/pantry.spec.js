@@ -239,6 +239,17 @@ test.describe('pantry', () => {
       expect(meals[0].ingredients[0].density).toBe(0.5283);
     });
 
+    test('shows the cup weight on a meal ingredient added from the pantry', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Sugar', density: 0.5 });
+      await page.goto('/meal/new');
+      await page.getByRole('button', { name: 'Add from pantry' }).click();
+      await page.getByRole('checkbox').first().check();
+      await page.getByRole('button', { name: /Add 1 to meal/ }).click();
+      await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('118.3');
+    });
+
     test('fits a phone', async ({ signedInPage: page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto('/pantry');
