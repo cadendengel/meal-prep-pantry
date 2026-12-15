@@ -23,6 +23,7 @@ function blankIngredient() {
     servingsUsed: null,
     price: null,
     notes: '',
+    density: null,
   };
 }
 
