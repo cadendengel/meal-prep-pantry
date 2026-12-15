@@ -221,6 +221,9 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
                 <span key={unit}>{formatQuantity(amount, unit)}</span>
               ))}
             </div>
+            {servingSizeCalc.usesDensity && (
+              <span className="field-hint">converted using density</span>
+            )}
             {servingSizeCalc.hasMultipleUnits && (
               <span className="field-hint">
                 This meal mixes units that cannot convert into each other, so each is shown separately.

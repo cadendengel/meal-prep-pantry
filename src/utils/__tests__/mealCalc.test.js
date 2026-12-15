@@ -105,6 +105,51 @@ describe('calculateMealServingSize', () => {
   it('returns null for a non-array ingredient list', () => {
     expect(calculateMealServingSize(undefined, 2)).toBeNull();
   });
+  describe('with densities', () => {
+    const rice = { servingSizeQuantity: 100, servingSizeUnit: 'g', servingsUsed: 2 };
+    const milk = { servingSizeQuantity: 1, servingSizeUnit: 'cup', servingsUsed: 1 };
+
+    it('converts a volume amount with a density into grams when the meal has mass', () => {
+      const result = calculateMealServingSize([rice, { ...milk, density: 1 }], 2);
+      expect(Object.keys(result.perServing)).toEqual(['g']);
+      expect(result.perServing.g).toBeCloseTo(218.29, 2);
+      expect(result.usesDensity).toBe(true);
+      expect(result.hasMultipleUnits).toBe(false);
+    });
+
+    it('keeps the old result, with no usesDensity key, when there is no density', () => {
+      const result = calculateMealServingSize([rice, milk], 2);
+      expect(result).toEqual({
+        totals: { g: 200, cup: 1 },
+        perServing: { g: 100, cup: 0.5 },
+        hasMultipleUnits: true,
+      });
+      expect('usesDensity' in result).toBe(false);
+    });
+
+    it('leaves an all-volume meal in volume even with a density', () => {
+      const result = calculateMealServingSize([{ ...milk, density: 1 }], 2);
+      expect(result).toEqual({ totals: { cup: 1 }, perServing: { cup: 0.5 }, hasMultipleUnits: false });
+      expect('usesDensity' in result).toBe(false);
+    });
+
+    it('does not convert with a density that is not a number', () => {
+      const result = calculateMealServingSize([rice, { ...milk, density: '1' }], 2);
+      expect(result.totals).toEqual({ g: 200, cup: 1 });
+      expect('usesDensity' in result).toBe(false);
+    });
+
+    it('puts converted volume into g, leaving another mass unit separate', () => {
+      const result = calculateMealServingSize(
+        [{ servingSizeQuantity: 2, servingSizeUnit: 'oz', servingsUsed: 1 }, { ...milk, density: 1 }],
+        1
+      );
+      expect(Object.keys(result.totals)).toEqual(['oz', 'g']);
+      expect(result.totals.g).toBeCloseTo(236.59, 2);
+      expect(result.usesDensity).toBe(true);
+      expect(result.hasMultipleUnits).toBe(true);
+    });
+  });
 });
 
 describe('isSafeHttpUrl', () => {
