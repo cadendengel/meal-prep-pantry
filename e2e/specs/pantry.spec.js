@@ -1,4 +1,4 @@
-import { test, expect, seedPantryItem, PANTRY_ITEM, fillAndSettle } from '../fixtures.js';
+import { test, expect, seedPantryItem, PANTRY_ITEM, OFF_PRODUCT, fillAndSettle } from '../fixtures.js';
 
 test.describe('pantry', () => {
   test('saves an ingredient and lists it', async ({ signedInPage: page }) => {
@@ -115,5 +115,143 @@ test.describe('pantry', () => {
     await page.goto('/pantry');
     await expect(page.getByText('Nothing saved yet')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Private Item' })).toHaveCount(0);
+  });
+  test.describe('density (weight of 1 cup)', () => {
+    const auth = (token) => ({ headers: { authorization: `Bearer ${token}` } });
+    const pantryList = async (api, token) =>
+      (await (await api.get('/api/ingredients', auth(token))).json()).ingredients;
+    const card = (page, name) => page.locator('.meal-card').filter({
+      has: page.getByRole('heading', { name, exact: true }),
+    });
+
+    test('saves a typed cup weight, shows it, and edits or clears it', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await page.goto('/pantry');
+      const cupField = page.getByLabel('Weight of 1 cup (g)');
+      await expect(page.getByText('Lets grams and cups of this ingredient convert. Leave empty if unknown.')).toBeVisible();
+
+      await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Flour');
+      await fillAndSettle(cupField, '125');
+      await page.getByRole('button', { name: 'Add to pantry' }).click();
+      await expect(page.getByText(/Saved Flour/)).toBeVisible();
+      await expect(card(page, 'Flour')).toContainText('1 cup ≈ 125 g');
+
+      let [saved] = await pantryList(api, account.token);
+      expect(saved.density).toBeCloseTo(0.5283, 4);
+      expect(saved).not.toHaveProperty('cupWeight');
+
+      await card(page, 'Flour').getByRole('button', { name: 'Edit' }).click();
+      await expect(cupField).toHaveValue('125');
+
+      await fillAndSettle(cupField, '120');
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await expect(page.getByText(/Updated Flour/)).toBeVisible();
+      await expect(card(page, 'Flour')).toContainText('1 cup ≈ 120 g');
+
+      await card(page, 'Flour').getByRole('button', { name: 'Edit' }).click();
+      await expect(cupField).toHaveValue('120');
+      await fillAndSettle(cupField, '');
+      const save = page.waitForResponse((r) => r.url().includes('/api/ingredient') && r.request().method() === 'PUT');
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      expect((await save).status()).toBe(200);
+      await expect(card(page, 'Flour')).not.toContainText('1 cup ≈');
+      [saved] = await pantryList(api, account.token);
+      expect(saved.density).toBeNull();
+    });
+
+    test('opens and saves an item saved before densities existed', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token);
+      await page.goto('/pantry');
+      await expect(card(page, PANTRY_ITEM.name)).toBeVisible();
+      await expect(card(page, PANTRY_ITEM.name)).not.toContainText('1 cup ≈');
+
+      await page.getByRole('button', { name: 'Edit' }).click();
+      await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('');
+      await fillAndSettle(page.getByLabel('Calories'), '200');
+      const save = page.waitForResponse((r) => r.url().includes('/api/ingredient') && r.request().method() === 'PUT');
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      const response = await save;
+      expect(response.status()).toBe(200);
+      expect((await response.json()).ingredient.density).toBeNull();
+      await expect(card(page, PANTRY_ITEM.name)).not.toContainText('1 cup ≈');
+    });
+
+    test('refuses a negative cup weight and names the field', async ({ signedInPage: page, api, account }) => {
+      await page.goto('/pantry');
+      await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Negative');
+      await fillAndSettle(page.getByLabel('Weight of 1 cup (g)'), '-5');
+      await page.getByRole('button', { name: 'Add to pantry' }).click();
+      await expect(page.locator('.toast-error')).toContainText('Weight of 1 cup (g)');
+      expect(await pantryList(api, account.token)).toEqual([]);
+    });
+
+    test('fills the cup weight from the barcode lookup', async ({ signedInPage: page }) => {
+      await page.route('**/world.openfoodfacts.org/**', (route) => route.fulfill({
+        json: {
+          status: 1,
+          product: {
+            ...OFF_PRODUCT.product,
+            code: '8888888888888',
+            product_name: 'E2E Stub Milk',
+            serving_size: '1 cup (240 ml)',
+            serving_quantity: 228,
+            serving_quantity_unit: 'g',
+          },
+        },
+      }));
+      await page.goto('/pantry');
+      await fillAndSettle(page.getByLabel('Barcode').first(), '8888888888888');
+      await page.getByRole('button', { name: 'Look up' }).click();
+      await expect(page.getByText(/Found E2E Stub Milk/)).toBeVisible();
+      await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('224.8');
+    });
+
+    test('leaves the cup weight empty when the lookup has no density', async ({ signedInPage: page }) => {
+      await page.goto('/pantry');
+      await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
+      await page.getByRole('button', { name: 'Look up' }).click();
+      await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
+      await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('');
+    });
+
+    test('copies the density into a meal ingredient added from the pantry', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Flour', density: 0.5283 });
+      await page.goto('/meal/new');
+      await fillAndSettle(page.getByLabel('Meal Name'), 'Density Meal');
+      await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
+      await page.getByRole('button', { name: 'Add from pantry' }).click();
+      await page.getByRole('checkbox').first().check();
+      await page.getByRole('button', { name: /Add 1 to meal/ }).click();
+      await fillAndSettle(page.getByLabel('Amount used (g)'), '50');
+
+      const saveRequest = page.waitForResponse(
+        (r) => r.url().includes('/api/meals') && r.request().method() === 'POST'
+      );
+      await page.getByRole('button', { name: 'Save Meal' }).click();
+      expect((await saveRequest).status()).toBe(201);
+
+      const { meals } = await (await api.get('/api/meals', auth(account.token))).json();
+      expect(meals[0].ingredients[0].density).toBe(0.5283);
+    });
+
+    test('fits a phone', async ({ signedInPage: page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/pantry');
+      const label = page.locator('label[for="pantry-cupWeight"]');
+      const field = page.getByLabel('Weight of 1 cup (g)');
+      await field.scrollIntoViewIfNeeded();
+      for (const el of [label, field]) {
+        const box = await el.boundingBox();
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(390);
+      }
+      const widths = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+      expect(widths[0]).toBe(widths[1]);
+    });
   });
 });
