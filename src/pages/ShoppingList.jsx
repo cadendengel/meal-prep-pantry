@@ -5,7 +5,7 @@ import { useToast } from '../components/Toast.jsx';
 import { getMeals } from '../utils/api.js';
 import { getStoreFromUrl } from '../utils/nutritionParser.js';
 import { isSafeHttpUrl } from '../utils/mealCalc.js';
-import { sumQuantities, formatQuantity } from '../utils/units.js';
+import { sumQuantities, formatQuantity, isValidDensity } from '../utils/units.js';
 import { downloadText, datedFilename } from '../utils/exportData.js';
 
 const UNGROUPED = 'Other / no link';
@@ -14,8 +14,9 @@ const UNGROUPED = 'Other / no link';
  * Combine the ingredients of the chosen meals into one list per store.
  *
  * Quantities of the same ingredient add up, converting between units of
- * one dimension. Mass and volume stay separate, since converting between
- * them needs a density the app does not hold.
+ * one dimension. Mass and volume combine into one total only when one of
+ * that ingredient's entries carries a density (the first valid one found
+ * wins); without one they stay separate.
  */
 function buildList(meals, selectedIds) {
   const chosen = meals.filter((m) => selectedIds.has(m.id));
@@ -33,6 +34,7 @@ function buildList(meals, selectedIds) {
           store: getStoreFromUrl(ingredient.productUrl) || UNGROUPED,
           productUrl: isSafeHttpUrl(ingredient.productUrl) ? ingredient.productUrl : null,
           quantities: [],
+          density: null,
           cost: 0,
           meals: new Set(),
         });
@@ -40,6 +42,9 @@ function buildList(meals, selectedIds) {
 
       const entry = byKey.get(key);
       entry.meals.add(meal.name);
+      if (entry.density === null && isValidDensity(ingredient.density)) {
+        entry.density = ingredient.density;
+      }
 
       const servings = Number(ingredient.servingsUsed) || 0;
       const sizeQty = Number(ingredient.servingSizeQuantity) || 0;
@@ -59,11 +64,12 @@ function buildList(meals, selectedIds) {
 
   const byStore = new Map();
   for (const entry of byKey.values()) {
-    const totals = sumQuantities(entry.quantities);
+    const totals = sumQuantities(entry.quantities, { density: entry.density });
     const row = {
       ...entry,
       meals: Array.from(entry.meals),
       totals: totals.map((t) => formatQuantity(t.quantity, t.unit)).join(' + '),
+      convertedWithDensity: totals.some((t) => t.convertedWithDensity === true),
     };
     if (!byStore.has(entry.store)) byStore.set(entry.store, []);
     byStore.get(entry.store).push(row);
@@ -134,7 +140,8 @@ function ShoppingList({ user, onLogout }) {
     for (const group of groups) {
       lines.push(`## ${group.store}`);
       for (const row of group.rows) {
-        lines.push(`- ${row.name}${row.totals ? ` — ${row.totals}` : ''}${row.cost > 0 ? ` ($${row.cost.toFixed(2)})` : ''}`);
+        const note = row.convertedWithDensity ? ' (converted using density)' : '';
+        lines.push(`- ${row.name}${row.totals ? ` — ${row.totals}${note}` : ''}${row.cost > 0 ? ` ($${row.cost.toFixed(2)})` : ''}`);
       }
       lines.push('');
     }
@@ -213,6 +220,9 @@ function ShoppingList({ user, onLogout }) {
                             <span className="picker-name">
                               {row.name}
                               {row.totals && <span className="shopping-qty"> — {row.totals}</span>}
+                              {row.totals && row.convertedWithDensity && (
+                                <span className="density-note"> · converted using density</span>
+                              )}
                             </span>
                             <span className="picker-macros">
                               {row.cost > 0 && `$${row.cost.toFixed(2)} · `}

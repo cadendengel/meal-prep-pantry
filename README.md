@@ -10,7 +10,7 @@ A cloud-based meal builder. It tracks meals, ingredients and macros, with links 
 - Automatic macro totals (calories, protein, carbs, fat), per meal and per serving
 - Daily macro targets, with each meal shown as a share of them
 - Shopping list across several meals, grouped by store, with combined quantities
-- Unit conversion within mass and within volume
+- Unit conversion within mass and within volume, and between them for ingredients with a density
 - Recipe scaling and meal duplication
 - Amount entry in grams or in servings, each deriving the other
 - Cost tracking, both store cost and the portion actually used
@@ -270,8 +270,8 @@ meal-prep-pantry/
 ## Known limitations
 
 - Ingredient prices are stored as floating-point numbers. Cost totals can drift by a fraction of a cent.
-- Quantities convert within mass and within volume, but not between them. That needs a
-  density the app does not store, so a meal mixing grams and cups reports each separately.
+- Mass and volume convert into each other only for ingredients that have a density. Meals
+  and pantry items without one still show grams and cups separately.
 - Login throttling and reset throttling are per serverless instance. See `lib/rateLimit.js`.
 - Open Food Facts coverage is good for packaged groceries and thin for fresh produce.
 - Gmail caps a free account near 500 recipients per day. Password resets sit far below that, but it is not a bulk sending path.

@@ -181,3 +181,118 @@ test.describe('shopping list', () => {
     expect(await page.locator('a[href^="javascript:"]').count()).toBe(0);
   });
 });
+
+/**
+ * Seed Meal One (Flour, 2 x 100 g) and Meal Two (Flour, 1 x 1 cup), each
+ * with its own density (undefined leaves the field off).
+ */
+async function seedFlourMeals(api, token, densityOne, densityTwo) {
+  const flour = (overrides, density) => ingredient({
+    name: 'Flour', ...overrides, ...(density === undefined ? {} : { density }),
+  });
+  // The meal list comes back newest first, so Meal Two is seeded first to
+  // put Meal One (the grams) first and read '200 g + 1 cup'.
+  await seedMeal(api, token, {
+    name: 'Meal Two',
+    ingredients: [flour({ servingSizeQuantity: 1, servingSizeUnit: 'cup', servingsUsed: 1 }, densityTwo)],
+  });
+  await seedMeal(api, token, {
+    name: 'Meal One',
+    ingredients: [flour({ servingSizeQuantity: 100, servingSizeUnit: 'g', servingsUsed: 2 }, densityOne)],
+  });
+}
+
+/** Open the shopping list and select every meal. */
+async function selectAllMeals(page, count) {
+  await page.goto('/shopping-list');
+  const boxes = page.locator('.picker-list input[type="checkbox"]');
+  await expect(boxes).toHaveCount(count);
+  for (const box of await boxes.all()) {
+    await box.check();
+  }
+}
+
+test.describe('shopping list with densities', () => {
+  test('grams in one meal and cups in another make one line', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedFlourMeals(api, account.token, 0.5, 0.5);
+    await selectAllMeals(page, 2);
+
+    // 200 g + 236.588 ml x 0.5 g/ml = 318.29 g.
+    const row = page.locator('.shopping-item', { hasText: 'Flour' });
+    await expect(row).toHaveCount(1);
+    await expect(row.locator('.shopping-qty')).toHaveText(' — 318.29 g');
+    await expect(row.locator('.density-note')).toHaveText(/converted using density/);
+    await expect(row).toContainText('Meal One');
+    await expect(row).toContainText('Meal Two');
+  });
+
+  test("one meal's density is enough", async ({ signedInPage: page, api, account }) => {
+    await seedFlourMeals(api, account.token, undefined, 0.5);
+    await selectAllMeals(page, 2);
+
+    const row = page.locator('.shopping-item', { hasText: 'Flour' });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('318.29 g');
+    await expect(row.locator('.density-note')).toHaveText(/converted using density/);
+  });
+
+  test('without a density grams and cups stay separate', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedFlourMeals(api, account.token, undefined, undefined);
+    await selectAllMeals(page, 2);
+
+    const row = page.locator('.shopping-item', { hasText: 'Flour' });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('200 g + 1 cup');
+    await expect(row).not.toContainText('converted using density');
+    await expect(row.locator('.density-note')).toHaveCount(0);
+  });
+
+  test('the downloaded list carries the marker', async ({ signedInPage: page, api, account }) => {
+    await seedFlourMeals(api, account.token, 0.5, 0.5);
+    await selectAllMeals(page, 2);
+    await expect(page.locator('.shopping-item', { hasText: 'Flour' })).toContainText('318.29 g');
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download list' }).click();
+    const download = await downloadPromise;
+
+    const stream = await download.createReadStream();
+    const content = await new Promise((resolve, reject) => {
+      let text = '';
+      stream.on('data', (c) => { text += c; });
+      stream.on('end', () => resolve(text));
+      stream.on('error', reject);
+    });
+
+    expect(content.split('\n')).toContain('- Flour — 318.29 g (converted using density) ($1.50)');
+    expect(content).toContain('- Flour — 318.29 g (converted using density)');
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test('the marked row fits without scrolling sideways', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedFlourMeals(api, account.token, 0.5, 0.5);
+      await selectAllMeals(page, 2);
+
+      const row = page.locator('.shopping-item', { hasText: 'Flour' });
+      await expect(row).toContainText('318.29 g');
+      const note = row.locator('.density-note');
+      // Centre it, so it does not sit on the bottom edge of the viewport.
+      await note.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await expect(note).toBeInViewport({ ratio: 1 });
+
+      const overflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(overflow.scrollWidth).toBe(overflow.innerWidth);
+    });
+  });
+});
