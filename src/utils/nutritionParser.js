@@ -5,6 +5,8 @@
  * Handles various nutrition label formats and text variations.
  */
 
+import { densityFromServing } from './units.js';
+
 /**
  * Extract store name from URL
  * @param {string} url - Product URL
@@ -147,6 +149,7 @@ export function parseNutritionLabel(text) {
     protein: null,
     carbs: null,
     fat: null,
+    density: null,
   };
 
   // Normalize text: convert to lowercase, remove extra spaces
@@ -166,6 +169,7 @@ export function parseNutritionLabel(text) {
       const parsedServing = parseServingSizeComponents(result.servingSize);
       result.servingSizeQuantity = parsedServing.quantity;
       result.servingSizeUnit = parsedServing.unit;
+      result.density = densityFromServing(result.servingSize) ?? null;
       break;
     }
   }
