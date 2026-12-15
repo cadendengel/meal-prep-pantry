@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "test:e2e": "node e2e/run.js",
     "test:e2e:ui": "node e2e/run.js --ui",
-    "test:all": "vitest run && node e2e/run.js"
+    "test:all": "vitest run && node e2e/run.js",
+    "serve:qa": "node e2e/serve.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
