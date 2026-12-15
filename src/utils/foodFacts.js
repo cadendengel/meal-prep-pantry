@@ -10,8 +10,10 @@
  * the rest of the app works in servings.
  */
 
+import { densityFromServing, servingAmounts, isPlausibleDensity } from './units.js';
+
 const ENDPOINT = 'https://world.openfoodfacts.org/api/v2/product';
-const FIELDS = 'product_name,brands,serving_size,serving_quantity,quantity,nutriments,code';
+export const FIELDS = 'product_name,brands,serving_size,serving_quantity,quantity,nutriments,code,serving_quantity_unit';
 
 /**
  * Report whether a string looks like a product barcode.
@@ -53,6 +55,31 @@ export function parseServingSize(text) {
 }
 
 /**
+ * Work out a density in grams per millilitre from a product's serving data.
+ *
+ * The serving_size string comes first ("1 cup (240g)"). When it gives only
+ * a volume, a serving_quantity measured in grams completes it.
+ *
+ * @param {object} product - Product node from the API
+ * @returns {number | null} Density rounded to 4 decimals, or null
+ */
+function productDensity(product) {
+  let density = densityFromServing(product?.serving_size);
+
+  if (density === null) {
+    const { millilitres } = servingAmounts(product?.serving_size);
+    const grams = Number(product?.serving_quantity);
+    const unit = String(product?.serving_quantity_unit ?? '').trim().toLowerCase();
+    if (millilitres > 0 && unit === 'g' && grams > 0) {
+      const candidate = grams / millilitres;
+      if (isPlausibleDensity(candidate)) density = candidate;
+    }
+  }
+
+  return density === null ? null : Math.round(density * 1e4) / 1e4;
+}
+
+/**
  * Convert an Open Food Facts product into the app's ingredient shape.
  *
  * @param {object} product - Product node from the API
@@ -90,6 +117,7 @@ export function toIngredient(product) {
     carbsPerServing: pick('carbohydrates_serving', 'carbohydrates_100g'),
     fatPerServing: pick('fat_serving', 'fat_100g'),
     perServingSource: hasServingValues ? 'serving' : '100g',
+    density: productDensity(product),
   };
 }
 

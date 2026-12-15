@@ -162,3 +162,24 @@ describe('formatNutritionSummary', () => {
     expect(formatNutritionSummary(parseNutritionLabel('nothing here'))).toBe('');
   });
 });
+
+describe('parseNutritionLabel density', () => {
+  it('reads a density from a serving size with a volume and a weight', () => {
+    const result = parseNutritionLabel('Serving size 1 cup (240g)\nCalories 150');
+    expect(result.density).toBeCloseTo(1.0144, 4);
+    expect(result.servingSizeUnit).toBe('cup');
+  });
+
+  it('reads it from the full label', () => {
+    expect(parseNutritionLabel(FULL_LABEL).density).toBeCloseTo(1.0144, 4);
+  });
+
+  it('is null when the serving size has no weight and volume pair', () => {
+    expect(parseNutritionLabel('Serving size 2 slices\nCalories 150').density).toBeNull();
+    expect(parseNutritionLabel('Serving size 55 g\nCalories 150').density).toBeNull();
+  });
+
+  it('is null when there is no serving size at all', () => {
+    expect(parseNutritionLabel('Calories 150').density).toBeNull();
+  });
+});
