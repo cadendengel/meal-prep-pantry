@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isPlausibleBarcode, parseServingSize, toIngredient } from '../foodFacts.js';
+import { isPlausibleBarcode, parseServingSize, toIngredient, FIELDS } from '../foodFacts.js';
 
 describe('isPlausibleBarcode', () => {
   it('accepts 8 to 14 digits', () => {
@@ -78,5 +78,54 @@ describe('toIngredient', () => {
   it('tolerates a completely empty product', () => {
     expect(() => toIngredient({})).not.toThrow();
     expect(toIngredient({}).name).toBe('');
+  });
+});
+
+describe('toIngredient density', () => {
+  const perServing = { 'energy-kcal_serving': 120, proteins_serving: 8, carbohydrates_serving: 12, fat_serving: 5 };
+
+  it('asks Open Food Facts for serving_quantity_unit', () => {
+    expect(FIELDS.split(',')).toContain('serving_quantity_unit');
+  });
+
+  it('uses serving_quantity grams over a volume-only serving size', () => {
+    const result = toIngredient({
+      product_name: 'Milk', serving_size: '1 cup (240 ml)', serving_quantity: 228,
+      serving_quantity_unit: 'g', nutriments: perServing,
+    });
+    expect(result.density).toBe(0.95);
+  });
+
+  it('reads the density from the serving size string first, rounded to 4 decimals', () => {
+    const result = toIngredient({ product_name: 'Yogurt', serving_size: '1 cup (240g)', nutriments: perServing });
+    expect(result.density).toBe(1.0144);
+  });
+
+  it('is null for a weight-only serving size', () => {
+    expect(toIngredient({ product_name: 'Oats', serving_size: '40 g', serving_quantity: 40, serving_quantity_unit: 'g', nutriments: perServing }).density).toBeNull();
+  });
+
+  it('is null when serving_quantity is not in grams', () => {
+    expect(toIngredient({ product_name: 'Juice', serving_size: '1 cup (240 ml)', serving_quantity: 240, serving_quantity_unit: 'ml', nutriments: perServing }).density).toBeNull();
+  });
+
+  it('is null when the fallback is implausible', () => {
+    expect(toIngredient({ product_name: 'Odd', serving_size: '1 tsp', serving_quantity: 500, serving_quantity_unit: 'g', nutriments: perServing }).density).toBeNull();
+  });
+
+  it('is null for an empty product', () => {
+    expect(toIngredient({}).density).toBeNull();
+  });
+
+  it('leaves the other fields as they were', () => {
+    const result = toIngredient({
+      product_name: 'Greek Yogurt', brands: 'Chobani, Inc', code: '123', serving_size: '170 g',
+      nutriments: { 'energy-kcal_serving': 120, proteins_serving: 16, carbohydrates_serving: 7, fat_serving: 0 },
+    });
+    expect(result).toEqual({
+      name: 'Greek Yogurt', brand: 'Chobani', barcode: '123', servingSizeQuantity: 170, servingSizeUnit: 'g',
+      caloriesPerServing: 120, proteinPerServing: 16, carbsPerServing: 7, fatPerServing: 0,
+      perServingSource: 'serving', density: null,
+    });
   });
 });
