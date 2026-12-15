@@ -289,3 +289,11 @@ meal-prep-pantry/
 ## License
 
 For personal use. Modify and adapt as you need.
+
+## Run it for QA
+
+`npm ci`, then `npm run serve:qa`. It serves the app at http://localhost:3210 with the
+real API handlers and an empty in-memory MongoDB, and stays up until stopped. Register any
+account with an `.invalid` email address. No mail is sent: password reset links are printed
+to the server console. Set `E2E_PORT` to use another port. Unit tests: `npm test`. Browser
+tests: `npm run test:e2e` (they start their own server).
