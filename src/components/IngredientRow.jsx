@@ -51,6 +51,9 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
     if (nutritionData.protein !== null) updated.proteinPerServing = nutritionData.protein;
     if (nutritionData.carbs !== null) updated.carbsPerServing = nutritionData.carbs;
     if (nutritionData.fat !== null) updated.fatPerServing = nutritionData.fat;
+    // Only a label stating both a volume and a weight, such as
+    // "1 cup (240g)", yields a density. Otherwise keep what is there.
+    if (nutritionData.density !== null && nutritionData.density !== undefined) updated.density = nutritionData.density;
 
     onUpdate(ingredient.id, updated);
     toast.success(`Filled in: ${formatNutritionSummary(nutritionData).replace(/\n/g, ' · ')}. Check the values.`);
@@ -68,6 +71,8 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
       carbsPerServing: found.carbsPerServing ?? ingredient.carbsPerServing,
       fatPerServing: found.fatPerServing ?? ingredient.fatPerServing,
       barcode: found.barcode || ingredient.barcode || '',
+      // `?? null` so a row saved before densities existed never gets undefined.
+      density: found.density ?? ingredient.density ?? null,
     });
   };
 
