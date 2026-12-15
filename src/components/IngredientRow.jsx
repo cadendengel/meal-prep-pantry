@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { createWorker } from 'tesseract.js';
 import { parseNutritionLabel, hasValidNutritionData, formatNutritionSummary } from '../utils/nutritionParser.js';
 import { calculateIngredientTotals, isSafeHttpUrl } from '../utils/mealCalc.js';
-import { listUnits, isCountUnit, isValidDensity } from '../utils/units.js';
+import {
+  listUnits, isCountUnit, isValidDensity, convert, dimensionOf, MASS, VOLUME,
+} from '../utils/units.js';
 import { createPantryIngredient } from '../utils/api.js';
 import { useToast } from './Toast.jsx';
 import BarcodeLookup from './BarcodeLookup.jsx';
@@ -18,6 +20,9 @@ const MACRO_FIELDS = [
 // but a label states grams per cup, so the field is shown that way.
 const ML_PER_CUP = 236.5882365;
 
+const isMassOrVolume = (u) => dimensionOf(u) === MASS || dimensionOf(u) === VOLUME;
+const MASS_VOLUME_UNITS = listUnits().filter(isMassOrVolume);
+
 function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded = false }) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [isProcessingOCR, setIsProcessingOCR] = useState(false);
@@ -25,6 +30,8 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
   const [isDragging, setIsDragging] = useState(false);
   const [macroTextInput, setMacroTextInput] = useState('');
   const [savingToPantry, setSavingToPantry] = useState(false);
+  // Display only: servingsUsed stays the one stored quantity.
+  const [amountUnitChoice, setAmountUnitChoice] = useState(null);
   const toast = useToast();
 
   // Field ids must be unique per row, so labels bind to the right input.
@@ -197,9 +204,15 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
   const unit = ingredient.servingSizeUnit || 'serving';
   const canUseAmount = sizeQuantity > 0 && !isCountUnit(unit);
   const servingsUsed = Number(ingredient.servingsUsed) || 0;
+  // With a density, a weight or volume serving can be entered in any
+  // weight or volume unit. Until the user picks one, follow the serving unit.
+  const canChooseUnit = canUseAmount && density !== null && isMassOrVolume(unit);
+  const amountUnit = canChooseUnit && MASS_VOLUME_UNITS.includes(amountUnitChoice) ? amountUnitChoice : unit;
+  const servingAmount = servingsUsed * sizeQuantity;
   const amountUsed = canUseAmount && ingredient.servingsUsed !== null && ingredient.servingsUsed !== undefined
-    ? Number((servingsUsed * sizeQuantity).toFixed(2))
+    ? Number((canChooseUnit ? convert(servingAmount, unit, amountUnit, density) : servingAmount).toFixed(2))
     : '';
+  const otherUnit = dimensionOf(unit) === VOLUME ? 'g' : 'ml';
 
   const handleAmountChange = (value) => {
     if (value === '') {
@@ -208,7 +221,9 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
     }
     const amount = parseFloat(value);
     if (!Number.isFinite(amount) || sizeQuantity <= 0) return;
-    handleFieldChange('servingsUsed', Number((amount / sizeQuantity).toFixed(4)));
+    const inServingUnit = canChooseUnit ? convert(amount, amountUnit, unit, density) : amount;
+    if (inServingUnit === null) return;
+    handleFieldChange('servingsUsed', Number((inServingUnit / sizeQuantity).toFixed(4)));
   };
 
   return (
@@ -405,7 +420,9 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
           <div className="form-row form-row-2">
             {canUseAmount && (
               <div className="form-group">
-                <label htmlFor={fieldId('amount')}>Amount used ({unit})</label>
+                <label htmlFor={fieldId('amount')}>
+                  {canChooseUnit ? 'Amount used' : `Amount used (${unit})`}
+                </label>
                 <input
                   id={fieldId('amount')}
                   type="number" min="0" step="any"
@@ -415,6 +432,19 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
                   placeholder={`e.g. 150`}
                 />
                 <span className="field-hint">Enter grams or servings. Each updates the other.</span>
+              </div>
+            )}
+
+            {canChooseUnit && (
+              <div className="form-group">
+                <label htmlFor={fieldId('amountUnit')}>Amount unit</label>
+                <select
+                  id={fieldId('amountUnit')}
+                  value={amountUnit}
+                  onChange={(e) => setAmountUnitChoice(e.target.value)}
+                >
+                  {MASS_VOLUME_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
               </div>
             )}
 
@@ -430,7 +460,10 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
               />
               {canUseAmount && servingsUsed > 0 && (
                 <span className="field-hint">
-                  = {(servingsUsed * sizeQuantity).toFixed(1)} {unit}
+                  = {servingAmount.toFixed(1)} {unit}
+                  {canChooseUnit && (
+                    ` ≈ ${convert(servingAmount, unit, otherUnit, density).toFixed(1)} ${otherUnit} (converted using density)`
+                  )}
                 </span>
               )}
             </div>
