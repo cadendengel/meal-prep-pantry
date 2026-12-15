@@ -1128,6 +1128,7 @@ body {
 .shopping-item.checked .picker-name { text-decoration: line-through; color: #9ca3af; }
 .shopping-item .picker-item { flex: 1; }
 .shopping-qty { font-weight: 400; color: #4b5563; }
+.density-note { font-weight: 400; font-size: 0.85em; color: #6b7280; }
 .store-cost { font-weight: 600; color: #047857; }
 
 /* ==========================================================================
