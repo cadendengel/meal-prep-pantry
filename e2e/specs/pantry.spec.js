@@ -227,7 +227,7 @@ test.describe('pantry', () => {
       await page.getByRole('button', { name: 'Add from pantry' }).click();
       await page.getByRole('checkbox').first().check();
       await page.getByRole('button', { name: /Add 1 to meal/ }).click();
-      await fillAndSettle(page.getByLabel('Amount used (g)'), '50');
+      await fillAndSettle(page.getByLabel('Amount used', { exact: true }), '50');
 
       const saveRequest = page.waitForResponse(
         (r) => r.url().includes('/api/meals') && r.request().method() === 'POST'
