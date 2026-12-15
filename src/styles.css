@@ -505,6 +505,9 @@ body {
 
 .ingredient-name-input {
   flex: 1;
+  /* Without this an input keeps its intrinsic width and pushes the
+     Delete button past the edge of a phone screen. */
+  min-width: 0;
   padding: 0.5rem;
   border: 1px solid #ddd;
   border-radius: 4px;
