@@ -1,0 +1,54 @@
+/**
+ * Run the app locally for manual or agent QA, the way the browser tests run it:
+ * an in-memory MongoDB, Vite with the Vercel API emulator, real handlers.
+ * Stays up until stopped (Ctrl+C). The database starts empty every time.
+ *
+ *   npm run serve:qa                 # http://localhost:3210
+ *   E2E_PORT=3300 npm run serve:qa   # another port
+ *
+ * Mail is never sent: the mailer logs reset links to this console instead.
+ */
+
+import { spawn } from 'node:child_process';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+
+const PORT = Number(process.env.E2E_PORT) || 3210;
+const BASE_URL = `http://localhost:${PORT}`;
+
+const mongo = await MongoMemoryServer.create();
+const env = {
+  ...process.env,
+  MONGODB_URI: mongo.getUri(),
+  JWT_SECRET: process.env.JWT_SECRET || 'qa-only-secret-not-used-anywhere-else',
+  NODE_ENV: 'development',
+  E2E_PORT: String(PORT),
+  APP_ORIGIN: BASE_URL,
+  GMAIL_USER: '',
+  GMAIL_APP_PASSWORD: '',
+};
+
+const vite = spawn(
+  process.execPath,
+  [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url)), '--config', 'vite.config.e2e.js'],
+  { env, stdio: 'inherit' }
+);
+
+async function stop(code) {
+  vite.kill();
+  await mongo.stop().catch(() => {});
+  process.exit(code);
+}
+
+vite.on('exit', (code) => stop(code ?? 0));
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stop(0));
+
+for (let i = 0; i < 300; i++) {
+  try {
+    const r = await fetch(BASE_URL, { signal: AbortSignal.timeout(2000) });
+    if (r.status < 500) break;
+  } catch {}
+  await new Promise((resolve) => setTimeout(resolve, 200));
+}
+console.log(`[serve] the app is up at ${BASE_URL} (empty database; register any account)`);
