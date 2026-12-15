@@ -1,9 +1,11 @@
 /**
  * Unit handling for ingredient quantities.
  *
- * Units fall into dimensions. Quantities convert freely inside a dimension
- * and never across one. Count units ("slice", "piece") are each their own
- * dimension, because a slice of bread and a piece of chicken do not relate.
+ * Units fall into dimensions. Quantities convert freely inside a dimension.
+ * Mass and volume convert into each other only when the caller passes a
+ * density in grams per millilitre. Count units ("slice", "piece") are each
+ * their own dimension and never convert, because a slice of bread and a
+ * piece of chicken do not relate.
  */
 
 export const MASS = 'mass';
@@ -83,32 +85,58 @@ export function isCountUnit(unit) {
 }
 
 /**
+ * Report whether a value is a usable density.
+ *
+ * @param {*} d - Candidate density in grams per millilitre
+ * @returns {boolean} True only for a finite number greater than 0
+ */
+export function isValidDensity(d) {
+  return typeof d === 'number' && Number.isFinite(d) && d > 0;
+}
+
+function isMassVolumePair(a, b) {
+  return (a === MASS && b === VOLUME) || (a === VOLUME && b === MASS);
+}
+
+/**
  * Report whether two units can convert into each other.
  *
  * @param {string} from - Source unit
  * @param {string} to - Target unit
- * @returns {boolean} True when both share a dimension
+ * @param {number} [density] - Grams per millilitre, which lets mass and volume convert
+ * @returns {boolean} True when both share a dimension, or are mass and volume with a valid density
  */
-export function canConvert(from, to) {
+export function canConvert(from, to, density) {
   const a = dimensionOf(from);
   const b = dimensionOf(to);
-  return a !== null && a === b;
+  if (a !== null && a === b) return true;
+  return isValidDensity(density) && isMassVolumePair(a, b);
 }
 
 /**
- * Convert a quantity between two units of one dimension.
+ * Convert a quantity between two units.
  *
  * @param {number} quantity - Amount in the source unit
  * @param {string} from - Source unit
  * @param {string} to - Target unit
+ * @param {number} [density] - Grams per millilitre, which lets mass and volume convert
  * @returns {number | null} Converted amount, or null when conversion is impossible
  */
-export function convert(quantity, from, to) {
+export function convert(quantity, from, to, density) {
   const amount = Number(quantity);
   if (!Number.isFinite(amount)) return null;
-  if (!canConvert(from, to)) return null;
+  if (!canConvert(from, to, density)) return null;
   if (from === to) return amount;
-  return (amount * UNITS[from].factor) / UNITS[to].factor;
+
+  const base = amount * UNITS[from].factor;
+  const fromDimension = UNITS[from].dimension;
+  if (fromDimension === UNITS[to].dimension) {
+    return base / UNITS[to].factor;
+  }
+
+  // Across mass and volume: grams / density = millilitres, and back.
+  const converted = fromDimension === MASS ? base / density : base * density;
+  return converted / UNITS[to].factor;
 }
 
 /**
@@ -167,12 +195,15 @@ export function pickDisplayUnit(baseAmount, dimension, system = 'metric') {
  * Sum quantities that may use different units, grouping by dimension.
  *
  * Mixed mass units collapse into one total. Mass and volume stay apart,
- * because no conversion between them exists without a density.
+ * unless options.density gives a valid density: then they merge into one
+ * total, in the dimension more entries used (a tie goes to mass), marked
+ * with convertedWithDensity: true.
  *
  * @param {Array<{quantity: number, unit: string}>} entries - Quantities to add
- * @returns {Array<{dimension: string, quantity: number, unit: string}>} One total per dimension
+ * @param {{density?: number}} [options] - Optional density in grams per millilitre
+ * @returns {Array<{dimension: string, quantity: number, unit: string, convertedWithDensity?: true}>} One total per dimension
  */
-export function sumQuantities(entries) {
+export function sumQuantities(entries, options) {
   const byDimension = new Map();
 
   for (const entry of entries) {
@@ -183,11 +214,12 @@ export function sumQuantities(entries) {
     if (base === null) continue;
 
     if (!byDimension.has(dimension)) {
-      byDimension.set(dimension, { total: 0, metric: 0, imperial: 0 });
+      byDimension.set(dimension, { total: 0, metric: 0, imperial: 0, count: 0 });
     }
 
     const bucket = byDimension.get(dimension);
     bucket.total += base;
+    bucket.count += 1;
 
     // Remember which system the inputs used, so the total is reported the
     // same way round.
@@ -195,11 +227,156 @@ export function sumQuantities(entries) {
     if (system) bucket[system] += 1;
   }
 
+  const density = options?.density;
+  if (isValidDensity(density) && byDimension.has(MASS) && byDimension.has(VOLUME)) {
+    const mass = byDimension.get(MASS);
+    const volume = byDimension.get(VOLUME);
+    const target = volume.count > mass.count ? VOLUME : MASS;
+    const total = target === MASS
+      ? mass.total + volume.total * density
+      : volume.total + mass.total / density;
+    const metric = mass.metric + volume.metric;
+    const imperial = mass.imperial + volume.imperial;
+    const system = imperial > metric ? 'imperial' : 'metric';
+    const display = pickDisplayUnit(total, target, system);
+    const merged = { dimension: target, quantity: display.quantity, unit: display.unit, convertedWithDensity: true };
+
+    const results = [];
+    let mergedPlaced = false;
+    for (const [dimension, bucket] of byDimension.entries()) {
+      if (dimension === MASS || dimension === VOLUME) {
+        if (!mergedPlaced) results.push(merged);
+        mergedPlaced = true;
+        continue;
+      }
+      const countDisplay = pickDisplayUnit(bucket.total, dimension, bucket.imperial > bucket.metric ? 'imperial' : 'metric');
+      results.push({ dimension, quantity: countDisplay.quantity, unit: countDisplay.unit });
+    }
+    return results;
+  }
+
   return Array.from(byDimension.entries()).map(([dimension, bucket]) => {
     const system = bucket.imperial > bucket.metric ? 'imperial' : 'metric';
     const display = pickDisplayUnit(bucket.total, dimension, system);
     return { dimension, quantity: display.quantity, unit: display.unit };
   });
+}
+
+// One amount: a mixed number ("1 1/2"), a fraction, a decimal or an integer.
+// The longer forms come first, because regex alternation is ordered.
+const AMOUNT = String.raw`(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d*\.\d+|\d+)`;
+const FL_OZ_PATTERN = new RegExp(`${AMOUNT}\\s*(?:fl\\.?\\s*oz|fluid\\s+ounces?)\\b\\.?`, 'g');
+const MASS_PATTERN = new RegExp(`${AMOUNT}\\s*(kilograms?|kg|milligrams?|mg|grams?|g|ounces?|oz|pounds?|lbs?)\\b`, 'g');
+const VOLUME_PATTERN = new RegExp(`${AMOUNT}\\s*(millilit(?:er|re)s?|ml|lit(?:er|re)s?|l|cups?|tablespoons?|tbsp|teaspoons?|tsp)\\b`, 'g');
+
+const GRAMS_PER = { kg: 1000, mg: 0.001, g: 1, oz: UNITS.oz.factor, lb: UNITS.lb.factor };
+const ML_PER = { ml: 1, l: 1000, cup: UNITS.cup.factor, tbsp: UNITS.tbsp.factor, tsp: UNITS.tsp.factor };
+const FL_OZ_ML = 29.5735;
+
+function parseAmount(raw) {
+  const parts = raw.trim().split(/\s+(?=\d+\s*\/)/);
+  let total = 0;
+  for (const part of parts) {
+    const text = part.replace(/\s+/g, '');
+    if (text.includes('/')) {
+      const [numerator, denominator] = text.split('/').map(Number);
+      if (!denominator) return null;
+      total += numerator / denominator;
+    } else {
+      total += parseFloat(text);
+    }
+  }
+  return Number.isFinite(total) ? total : null;
+}
+
+function massUnitKey(word) {
+  if (word === 'kg' || word.startsWith('kilogram')) return 'kg';
+  if (word === 'mg' || word.startsWith('milligram')) return 'mg';
+  if (word === 'g' || word.startsWith('gram')) return 'g';
+  if (word === 'oz' || word.startsWith('ounce')) return 'oz';
+  return 'lb';
+}
+
+function volumeUnitKey(word) {
+  if (word === 'ml' || word.startsWith('millilit')) return 'ml';
+  if (word === 'l' || word.startsWith('lit')) return 'l';
+  if (word.startsWith('cup')) return 'cup';
+  if (word === 'tbsp' || word.startsWith('tablespoon')) return 'tbsp';
+  return 'tsp';
+}
+
+/**
+ * Read the mass and the volume amounts out of a serving-size string such
+ * as "1 cup (240g)".
+ *
+ * "fl oz" is a volume, never the mass "oz". When the string gives both a
+ * metric volume (ml or l) and another volume, the metric one is used.
+ *
+ * @param {string} text - Serving size text
+ * @returns {{grams: number | null, millilitres: number | null}} The first mass in grams and the chosen volume in millilitres
+ */
+export function servingAmounts(text) {
+  if (typeof text !== 'string') return { grams: null, millilitres: null };
+  let cleaned = text.toLowerCase();
+
+  // Fluid ounces first, and blank them out so the mass "oz" cannot see them.
+  const otherVolumes = [];
+  for (const match of cleaned.matchAll(FL_OZ_PATTERN)) {
+    const amount = parseAmount(match[1]);
+    if (amount !== null) otherVolumes.push(amount * FL_OZ_ML);
+  }
+  cleaned = cleaned.replace(FL_OZ_PATTERN, ' ');
+
+  let grams = null;
+  for (const match of cleaned.matchAll(MASS_PATTERN)) {
+    const amount = parseAmount(match[1]);
+    if (amount === null) continue;
+    grams = amount * GRAMS_PER[massUnitKey(match[2])];
+    break;
+  }
+
+  let metricVolume = null;
+  for (const match of cleaned.matchAll(VOLUME_PATTERN)) {
+    const amount = parseAmount(match[1]);
+    if (amount === null) continue;
+    const unit = volumeUnitKey(match[2]);
+    const millilitres = amount * ML_PER[unit];
+    if (unit === 'ml' || unit === 'l') {
+      if (metricVolume === null) metricVolume = millilitres;
+    } else {
+      otherVolumes.push(millilitres);
+    }
+  }
+
+  return {
+    grams,
+    millilitres: metricVolume ?? (otherVolumes.length ? otherVolumes[0] : null),
+  };
+}
+
+/**
+ * Report whether a density is plausible for a food, so that an OCR misread
+ * or a data error does not become a stored density.
+ *
+ * @param {number} d - Grams per millilitre
+ * @returns {boolean} True from 0.05 to 5 g/ml
+ */
+export function isPlausibleDensity(d) {
+  return isValidDensity(d) && d >= 0.05 && d <= 5;
+}
+
+/**
+ * Work out a density from a serving-size string that gives both a weight
+ * and a volume, such as "1 cup (240g)".
+ *
+ * @param {string} text - Serving size text
+ * @returns {number | null} Grams per millilitre (unrounded), or null when either amount is missing or the result is implausible
+ */
+export function densityFromServing(text) {
+  const { grams, millilitres } = servingAmounts(text);
+  if (!(grams > 0) || !(millilitres > 0)) return null;
+  const density = grams / millilitres;
+  return isPlausibleDensity(density) ? density : null;
 }
 
 /**
