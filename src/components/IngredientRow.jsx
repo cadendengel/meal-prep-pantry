@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { createWorker } from 'tesseract.js';
 import { parseNutritionLabel, hasValidNutritionData, formatNutritionSummary } from '../utils/nutritionParser.js';
 import { calculateIngredientTotals, isSafeHttpUrl } from '../utils/mealCalc.js';
-import { listUnits, isCountUnit } from '../utils/units.js';
+import { listUnits, isCountUnit, isValidDensity } from '../utils/units.js';
 import { createPantryIngredient } from '../utils/api.js';
 import { useToast } from './Toast.jsx';
 import BarcodeLookup from './BarcodeLookup.jsx';
@@ -13,6 +13,10 @@ const MACRO_FIELDS = [
   ['carbsPerServing', 'Carbs (g)', '0.1'],
   ['fatPerServing', 'Fat (g)', '0.1'],
 ];
+
+// Millilitres in one US cup. Density is stored in grams per millilitre,
+// but a label states grams per cup, so the field is shown that way.
+const ML_PER_CUP = 236.5882365;
 
 function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded = false }) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
@@ -169,6 +173,17 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
   };
 
   const totals = calculateIngredientTotals(ingredient);
+
+  // Meals saved before densities existed have none, so anything that is
+  // not a positive number counts as no density.
+  const density = isValidDensity(ingredient.density) ? ingredient.density : null;
+  const cupWeight = density !== null ? Number((density * ML_PER_CUP).toFixed(1)) : '';
+
+  const handleCupWeightChange = (value) => {
+    const grams = parseFloat(value);
+    // The server rejects a density of 0 or below, so those store null.
+    handleFieldChange('density', Number.isFinite(grams) && grams > 0 ? grams / ML_PER_CUP : null);
+  };
 
   // When the label states a serving size, the amount used can be entered
   // in that unit instead of in servings. Entering 150 g is easier than
@@ -345,6 +360,20 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
                 onChange={(e) => handleFieldChange('servingsPerContainer', e.target.value ? parseFloat(e.target.value) : null)}
                 onWheel={(e) => e.currentTarget.blur()}
                 placeholder="e.g. 2.5"
+              />
+            </div>
+          </div>
+
+          <div className="form-row form-row-1">
+            <div className="form-group">
+              <label htmlFor={fieldId('cupWeight')}>Weight of 1 cup (g)</label>
+              <input
+                id={fieldId('cupWeight')}
+                type="number" min="0" step="any"
+                value={cupWeight}
+                onChange={(e) => handleCupWeightChange(e.target.value)}
+                onWheel={(e) => e.currentTarget.blur()}
+                placeholder="e.g. 240"
               />
             </div>
           </div>
