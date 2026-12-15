@@ -142,6 +142,40 @@ test.describe('entering the amount in another unit', () => {
     await expect(page.getByLabel('Servings used')).toHaveValue('4');
   });
 
+  // Typed key by key, each keystroke stores servings to 4 decimals. The
+  // field must keep what was typed, not redraw those servings at 2 decimals
+  // (150 g on a 240 g cup once became 1.01 g mid-entry).
+  test('typing the amount key by key keeps exactly what was typed', async ({ signedInPage: page }) => {
+    await addIngredientRow(page);
+    await fillAndSettle(page.getByLabel('Or paste the nutrition text'), CUP_LABEL);
+    await page.getByRole('button', { name: 'Parse text' }).click();
+    await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('240');
+
+    const amount = page.getByLabel('Amount used', { exact: true });
+    const amountUnit = page.getByLabel('Amount unit');
+    await amountUnit.selectOption('g');
+    await amount.click();
+    await amount.pressSequentially('150', { delay: 50 });
+    await expect(amount).toHaveValue('150');
+    await expect(page.getByLabel('Servings used')).toHaveValue('0.625');
+    await expect(page.locator('.ingredient-totals')).toContainText('93.8 cal');
+
+    await amountUnit.selectOption('ml');
+    await amount.fill('');
+    await amount.pressSequentially('200', { delay: 50 });
+    await expect(amount).toHaveValue('200');
+    await expect(page.getByLabel('Servings used')).toHaveValue('0.8454');
+
+    await amount.fill('');
+    await amount.pressSequentially('236.6', { delay: 50 });
+    await expect(amount).toHaveValue('236.6');
+    await expect(page.getByLabel('Servings used')).toHaveValue('1');
+
+    // Changing the unit after typing redraws the stored servings in it.
+    await amountUnit.selectOption('g');
+    await expect(amount).toHaveValue('240');
+  });
+
   test('a mass serving shows the volume in ml in the hint', async ({ signedInPage: page }) => {
     await addIngredientRow(page);
     await fillAndSettle(page.getByLabel('Serving size', { exact: true }), '32');

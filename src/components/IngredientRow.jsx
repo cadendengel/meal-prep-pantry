@@ -32,6 +32,12 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
   const [savingToPantry, setSavingToPantry] = useState(false);
   // Display only: servingsUsed stays the one stored quantity.
   const [amountUnitChoice, setAmountUnitChoice] = useState(null);
+  // What the user is typing into 'Amount used', with the servings and unit
+  // it produced. Redrawing servings (4 decimals) back into the amount
+  // (2 decimals) would rewrite the typing mid-entry, e.g. 150 g on a
+  // 240 g cup became 1.01 g, so the typed text is shown while it still
+  // matches the stored servings and the chosen unit.
+  const [amountDraft, setAmountDraft] = useState(null);
   const toast = useToast();
 
   // Field ids must be unique per row, so labels bind to the right input.
@@ -209,13 +215,18 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
   const canChooseUnit = canUseAmount && density !== null && isMassOrVolume(unit);
   const amountUnit = canChooseUnit && MASS_VOLUME_UNITS.includes(amountUnitChoice) ? amountUnitChoice : unit;
   const servingAmount = servingsUsed * sizeQuantity;
-  const amountUsed = canUseAmount && ingredient.servingsUsed !== null && ingredient.servingsUsed !== undefined
-    ? Number((canChooseUnit ? convert(servingAmount, unit, amountUnit, density) : servingAmount).toFixed(2))
-    : '';
+  const draftKey = [amountUnit, unit, sizeQuantity, density, ingredient.servingsUsed ?? null].join('|');
+  const draftMatches = amountDraft !== null && amountDraft.key === draftKey;
+  const amountUsed = !canUseAmount ? ''
+    : draftMatches ? amountDraft.text
+      : ingredient.servingsUsed !== null && ingredient.servingsUsed !== undefined
+        ? Number((canChooseUnit ? convert(servingAmount, unit, amountUnit, density) : servingAmount).toFixed(2))
+        : '';
   const otherUnit = dimensionOf(unit) === VOLUME ? 'g' : 'ml';
 
   const handleAmountChange = (value) => {
     if (value === '') {
+      setAmountDraft(null);
       handleFieldChange('servingsUsed', null);
       return;
     }
@@ -223,7 +234,9 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
     if (!Number.isFinite(amount) || sizeQuantity <= 0) return;
     const inServingUnit = canChooseUnit ? convert(amount, amountUnit, unit, density) : amount;
     if (inServingUnit === null) return;
-    handleFieldChange('servingsUsed', Number((inServingUnit / sizeQuantity).toFixed(4)));
+    const nextServings = Number((inServingUnit / sizeQuantity).toFixed(4));
+    setAmountDraft({ text: value, key: [amountUnit, unit, sizeQuantity, density, nextServings].join('|') });
+    handleFieldChange('servingsUsed', nextServings);
   };
 
   return (
