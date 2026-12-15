@@ -5,6 +5,8 @@
  * saved serving size and the displayed serving size in agreement.
  */
 
+import { dimensionOf, isValidDensity, convert, MASS, VOLUME } from './units.js';
+
 /**
  * Generate a client-side ingredient row id.
  *
@@ -48,23 +50,46 @@ export function calculateIngredientTotals(ingredient) {
 /**
  * Calculate meal serving size based on ingredients.
  *
+ * When the meal has any mass amount, a volume amount whose ingredient has a
+ * valid density is converted into grams and added to the 'g' bucket, and the
+ * result gains usesDensity: true. Without a conversion the result has no
+ * usesDensity key at all.
+ *
  * @param {Array} ingredients - Ingredient list
  * @param {number} servingsPerMeal - Servings the meal yields
- * @returns {{totals: object, perServing: object, hasMultipleUnits: boolean} | null}
+ * @returns {{totals: object, perServing: object, hasMultipleUnits: boolean, usesDensity?: true} | null}
  */
 export function calculateMealServingSize(ingredients, servingsPerMeal) {
   if (!servingsPerMeal || servingsPerMeal <= 0) return null;
   if (!Array.isArray(ingredients)) return null;
 
+  const hasQuantity = (ingredient) =>
+    ingredient.servingSizeQuantity !== null && ingredient.servingSizeQuantity !== undefined;
+
+  // Volume converts into grams only when the meal already weighs something.
+  const hasMass = ingredients.some(
+    (ingredient) => hasQuantity(ingredient) && dimensionOf(ingredient.servingSizeUnit || 'serving') === MASS
+  );
+
   // Group ingredients by unit and sum total quantities used
   const byUnit = {};
+  let usedDensity = false;
 
   for (const ingredient of ingredients) {
-    if (ingredient.servingSizeQuantity !== null && ingredient.servingSizeQuantity !== undefined) {
-      const unit = ingredient.servingSizeUnit || 'serving';
+    if (hasQuantity(ingredient)) {
+      let unit = ingredient.servingSizeUnit || 'serving';
       // Calculate total amount of this ingredient used in the meal
       const servingsUsed = Number(ingredient.servingsUsed) || 0;
-      const totalQuantity = (Number(ingredient.servingSizeQuantity) || 0) * servingsUsed;
+      let totalQuantity = (Number(ingredient.servingSizeQuantity) || 0) * servingsUsed;
+
+      if (hasMass && dimensionOf(unit) === VOLUME && isValidDensity(ingredient.density)) {
+        const grams = convert(totalQuantity, unit, 'g', ingredient.density);
+        if (grams !== null) {
+          unit = 'g';
+          totalQuantity = grams;
+          usedDensity = true;
+        }
+      }
 
       if (!byUnit[unit]) {
         byUnit[unit] = 0;
@@ -82,11 +107,13 @@ export function calculateMealServingSize(ingredients, servingsPerMeal) {
     perServing[unit] = byUnit[unit] / servingsPerMeal;
   }
 
-  return {
+  const result = {
     totals: byUnit,
     perServing,
     hasMultipleUnits: Object.keys(byUnit).length > 1,
   };
+  if (usedDensity) result.usesDensity = true;
+  return result;
 }
 
 /**

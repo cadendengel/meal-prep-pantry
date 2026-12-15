@@ -126,6 +126,7 @@ function Dashboard({ user, onLogout, targets }) {
         notes: meal.notes || '',
         servingSize: meal.servingSize ?? null,
         servingUnit: meal.servingUnit || 'g',
+        servingSizeUsesDensity: meal.servingSizeUsesDensity === true,
         servingsPerMeal: meal.servingsPerMeal,
         ingredients: meal.ingredients || [],
       });
