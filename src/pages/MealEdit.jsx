@@ -83,19 +83,21 @@ function MealEdit({ user, onLogout, targets }) {
     const calc = calculateMealServingSize(updatedMeal.ingredients, updatedMeal.servingsPerMeal);
     let servingSize = null;
     let servingUnit = updatedMeal.servingUnit || 'g';
+    let servingSizeUsesDensity = false;
 
     if (calc) {
       const units = Object.keys(calc.perServing);
       if (units.length > 0) {
         servingUnit = units[0];
         servingSize = parseFloat(calc.perServing[servingUnit].toFixed(2));
+        servingSizeUsesDensity = calc.usesDensity === true && servingUnit === 'g';
       }
     }
 
     try {
       setSaving(true);
       setDirty(false);
-      const payload = { ...updatedMeal, servingSize, servingUnit };
+      const payload = { ...updatedMeal, servingSize, servingUnit, servingSizeUsesDensity };
       if (isEditing) {
         await updateMeal(id, payload);
         toast.success(`Saved ${payload.name}.`);
