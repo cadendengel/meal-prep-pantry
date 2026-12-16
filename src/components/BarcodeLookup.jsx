@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { lookupBarcode, isPlausibleBarcode } from '../utils/foodFacts.js';
 import { useToast } from './Toast.jsx';
 
@@ -9,6 +9,7 @@ import { useToast } from './Toast.jsx';
  * label, so this is offered ahead of OCR.
  */
 function BarcodeLookup({ onFound, disabled = false }) {
+  const inputId = useId();
   const [barcode, setBarcode] = useState('');
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -43,10 +44,10 @@ function BarcodeLookup({ onFound, disabled = false }) {
 
   return (
     <div className="barcode-lookup">
-      <label htmlFor="barcode-input">Barcode</label>
+      <label htmlFor={inputId}>Barcode</label>
       <div className="barcode-row">
         <input
-          id="barcode-input"
+          id={inputId}
           type="text"
           inputMode="numeric"
           autoComplete="off"

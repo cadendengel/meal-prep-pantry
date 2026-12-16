@@ -213,7 +213,8 @@ test.describe('without a density', () => {
     signedInPage: page, api, account,
   }) => {
     const meal = await seedMeal(api, account.token, { name: 'Old Meal' });
-    expect(meal.ingredients[0]).not.toHaveProperty('density');
+    // The API now stores a missing density as null (FAC-128).
+    expect(meal.ingredients[0].density).toBeNull();
 
     await page.goto(`/meal/${meal.id}/edit`);
     await page.getByRole('button', { name: 'Expand ingredient 1' }).click();

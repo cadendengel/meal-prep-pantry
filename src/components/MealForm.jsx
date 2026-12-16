@@ -90,10 +90,16 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
     toast.success(`Added ${created.length} ingredient${created.length === 1 ? '' : 's'}. Set how much each recipe uses.`);
   };
 
+  // `updated` is the new row, or a function of the current row. A scan or
+  // lookup finishes long after it started, so it passes a function. If the
+  // row was deleted meanwhile, nothing matches and the result is dropped.
   const handleUpdateIngredient = (id, updated) => {
     update((prev) => ({
       ...prev,
-      ingredients: prev.ingredients.map((ing) => (ing.id === id ? updated : ing)),
+      ingredients: prev.ingredients.map((ing) => {
+        if (ing.id !== id) return ing;
+        return typeof updated === 'function' ? updated(ing) : updated;
+      }),
     }));
   };
 

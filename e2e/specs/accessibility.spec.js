@@ -49,6 +49,44 @@ test.describe('accessibility', () => {
     }
   });
 
+  test('each ingredient row has its own Barcode label and input', async ({
+    signedInPage: page,
+  }) => {
+    await page.goto('/meal/new');
+    const add = page.getByRole('button', { name: '+ Add Ingredient' });
+    await add.click();
+    await add.click();
+
+    const rows = page.locator('.ingredient-row');
+    await expect(rows).toHaveCount(2);
+    for (const row of [rows.nth(0), rows.nth(1)]) {
+      const toggle = row.locator('.expand-button');
+      if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    }
+
+    const labelled = page.getByLabel('Barcode');
+    await expect(labelled).toHaveCount(2);
+    await expect(labelled.nth(0)).toBeVisible();
+    await expect(labelled.nth(1)).toBeVisible();
+    const first = rows.nth(0).locator('.barcode-lookup input');
+    const second = rows.nth(1).locator('.barcode-lookup input');
+    expect(await first.getAttribute('id')).not.toBe(await second.getAttribute('id'));
+
+    const duplicated = await page.evaluate(() => {
+      const ids = [...document.querySelectorAll('[id]')].map((el) => el.id);
+      return ids.filter((id, i) => ids.indexOf(id) !== i);
+    });
+    expect(duplicated, 'duplicated ids on /meal/new').toEqual([]);
+
+    await rows.nth(1).getByText('Barcode', { exact: true }).click();
+    await expect(second).toBeFocused();
+
+    await labelled.nth(1).fill('12345678');
+    await expect(second).toHaveValue('12345678');
+    await expect(first).toHaveValue('');
+  });
+
   test('the expand toggle reports its state', async ({ signedInPage: page, api, account }) => {
     await seedPantryItem(api, account.token);
     await page.goto('/meal/new');
