@@ -1,11 +1,12 @@
 import {
-  test, expect, uniqueEmail, TEST_PASSWORD, fillAndSettle,
+  test, expect, uniqueEmail, uniqueClientIp, TEST_PASSWORD, fillAndSettle,
 } from '../fixtures.js';
 
 test.describe('authentication', () => {
   test('registers, lands on the dashboard, and survives a reload', async ({ page }) => {
     const email = uniqueEmail();
 
+    await page.setExtraHTTPHeaders({ 'x-forwarded-for': uniqueClientIp() });
     await page.goto('/');
     await page.getByRole('button', { name: 'Create one' }).click();
     await fillAndSettle(page.getByLabel('Name'), 'New Person');
@@ -23,6 +24,7 @@ test.describe('authentication', () => {
   });
 
   test('rejects a short password before calling the API', async ({ page }) => {
+    await page.setExtraHTTPHeaders({ 'x-forwarded-for': uniqueClientIp() });
     await page.goto('/');
     await page.getByRole('button', { name: 'Create one' }).click();
     await fillAndSettle(page.getByLabel('Name'), 'Short Pass');
@@ -36,6 +38,7 @@ test.describe('authentication', () => {
 
   test('validates the name at registration and stores it trimmed', async ({ api }) => {
     const register = (name, email) => api.post('/api/auth/register', {
+      headers: { 'x-forwarded-for': uniqueClientIp() },
       data: { name, email, password: TEST_PASSWORD },
     });
 
@@ -77,6 +80,7 @@ test.describe('authentication', () => {
   });
 
   test('refuses a duplicate email', async ({ page, account }) => {
+    await page.setExtraHTTPHeaders({ 'x-forwarded-for': uniqueClientIp() });
     await page.goto('/');
     await page.getByRole('button', { name: 'Create one' }).click();
     await fillAndSettle(page.getByLabel('Name'), 'Impostor');
