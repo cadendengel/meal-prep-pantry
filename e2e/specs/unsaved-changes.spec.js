@@ -211,4 +211,74 @@ test.describe('unsaved changes', () => {
     await expect(page.getByRole('alertdialog')).toBeVisible();
     await expect(page).toHaveURL(/\/meal\/new$/);
   });
+
+  test('asks before Logout discards edits, and keeps them on request', async ({
+    signedInPage: page, account,
+  }) => {
+    await page.goto('/meal/new');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Half Finished');
+
+    await page.getByRole('button', { name: 'Logout' }).click();
+
+    const dialog = page.getByRole('alertdialog', { name: 'Discard your changes?' });
+    await expect(dialog).toBeVisible();
+    // Nothing is cleared until the question is answered.
+    await expect(page).toHaveURL(/\/meal\/new$/);
+    await expect(page.getByText(account.user.name)).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('token'))).toBe(account.token);
+
+    await page.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/meal\/new$/);
+    await expect(page.getByLabel('Meal Name')).toHaveValue('Half Finished');
+
+    // Escape is the same answer as Keep editing.
+    await page.getByRole('button', { name: 'Logout' }).click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/meal\/new$/);
+    await expect(page.getByLabel('Meal Name')).toHaveValue('Half Finished');
+    expect(await page.evaluate(() => localStorage.getItem('token'))).toBe(account.token);
+  });
+
+  test('Keep editing also drops a Back pressed while the Logout warning was up', async ({
+    signedInPage: page,
+  }) => {
+    await page.goto('/dashboard');
+    await page.getByRole('button', { name: /New Meal/ }).click();
+    await expect(page).toHaveURL(/\/meal\/new$/);
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Half Finished');
+
+    await page.getByRole('button', { name: 'Logout' }).click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/meal\/new$/);
+
+    await page.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page.getByLabel('Meal Name')).toHaveValue('Half Finished');
+  });
+
+  test('signs out when the warning after Logout is accepted', async ({ signedInPage: page }) => {
+    await page.goto('/meal/new');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Half Finished');
+
+    await page.getByRole('button', { name: 'Logout' }).click();
+    await page.getByRole('button', { name: 'Discard and leave' }).click();
+
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible();
+    await page.goto('/dashboard');
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test('logs out at once when nothing was changed', async ({ signedInPage: page }) => {
+    await page.goto('/meal/new');
+    await page.getByRole('button', { name: 'Logout' }).click();
+
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  });
 });

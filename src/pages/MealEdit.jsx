@@ -28,6 +28,7 @@ function MealEdit({ user, onLogout, targets }) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [logoutPending, setLogoutPending] = useState(false);
 
   // Any in-app navigation away while dirty (nav links, Back, Cancel) is
   // held by the blocker until the dialog below is answered.
@@ -53,6 +54,32 @@ function MealEdit({ user, onLogout, targets }) {
   }, [id, isEditing]);
 
   const handleDirtyChange = useCallback(() => setDirty(true), []);
+
+  // Logout unmounts this form without a navigation for the blocker to hold,
+  // so it has to ask here, before the session is cleared.
+  const handleLogout = () => {
+    if (dirty && !saving) setLogoutPending(true);
+    else onLogout();
+  };
+
+  const confirmLeave = () => {
+    // The edits are discarded, so the form is clean again. The route
+    // boundary (keyed by pathname) also remounts MealEdit on the next
+    // URL, but the guard should not depend on that.
+    setDirty(false);
+    if (logoutPending) {
+      setLogoutPending(false);
+      onLogout();
+    } else {
+      blocker.proceed?.();
+    }
+  };
+
+  const cancelLeave = () => {
+    setLogoutPending(false);
+    // Also set if browser Back was pressed while the Logout dialog was up.
+    blocker.reset?.();
+  };
 
   const handleSave = async (updatedMeal) => {
     if (!updatedMeal.name.trim()) {
@@ -129,7 +156,7 @@ function MealEdit({ user, onLogout, targets }) {
 
   return (
     <div className="page-container">
-      <AppNav user={user} onLogout={onLogout} />
+      <AppNav user={user} onLogout={handleLogout} />
 
       <main className="main-content">
         <h2>{isEditing ? 'Edit Meal' : 'New Meal'}</h2>
@@ -145,19 +172,13 @@ function MealEdit({ user, onLogout, targets }) {
       </main>
 
       <ConfirmDialog
-        open={blocker.state === 'blocked'}
+        open={blocker.state === 'blocked' || logoutPending}
         title="Discard your changes?"
         message="This meal has edits you have not saved. Leaving now loses them."
         confirmLabel="Discard and leave"
         cancelLabel="Keep editing"
-        onConfirm={() => {
-          // The edits are discarded, so the form is clean again. The route
-          // boundary (keyed by pathname) also remounts MealEdit on the next
-          // URL, but the guard should not depend on that.
-          setDirty(false);
-          blocker.proceed?.();
-        }}
-        onCancel={() => blocker.reset?.()}
+        onConfirm={confirmLeave}
+        onCancel={cancelLeave}
       />
     </div>
   );
