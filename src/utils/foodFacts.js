@@ -124,24 +124,56 @@ export function toIngredient(product) {
 /**
  * Look a barcode up in Open Food Facts.
  *
+ * The request is abandoned after `timeoutMs`, so a server that never
+ * answers cannot leave the caller waiting.
+ *
  * @param {string} barcode - Product barcode
- * @param {{signal?: AbortSignal}} [options] - Fetch options
+ * @param {{signal?: AbortSignal, timeoutMs?: number}} [options] - Abort signal and time limit
  * @returns {Promise<object | null>} Ingredient fields, or null when not found
  */
-export async function lookupBarcode(barcode, options = {}) {
+export async function lookupBarcode(barcode, { signal, timeoutMs = 10000 } = {}) {
   if (!isPlausibleBarcode(barcode)) {
     throw new Error('That does not look like a barcode. Expect 8 to 14 digits.');
   }
 
   const url = `${ENDPOINT}/${encodeURIComponent(barcode.trim())}.json?fields=${FIELDS}`;
-  const response = await fetch(url, { signal: options.signal });
+  // One controller serves both the time limit and the caller's signal.
+  // AbortSignal.any and AbortSignal.timeout are missing from older browsers.
+  const controller = new AbortController();
+  const abortForCaller = () => controller.abort(signal.reason);
+  if (signal?.aborted) abortForCaller();
+  else signal?.addEventListener('abort', abortForCaller);
 
-  if (response.status === 404) return null;
-  if (!response.ok) {
-    throw new Error(`Open Food Facts returned ${response.status}.`);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    if (controller.signal.aborted) return;
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  let data;
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new Error(`Open Food Facts returned ${response.status}.`);
+    }
+
+    // Inside the time limit too: the body can stall after the headers arrive.
+    data = await response.json();
+  } catch (error) {
+    if (timedOut) {
+      throw new Error(
+        `Open Food Facts did not answer within ${Math.round(timeoutMs / 1000)} seconds. Try again, or enter the values by hand.`
+      );
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abortForCaller);
   }
 
-  const data = await response.json();
   if (data.status !== 1 || !data.product) return null;
 
   const ingredient = toIngredient(data.product);
