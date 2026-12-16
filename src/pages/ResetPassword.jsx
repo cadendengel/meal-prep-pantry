@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { resetPassword, saveCurrentUser } from '../utils/api.js';
+import { MIN_PASSWORD_LENGTH } from '../../lib/passwordRules.js';
 
 function ResetPassword({ onLogin }) {
   const [searchParams] = useSearchParams();
@@ -16,8 +17,8 @@ function ResetPassword({ onLogin }) {
     event.preventDefault();
     setError('');
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
     if (password !== confirm) {
@@ -57,7 +58,7 @@ function ResetPassword({ onLogin }) {
                   <label htmlFor="new-password">New password</label>
                   <input id="new-password" type="password" value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Min. 6 characters" autoFocus required disabled={loading} />
+                    placeholder={`Min. ${MIN_PASSWORD_LENGTH} characters`} autoFocus required disabled={loading} />
                 </div>
                 <div className="form-group">
                   <label htmlFor="confirm-password">Confirm password</label>
