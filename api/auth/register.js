@@ -1,12 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { getUsersCollection } from '../../lib/mongodb.js';
 import { generateToken, sendError, sendSuccess } from '../../lib/auth.js';
+import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES } from '../../lib/passwordRules.js';
 import { trimUserName, validateUserName } from '../../lib/validation.js';
-
-// bcrypt silently ignores bytes past 72. Reject longer passwords instead of
-// accepting one that is not stored in full.
-const MAX_PASSWORD_BYTES = 72;
-const MIN_PASSWORD_LENGTH = 6;
 
 export default async function handler(req, res) {
   // The front end and the API are served from one origin, so no CORS
@@ -43,7 +39,7 @@ export default async function handler(req, res) {
     }
 
     if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
-      return sendError(res, 400, 'Password must be 72 bytes or fewer');
+      return sendError(res, 400, `Password must be ${MAX_PASSWORD_BYTES} bytes or fewer`);
     }
 
     // Normalize once, then use the same value for the duplicate check and
