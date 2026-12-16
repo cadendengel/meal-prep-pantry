@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { isPlausibleBarcode, parseServingSize, toIngredient, FIELDS } from '../foodFacts.js';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { isPlausibleBarcode, parseServingSize, toIngredient, lookupBarcode, FIELDS } from '../foodFacts.js';
 
 describe('isPlausibleBarcode', () => {
   it('accepts 8 to 14 digits', () => {
@@ -127,5 +127,95 @@ describe('toIngredient density', () => {
       caloriesPerServing: 120, proteinPerServing: 16, carbsPerServing: 7, fatPerServing: 0,
       perServingSource: 'serving', density: null,
     });
+  });
+});
+
+describe('lookupBarcode time limit', () => {
+  const MESSAGE = 'Open Food Facts did not answer within 10 seconds. Try again, or enter the values by hand.';
+  const found = { status: 1, product: { product_name: 'Oats', nutriments: {} } };
+
+  // Behaves like fetch against a server that never answers: only the signal ends it.
+  const untilAborted = (signal) => new Promise((resolve, reject) => {
+    if (signal.aborted) reject(signal.reason);
+    else signal.addEventListener('abort', () => reject(signal.reason));
+  });
+  const hungFetch = (url, { signal }) => untilAborted(signal);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('gives up after 10 seconds by default, and not before', async () => {
+    vi.stubGlobal('fetch', vi.fn(hungFetch));
+    const settled = vi.fn();
+    const lookup = lookupBarcode('9999999999999');
+    lookup.then(settled, settled);
+
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(settled).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(lookup).rejects.toThrow(MESSAGE);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('names the time limit it was given', async () => {
+    vi.stubGlobal('fetch', vi.fn(hungFetch));
+    const rejection = expect(lookupBarcode('9999999999999', { timeoutMs: 3000 }))
+      .rejects.toThrow('did not answer within 3 seconds.');
+    await vi.advanceTimersByTimeAsync(3000);
+    await rejection;
+  });
+
+  it('also gives up when the body never arrives', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url, { signal }) => ({
+      ok: true, status: 200, json: () => untilAborted(signal),
+    })));
+    const rejection = expect(lookupBarcode('9999999999999')).rejects.toThrow(MESSAGE);
+    await vi.advanceTimersByTimeAsync(10000);
+    await rejection;
+  });
+
+  it('returns the ingredient and leaves no timer behind when answered in time', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => found })));
+    await expect(lookupBarcode('9999999999999')).resolves.toMatchObject({ name: 'Oats' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('keeps the 404, error status and network failure results, with no timer behind', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404 })));
+    await expect(lookupBarcode('9999999999999')).resolves.toBeNull();
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })));
+    await expect(lookupBarcode('9999999999999')).rejects.toThrow('Open Food Facts returned 503.');
+
+    const failure = new TypeError('Failed to fetch');
+    vi.stubGlobal('fetch', vi.fn(async () => { throw failure; }));
+    await expect(lookupBarcode('9999999999999')).rejects.toBe(failure);
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('passes a caller abort through as an AbortError', async () => {
+    vi.stubGlobal('fetch', vi.fn(hungFetch));
+    const caller = new AbortController();
+    const rejection = expect(lookupBarcode('9999999999999', { signal: caller.signal }))
+      .rejects.toMatchObject({ name: 'AbortError' });
+    caller.abort();
+    await rejection;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('honours a signal that was aborted before the call', async () => {
+    vi.stubGlobal('fetch', vi.fn(hungFetch));
+    const caller = new AbortController();
+    caller.abort();
+    await expect(lookupBarcode('9999999999999', { signal: caller.signal }))
+      .rejects.toMatchObject({ name: 'AbortError' });
   });
 });

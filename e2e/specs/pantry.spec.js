@@ -32,6 +32,19 @@ test.describe('pantry', () => {
     await expect(page.getByLabel('Serving size', { exact: true })).toHaveValue('40');
   });
 
+  test('recovers when Open Food Facts did not answer a barcode lookup', async ({ signedInPage: page }) => {
+    // Neither fulfilled nor continued: the request hangs.
+    await page.route('**/world.openfoodfacts.org/**', () => {});
+    await page.goto('/pantry');
+
+    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
+    await page.getByRole('button', { name: 'Look up' }).click();
+
+    await expect(page.locator('.toast-error'))
+      .toContainText('did not answer within 10 seconds', { timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Look up' })).toBeEnabled();
+  });
+
   test('refuses a barcode that is not a barcode', async ({ signedInPage: page }) => {
     await page.goto('/pantry');
     await fillAndSettle(page.getByLabel('Barcode').first(), '123');
