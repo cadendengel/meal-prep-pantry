@@ -4,7 +4,7 @@ import AppNav from '../components/AppNav.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { getMeals, deleteMeal, createMeal } from '../utils/api.js';
-import { calculateIngredientTotals, displayServings, displayText } from '../utils/mealCalc.js';
+import { calculateIngredientTotals, displayServings, displayText, ingredientCost } from '../utils/mealCalc.js';
 
 const SORTS = [
   { key: 'updated', label: 'Recently updated' },
@@ -34,13 +34,7 @@ function summarize(meal) {
     };
   }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
 
-  const cost = ingredients.reduce((sum, ingredient) => {
-    const price = Number(ingredient.price) || 0;
-    if (!price) return sum;
-    const perContainer = Number(ingredient.servingsPerContainer) || 0;
-    const used = Number(ingredient.servingsUsed) || 0;
-    return sum + (perContainer > 0 && used ? price * (used / perContainer) : price);
-  }, 0);
+  const cost = ingredients.reduce((sum, ingredient) => sum + ingredientCost(ingredient), 0);
 
   return {
     calories: totals.calories / servings,

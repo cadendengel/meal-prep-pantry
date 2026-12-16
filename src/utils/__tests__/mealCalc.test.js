@@ -7,6 +7,7 @@ import {
   displayText,
   displayServings,
   generateId,
+  ingredientCost,
 } from '../mealCalc.js';
 
 describe('macroTotal', () => {
@@ -206,6 +207,34 @@ describe('displayServings', () => {
     for (const value of [{ y: 2 }, [2], null, undefined, '', NaN, Infinity, -Infinity]) {
       expect(displayServings(value)).toBeNull();
     }
+  });
+});
+
+describe('ingredientCost', () => {
+  it('charges nothing for no servings used when servings per container is known', () => {
+    const item = { price: 10, servingsPerContainer: 20 };
+    expect(ingredientCost(item)).toBe(0);
+    for (const servingsUsed of [0, null, '', undefined, 'abc']) {
+      expect(ingredientCost({ ...item, servingsUsed })).toBe(0);
+    }
+  });
+
+  it('prorates the price by the fraction of the container used', () => {
+    expect(ingredientCost({ price: 10, servingsPerContainer: 4, servingsUsed: 1 })).toBe(2.5);
+  });
+
+  it('charges the full price without a servings per container', () => {
+    expect(ingredientCost({ price: 10, servingsUsed: 3 })).toBe(10);
+    for (const servingsPerContainer of [null, 0, -2, '', 'abc']) {
+      expect(ingredientCost({ price: 10, servingsPerContainer, servingsUsed: 3 })).toBe(10);
+    }
+  });
+
+  it('charges nothing without a positive price', () => {
+    for (const price of [undefined, null, 0, -1, 'abc']) {
+      expect(ingredientCost({ price, servingsPerContainer: 4, servingsUsed: 1 })).toBe(0);
+    }
+    expect(ingredientCost(undefined)).toBe(0);
   });
 });
 

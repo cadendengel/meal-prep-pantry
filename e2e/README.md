@@ -94,6 +94,7 @@ is exercised here too. The handlers are the real ones, not stubs.
 | `shopping-list.spec.js` | Store grouping, combining across meals, unit conversion, prorated cost, link safety |
 | `dashboard.spec.js` | Per-serving macros, sort, filter, duplicate, delete, goal share |
 | `meal-view.spec.js` | Totals, targets, per-100 g, CSV export, link safety |
+| `meal-cost.spec.js` | Actual cost with no servings used, without servings per container, and prorated, on every screen that shows it |
 | `settings.spec.js` | Targets, rename, CSV and JSON export |
 | `unsaved-changes.spec.js` | The dirty guard on new and existing meals |
 | `accessibility.spec.js` | Label association, keyboard sorting, `aria-sort`, focus trapping |
