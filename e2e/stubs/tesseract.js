@@ -52,8 +52,8 @@ export async function createWorker(language, oem, options = {}) {
   }
 
   return {
-    async recognize() {
-      record({ type: 'recognize' });
+    async recognize(image) {
+      record({ type: 'recognize', width: image?.width, height: image?.height });
       const current = config();
       const delay = current.delayMs ?? 0;
 
