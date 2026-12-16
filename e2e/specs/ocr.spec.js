@@ -1,5 +1,6 @@
 import {
   test, expect, seedPantryItem, setOcrResult, getOcrCalls, uploadLabelImage, OCR_FULL_LABEL, TINY_PNG, fillAndSettle,
+  OFF_PRODUCT,
 } from '../fixtures.js';
 
 /**
@@ -259,5 +260,79 @@ test.describe('scanning a label image', () => {
     );
     await page.getByRole('button', { name: 'Save Meal' }).click();
     expect((await save).status()).toBe(201);
+  });
+});
+
+/**
+ * A scan or lookup takes seconds. Its result must land on the row as it is
+ * then, not as it was when the scan started.
+ */
+test.describe('editing the row while a result is on its way', () => {
+  test('keeps text typed during a label scan', async ({ signedInPage: page }) => {
+    await addIngredientRow(page);
+    await setOcrResult(page, { text: OCR_FULL_LABEL, delayMs: 3000 });
+    await uploadLabelImage(page);
+    await expect(page.getByText(/Reading label/)).toBeVisible();
+
+    await fillAndSettle(page.getByLabel('Ingredient 1 name'), 'Granola');
+    await fillAndSettle(page.getByLabel('Price per container'), '4.99');
+    await fillAndSettle(page.getByLabel('Notes', { exact: true }), 'typed during scan');
+    // Still scanning, so all of that was typed before the result landed.
+    await expect(page.getByText(/Reading label/)).toBeVisible();
+
+    await expect(page.locator('.toast-success')).toBeVisible();
+    await expect(page.getByLabel('Ingredient 1 name')).toHaveValue('Granola');
+    await expect(page.getByLabel('Price per container')).toHaveValue('4.99');
+    await expect(page.getByLabel('Notes', { exact: true })).toHaveValue('typed during scan');
+    await expect(page.getByLabel('Serving size', { exact: true })).toHaveValue('45');
+    await expect(page.getByLabel('Calories')).toHaveValue('170');
+    await expect(page.getByLabel('Protein (g)')).toHaveValue('6');
+    await expect(page.getByLabel('Carbs (g)')).toHaveValue('29');
+    await expect(page.getByLabel('Fat (g)')).toHaveValue('3');
+  });
+
+  test('keeps text typed during a barcode lookup', async ({ signedInPage: page }) => {
+    // Registered after the fixture's route, so it takes priority.
+    await page.route('**/world.openfoodfacts.org/**', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await route.fulfill({ json: OFF_PRODUCT });
+    });
+    await addIngredientRow(page);
+    await fillAndSettle(page.getByLabel('Barcode'), '9999999999999');
+    await page.getByRole('button', { name: 'Look up' }).click();
+    const busy = page.getByRole('button', { name: 'Looking up...' });
+    await expect(busy).toBeVisible();
+
+    await fillAndSettle(page.getByLabel('Ingredient 1 name'), 'My oats');
+    await fillAndSettle(page.getByLabel('Price per container'), '3.50');
+    await expect(busy).toBeVisible();
+
+    await expect(page.locator('.toast-success')).toBeVisible();
+    await expect(page.getByLabel('Calories')).toHaveValue('150');
+    await expect(page.getByLabel('Ingredient 1 name')).toHaveValue('My oats');
+    await expect(page.getByLabel('Price per container')).toHaveValue('3.50');
+  });
+
+  test('drops the result when the row is deleted during a scan', async ({ signedInPage: page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+
+    await addIngredientRow(page);
+    await setOcrResult(page, { text: OCR_FULL_LABEL, delayMs: 3000 });
+    await uploadLabelImage(page);
+    await expect(page.getByText(/Reading label/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Delete ingredient 1' }).click();
+    const empty = page.getByText('No ingredients yet. Add one from your pantry, or create a new one.');
+    await expect(empty).toBeVisible();
+    // The scan is still running: it has not reached the end of its work.
+    expect((await getOcrCalls(page)).map((c) => c.type)).not.toContain('terminate');
+
+    // The worker is terminated after the result has been applied.
+    await expect.poll(async () => (await getOcrCalls(page)).map((c) => c.type)).toContain('terminate');
+    await expect(empty).toBeVisible();
+    await expect(page.locator('.ingredient-row')).toHaveCount(0);
+    await expect(page.locator('.toast-error')).toHaveCount(0);
+    expect(pageErrors).toEqual([]);
   });
 });
