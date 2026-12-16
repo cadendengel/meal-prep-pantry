@@ -35,6 +35,16 @@ export default async function handler(req, res) {
       return sendSuccess(res, genericResponse);
     }
 
+    // In production the link must come from configuration: the Host header
+    // is client-controlled. Without APP_ORIGIN no token is minted, and the
+    // answer stays generic so it still reveals nothing about the address.
+    const isProduction = process.env.VERCEL_ENV === 'production';
+    const configuredOrigin = (process.env.APP_ORIGIN || '').trim();
+    if (isProduction && !configuredOrigin) {
+      console.error('[forgot-password] APP_ORIGIN is not set in production. No reset link was created.');
+      return sendSuccess(res, genericResponse);
+    }
+
     const normalizedEmail = email.trim().toLowerCase();
     const users = await getUsersCollection();
     const user = await users.findOne({ email: normalizedEmail });
@@ -57,7 +67,9 @@ export default async function handler(req, res) {
       expiresAt: new Date(Date.now() + TOKEN_TTL_MINUTES * 60 * 1000),
     });
 
-    const origin = process.env.APP_ORIGIN || `https://${req.headers.host}`;
+    const origin = isProduction
+      ? configuredOrigin
+      : process.env.APP_ORIGIN || `https://${req.headers.host}`;
     const link = `${origin}/reset-password?token=${token}`;
 
     await sendMail({
