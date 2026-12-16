@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import {
+  createBrowserRouter, RouterProvider, Routes, Route, Navigate, useRouteError,
+} from 'react-router-dom';
 import Landing from './pages/Landing.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import MealEdit from './pages/MealEdit.jsx';
@@ -18,7 +20,11 @@ import {
 
 const NO_TARGETS = { calories: null, protein: null, carbs: null, fat: null };
 
-function App() {
+/**
+ * Today's app state and route tree, served by the data router's catch-all
+ * route so hooks such as useBlocker work in every page.
+ */
+function AppRoutes() {
   const [currentUser, setCurrentUser] = useState(null);
   const [targets, setTargets] = useState(NO_TARGETS);
   const [loading, setLoading] = useState(true);
@@ -91,38 +97,55 @@ function App() {
   );
 
   return (
+    <Routes>
+      <Route
+        path="/"
+        element={bounded(
+          currentUser
+            ? <Navigate to="/dashboard" replace />
+            : <Landing onLogin={handleLogin} notice={sessionNotice} />
+        )}
+      />
+      <Route
+        path="/forgot-password"
+        element={bounded(currentUser ? <Navigate to="/dashboard" replace /> : <ForgotPassword />)}
+      />
+      <Route path="/reset-password" element={bounded(<ResetPassword onLogin={handleLogin} />)} />
+
+      <Route path="/dashboard" element={bounded(guarded(<Dashboard {...shell} targets={targets} />))} />
+      <Route path="/meal/new" element={bounded(guarded(<MealEdit {...shell} targets={targets} />))} />
+      <Route path="/meal/:id/edit" element={bounded(guarded(<MealEdit {...shell} targets={targets} />))} />
+      <Route path="/meal/:id" element={bounded(guarded(<MealView {...shell} targets={targets} />))} />
+      <Route path="/pantry" element={bounded(guarded(<Pantry {...shell} />))} />
+      <Route path="/shopping-list" element={bounded(guarded(<ShoppingList {...shell} />))} />
+      <Route
+        path="/settings"
+        element={bounded(guarded(<Settings {...shell} onProfileChange={handleProfileChange} />))}
+      />
+
+      <Route path="*" element={bounded(<Navigate to="/" replace />)} />
+    </Routes>
+  );
+}
+
+/**
+ * Let render errors reach the app's ErrorBoundary instead of React Router's
+ * default error screen.
+ */
+function RethrowRouteError() {
+  throw useRouteError();
+}
+
+// Created once: a single catch-all route around the existing Routes tree.
+const router = createBrowserRouter([
+  { path: '*', element: <AppRoutes />, errorElement: <RethrowRouteError /> },
+]);
+
+function App() {
+  return (
     <ErrorBoundary>
       <ToastProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route
-              path="/"
-              element={bounded(
-                currentUser
-                  ? <Navigate to="/dashboard" replace />
-                  : <Landing onLogin={handleLogin} notice={sessionNotice} />
-              )}
-            />
-            <Route
-              path="/forgot-password"
-              element={bounded(currentUser ? <Navigate to="/dashboard" replace /> : <ForgotPassword />)}
-            />
-            <Route path="/reset-password" element={bounded(<ResetPassword onLogin={handleLogin} />)} />
-
-            <Route path="/dashboard" element={bounded(guarded(<Dashboard {...shell} targets={targets} />))} />
-            <Route path="/meal/new" element={bounded(guarded(<MealEdit {...shell} targets={targets} />))} />
-            <Route path="/meal/:id/edit" element={bounded(guarded(<MealEdit {...shell} targets={targets} />))} />
-            <Route path="/meal/:id" element={bounded(guarded(<MealView {...shell} targets={targets} />))} />
-            <Route path="/pantry" element={bounded(guarded(<Pantry {...shell} />))} />
-            <Route path="/shopping-list" element={bounded(guarded(<ShoppingList {...shell} />))} />
-            <Route
-              path="/settings"
-              element={bounded(guarded(<Settings {...shell} onProfileChange={handleProfileChange} />))}
-            />
-
-            <Route path="*" element={bounded(<Navigate to="/" replace />)} />
-          </Routes>
-        </BrowserRouter>
+        <RouterProvider router={router} />
       </ToastProvider>
     </ErrorBoundary>
   );
