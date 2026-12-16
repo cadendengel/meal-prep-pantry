@@ -55,38 +55,42 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
       return false;
     }
 
-    const updated = { ...ingredient };
-    if (nutritionData.servingSizeQuantity !== null) updated.servingSizeQuantity = nutritionData.servingSizeQuantity;
-    if (nutritionData.servingSizeUnit) updated.servingSizeUnit = nutritionData.servingSizeUnit;
-    if (nutritionData.servingSize !== null) updated.servingSize = nutritionData.servingSize;
-    if (nutritionData.servingsPerContainer !== null) updated.servingsPerContainer = nutritionData.servingsPerContainer;
-    if (nutritionData.calories !== null) updated.caloriesPerServing = nutritionData.calories;
-    if (nutritionData.protein !== null) updated.proteinPerServing = nutritionData.protein;
-    if (nutritionData.carbs !== null) updated.carbsPerServing = nutritionData.carbs;
-    if (nutritionData.fat !== null) updated.fatPerServing = nutritionData.fat;
-    // Only a label stating both a volume and a weight, such as
-    // "1 cup (240g)", yields a density. Otherwise keep what is there.
-    if (nutritionData.density !== null && nutritionData.density !== undefined) updated.density = nutritionData.density;
-
-    onUpdate(ingredient.id, updated);
+    // A scan takes seconds, so merge into the row as it is now, not as it was
+    // when the scan started: anything typed meanwhile is kept.
+    onUpdate(ingredient.id, (prev) => {
+      const updated = { ...prev };
+      if (nutritionData.servingSizeQuantity !== null) updated.servingSizeQuantity = nutritionData.servingSizeQuantity;
+      if (nutritionData.servingSizeUnit) updated.servingSizeUnit = nutritionData.servingSizeUnit;
+      if (nutritionData.servingSize !== null) updated.servingSize = nutritionData.servingSize;
+      if (nutritionData.servingsPerContainer !== null) updated.servingsPerContainer = nutritionData.servingsPerContainer;
+      if (nutritionData.calories !== null) updated.caloriesPerServing = nutritionData.calories;
+      if (nutritionData.protein !== null) updated.proteinPerServing = nutritionData.protein;
+      if (nutritionData.carbs !== null) updated.carbsPerServing = nutritionData.carbs;
+      if (nutritionData.fat !== null) updated.fatPerServing = nutritionData.fat;
+      // Only a label stating both a volume and a weight, such as
+      // "1 cup (240g)", yields a density. Otherwise keep what is there.
+      if (nutritionData.density !== null && nutritionData.density !== undefined) updated.density = nutritionData.density;
+      return updated;
+    });
     toast.success(`Filled in: ${formatNutritionSummary(nutritionData).replace(/\n/g, ' · ')}. Check the values.`);
     return true;
   };
 
   const applyBarcodeResult = (found) => {
-    onUpdate(ingredient.id, {
-      ...ingredient,
-      name: ingredient.name || found.name,
-      servingSizeQuantity: found.servingSizeQuantity ?? ingredient.servingSizeQuantity,
-      servingSizeUnit: found.servingSizeUnit || ingredient.servingSizeUnit,
-      caloriesPerServing: found.caloriesPerServing ?? ingredient.caloriesPerServing,
-      proteinPerServing: found.proteinPerServing ?? ingredient.proteinPerServing,
-      carbsPerServing: found.carbsPerServing ?? ingredient.carbsPerServing,
-      fatPerServing: found.fatPerServing ?? ingredient.fatPerServing,
-      barcode: found.barcode || ingredient.barcode || '',
+    // The current row, for the same reason as above.
+    onUpdate(ingredient.id, (prev) => ({
+      ...prev,
+      name: prev.name || found.name,
+      servingSizeQuantity: found.servingSizeQuantity ?? prev.servingSizeQuantity,
+      servingSizeUnit: found.servingSizeUnit || prev.servingSizeUnit,
+      caloriesPerServing: found.caloriesPerServing ?? prev.caloriesPerServing,
+      proteinPerServing: found.proteinPerServing ?? prev.proteinPerServing,
+      carbsPerServing: found.carbsPerServing ?? prev.carbsPerServing,
+      fatPerServing: found.fatPerServing ?? prev.fatPerServing,
+      barcode: found.barcode || prev.barcode || '',
       // `?? null` so a row saved before densities existed never gets undefined.
-      density: found.density ?? ingredient.density ?? null,
-    });
+      density: found.density ?? prev.density ?? null,
+    }));
   };
 
   const processImage = async (file) => {
