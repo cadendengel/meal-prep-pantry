@@ -2,8 +2,15 @@ import { describe, it, expect } from 'vitest';
 import {
   convert, canConvert, dimensionOf, isCountUnit, toBase, systemOf,
   pickDisplayUnit, sumQuantities, formatQuantity, listUnits, MASS, VOLUME,
-  isValidDensity, densityFromServing, servingAmounts,
+  isValidDensity, densityFromServing, servingAmounts, ML_PER_CUP,
 } from '../units.js';
+
+describe('ML_PER_CUP', () => {
+  it('is the cup factor', () => {
+    expect(ML_PER_CUP).toBe(236.5882365);
+    expect(convert(1, 'cup', 'ml')).toBe(ML_PER_CUP);
+  });
+});
 
 describe('dimensions', () => {
   it('groups mass units together', () => {

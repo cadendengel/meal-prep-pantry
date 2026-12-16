@@ -3,7 +3,7 @@ import { createWorker } from 'tesseract.js';
 import { parseNutritionLabel, hasValidNutritionData, formatNutritionSummary } from '../utils/nutritionParser.js';
 import { calculateIngredientTotals, isSafeHttpUrl } from '../utils/mealCalc.js';
 import {
-  listUnits, isCountUnit, isValidDensity, convert, dimensionOf, MASS, VOLUME,
+  listUnits, isCountUnit, isValidDensity, convert, dimensionOf, MASS, VOLUME, ML_PER_CUP,
 } from '../utils/units.js';
 import { createPantryIngredient } from '../utils/api.js';
 import { useToast } from './Toast.jsx';
@@ -15,10 +15,6 @@ const MACRO_FIELDS = [
   ['carbsPerServing', 'Carbs (g)', '0.1'],
   ['fatPerServing', 'Fat (g)', '0.1'],
 ];
-
-// Millilitres in one US cup. Density is stored in grams per millilitre,
-// but a label states grams per cup, so the field is shown that way.
-const ML_PER_CUP = 236.5882365;
 
 const isMassOrVolume = (u) => dimensionOf(u) === MASS || dimensionOf(u) === VOLUME;
 const MASS_VOLUME_UNITS = listUnits().filter(isMassOrVolume);

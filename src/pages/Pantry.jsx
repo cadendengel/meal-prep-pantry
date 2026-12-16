@@ -5,7 +5,7 @@ import BarcodeLookup from '../components/BarcodeLookup.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { getPantry, createPantryIngredient, updatePantryIngredient, deletePantryIngredient } from '../utils/api.js';
-import { listUnits } from '../utils/units.js';
+import { listUnits, ML_PER_CUP } from '../utils/units.js';
 import { isSafeHttpUrl } from '../utils/mealCalc.js';
 import { reportInvalidField } from '../utils/formValidation.js';
 
@@ -15,9 +15,6 @@ const EMPTY = {
   caloriesPerServing: '', proteinPerServing: '', carbsPerServing: '', fatPerServing: '',
   price: '', productUrl: '', notes: '', cupWeight: '',
 };
-
-// Density is typed as the weight of 1 US cup, and stored in grams per millilitre.
-const ML_PER_CUP = 236.5882365;
 
 function hasDensity(density) {
   return density !== null && density !== undefined && density !== ''

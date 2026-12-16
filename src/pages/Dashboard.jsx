@@ -4,7 +4,7 @@ import AppNav from '../components/AppNav.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { getMeals, deleteMeal, createMeal } from '../utils/api.js';
-import { calculateIngredientTotals, displayServings, displayText, ingredientCost } from '../utils/mealCalc.js';
+import { displayServings, displayText, mealCost, mealTotals, perServing } from '../utils/mealCalc.js';
 
 const SORTS = [
   { key: 'updated', label: 'Recently updated' },
@@ -22,26 +22,10 @@ const SORTS = [
  */
 function summarize(meal) {
   const ingredients = Array.isArray(meal.ingredients) ? meal.ingredients : [];
-  const servings = Number(meal.servingsPerMeal) || 1;
-
-  const totals = ingredients.reduce((acc, ingredient) => {
-    const t = calculateIngredientTotals(ingredient);
-    return {
-      calories: acc.calories + t.calories,
-      protein: acc.protein + t.protein,
-      carbs: acc.carbs + t.carbs,
-      fat: acc.fat + t.fat,
-    };
-  }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
-
-  const cost = ingredients.reduce((sum, ingredient) => sum + ingredientCost(ingredient), 0);
 
   return {
-    calories: totals.calories / servings,
-    protein: totals.protein / servings,
-    carbs: totals.carbs / servings,
-    fat: totals.fat / servings,
-    cost: cost / servings,
+    ...perServing(mealTotals(ingredients), meal.servingsPerMeal),
+    cost: perServing(mealCost(ingredients), meal.servingsPerMeal),
     ingredientCount: ingredients.length,
   };
 }
