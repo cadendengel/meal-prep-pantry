@@ -8,12 +8,14 @@ export default async function handler(req, res) {
     return res.status(204).end();
   }
 
-  const userId = authenticateRequest(req);
-  if (!userId) {
-    return sendError(res, 401, 'Unauthorized');
-  }
-
   try {
+    // Inside the try: the check reads the users collection, so a database
+    // error is logged and answered with 500.
+    const userId = await authenticateRequest(req);
+    if (!userId) {
+      return sendError(res, 401, 'Unauthorized');
+    }
+
     const ingredients = await getIngredientsCollection();
 
     if (req.method === 'GET') {

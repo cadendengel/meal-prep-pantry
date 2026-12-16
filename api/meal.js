@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const userId = authenticateRequest(req);
+    const userId = await authenticateRequest(req);
     if (!userId) {
       return sendError(res, 401, 'Unauthorized');
     }
