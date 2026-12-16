@@ -1,5 +1,20 @@
 # Revision history
 
+## 2026-12-16 · FAC-28 · round 3
+**Found:** a 100-character name containing U+20BB7, and a 51-emoji name, got 400 "Name must be 100 characters or fewer" from POST /api/auth/register.
+**Root cause:** the limit checked trimmed.length, which counts UTF-16 units, so every character above U+FFFF counted twice.
+**Fix:** validateUserName counts code points (a for...of loop that stops at 101) for the limit; unit and e2e tests cover U+20BB7 and emoji names at and over 100 characters.
+
+## 2026-12-16 · FAC-28 · round 2
+**Found:** 100 letters wrapped in U+0085 got 400 "Name must be 100 characters or fewer", and '\u0085Pat\u0085' was stored untrimmed.
+**Root cause:** the round-1 fix widened only the blank check to \p{White_Space}; the length limit and the stored value still used trim(), so the three disagreed on what whitespace is.
+**Fix:** one trimUserName helper in lib/validation.js (a linear scan for \s or \p{White_Space} from each end) now drives the blank check, the length limit and the name register.js stores; unit and e2e tests cover U+0085 around a name.
+
+## 2026-12-16 · FAC-28 · round 1
+**Found:** a name of only U+0085 (NEXT LINE) passed validateUserName, so POST /api/auth/register returned 201 and created a blank-named account.
+**Root cause:** the blank check used String.prototype.trim(), which does not remove every Unicode whitespace character (U+0085 among them).
+**Fix:** validateUserName treats a name made only of \s or \p{White_Space} characters as blank; unit and e2e tests now cover U+0085.
+
 ## 2026-12-15 · FAC-10 · round 1
 **Found:** typing 150 g key by key for a 1 cup (240g) ingredient left 'Amount used' at 1.010 g and saved 0.0042 servings.
 **Root cause:** the controlled amount field redrew servingsUsed (rounded to 4 decimals each keystroke) back at 2 decimals, so once one serving exceeded ~100 of the chosen unit the redraw replaced the typing mid-entry.
