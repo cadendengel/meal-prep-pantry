@@ -34,6 +34,32 @@ test.describe('authentication', () => {
     await expect(page).not.toHaveURL(/\/dashboard/);
   });
 
+  test('validates the name at registration and stores it trimmed', async ({ api }) => {
+    const register = (name, email) => api.post('/api/auth/register', {
+      data: { name, email, password: TEST_PASSWORD },
+    });
+
+    const rejected = [
+      ['   ', 'Name is required'],
+      ['a'.repeat(101), 'Name must be 100 characters or fewer'],
+    ];
+    for (const [name, error] of rejected) {
+      const email = uniqueEmail();
+      const response = await register(name, email);
+      expect(response.status()).toBe(400);
+      expect((await response.json()).error).toBe(error);
+
+      const login = await api.post('/api/auth/login', {
+        data: { email, password: TEST_PASSWORD },
+      });
+      expect(login.status(), 'no account may be created').toBe(401);
+    }
+
+    const accepted = await register('  Pat  ', uniqueEmail());
+    expect(accepted.status()).toBe(201);
+    expect((await accepted.json()).user.name).toBe('Pat');
+  });
+
   test('refuses a duplicate email', async ({ page, account }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Create one' }).click();
