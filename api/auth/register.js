@@ -1,8 +1,13 @@
 import bcrypt from 'bcryptjs';
-import { getUsersCollection } from '../../lib/mongodb.js';
+import { getUsersCollection, getRateLimitsCollection } from '../../lib/mongodb.js';
 import { generateToken, sendError, sendSuccess } from '../../lib/auth.js';
 import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES } from '../../lib/passwordRules.js';
 import { trimUserName, validateUserName } from '../../lib/validation.js';
+import { getClientKey } from '../../lib/rateLimit.js';
+import { consumeWindow } from '../../lib/rateLimitStore.js';
+
+const REGISTER_MAX_ATTEMPTS = 10;
+const REGISTER_WINDOW_MS = 60 * 60 * 1000;
 
 export default async function handler(req, res) {
   // The front end and the API are served from one origin, so no CORS
@@ -51,6 +56,24 @@ export default async function handler(req, res) {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(normalizedEmail)) {
       return sendError(res, 400, 'Invalid email format');
+    }
+
+    // Per client IP, after validation so a 400 is not counted, and before the
+    // duplicate check so probing for existing emails (409) is. A limiter
+    // failure fails open: an outage must never block sign-ups.
+    let limit = { limited: false, retryAfterSeconds: 0 };
+    try {
+      const rateLimits = await getRateLimitsCollection();
+      limit = await consumeWindow(rateLimits, 'register:' + getClientKey(req), {
+        max: REGISTER_MAX_ATTEMPTS,
+        windowMs: REGISTER_WINDOW_MS,
+      });
+    } catch (error) {
+      console.error('Registration rate limit failed:', error);
+    }
+    if (limit.limited) {
+      res.setHeader('Retry-After', String(limit.retryAfterSeconds));
+      return sendError(res, 429, 'Too many sign-up attempts. Please try again later.');
     }
 
     const users = await getUsersCollection();
