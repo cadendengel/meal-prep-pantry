@@ -1,5 +1,10 @@
 # Revision history
 
+## 2026-12-16 · FAC-28 · round 3
+**Found:** a 100-character name containing U+20BB7, and a 51-emoji name, got 400 "Name must be 100 characters or fewer" from POST /api/auth/register.
+**Root cause:** the limit checked trimmed.length, which counts UTF-16 units, so every character above U+FFFF counted twice.
+**Fix:** validateUserName counts code points (a for...of loop that stops at 101) for the limit; unit and e2e tests cover U+20BB7 and emoji names at and over 100 characters.
+
 ## 2026-12-16 · FAC-28 · round 2
 **Found:** 100 letters wrapped in U+0085 got 400 "Name must be 100 characters or fewer", and '\u0085Pat\u0085' was stored untrimmed.
 **Root cause:** the round-1 fix widened only the blank check to \p{White_Space}; the length limit and the stored value still used trim(), so the three disagreed on what whitespace is.

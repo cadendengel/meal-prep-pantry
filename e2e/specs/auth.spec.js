@@ -43,6 +43,7 @@ test.describe('authentication', () => {
       ['   ', 'Name is required'],
       ['\u0085\u0085\u0085', 'Name is required'],
       ['a'.repeat(101), 'Name must be 100 characters or fewer'],
+      ['\u{1F600}'.repeat(101), 'Name must be 100 characters or fewer'],
     ];
     for (const [name, error] of rejected) {
       const email = uniqueEmail();
@@ -67,6 +68,12 @@ test.describe('authentication', () => {
     const wrapped100 = await register(`\u0085${'a'.repeat(100)}\u0085`, uniqueEmail());
     expect(wrapped100.status()).toBe(201);
     expect((await wrapped100.json()).user.name).toBe('a'.repeat(100));
+
+    // 100 characters, 101 UTF-16 units: U+20BB7 counts as one character.
+    const astral100 = `\u{20BB7}${'a'.repeat(99)}`;
+    const astral = await register(astral100, uniqueEmail());
+    expect(astral.status()).toBe(201);
+    expect((await astral.json()).user.name).toBe(astral100);
   });
 
   test('refuses a duplicate email', async ({ page, account }) => {
