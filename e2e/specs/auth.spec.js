@@ -91,6 +91,33 @@ test.describe('authentication', () => {
     await expect(page.getByText(/already exists/i)).toBeVisible();
   });
 
+  test('shows the limit message on the sign-up form after 10 attempts from one address', async ({
+    page, api,
+  }) => {
+    // One fixed address for the whole test, fresh per run so a retry does
+    // not start with it already used up.
+    const ip = uniqueClientIp();
+    for (let i = 0; i < 10; i += 1) {
+      const response = await api.post('/api/auth/register', {
+        headers: { 'x-forwarded-for': ip },
+        data: { name: 'Limit', email: uniqueEmail(), password: TEST_PASSWORD },
+      });
+      expect(response.status(), 'the first 10 attempts are allowed').toBe(201);
+    }
+
+    await page.setExtraHTTPHeaders({ 'x-forwarded-for': ip });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Create one' }).click();
+    await fillAndSettle(page.getByLabel('Name'), 'Eleventh');
+    await fillAndSettle(page.getByLabel('Email'), uniqueEmail());
+    await fillAndSettle(page.getByLabel('Password'), TEST_PASSWORD);
+    await page.getByRole('button', { name: 'Create Account' }).click();
+
+    await expect(page.getByText('Too many sign-up attempts. Please try again later.')).toBeVisible();
+    await expect(page).not.toHaveURL(/\/dashboard/);
+    await expect(page.getByRole('button', { name: 'Create Account' })).toBeVisible();
+  });
+
   test('logs in regardless of case', async ({ page, account }) => {
     await page.goto('/');
     // Plain fill: an <input type="email"> strips surrounding whitespace by
