@@ -3,9 +3,7 @@ import bcrypt from 'bcryptjs';
 import { ObjectId } from 'mongodb';
 import { getUsersCollection, getPasswordResetsCollection } from '../../lib/mongodb.js';
 import { sendError, sendSuccess, generateToken } from '../../lib/auth.js';
-
-const MAX_PASSWORD_BYTES = 72;
-const MIN_PASSWORD_LENGTH = 6;
+import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES } from '../../lib/passwordRules.js';
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
@@ -30,7 +28,7 @@ export default async function handler(req, res) {
     }
 
     if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
-      return sendError(res, 400, 'Password must be 72 bytes or fewer');
+      return sendError(res, 400, `Password must be ${MAX_PASSWORD_BYTES} bytes or fewer`);
     }
 
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');

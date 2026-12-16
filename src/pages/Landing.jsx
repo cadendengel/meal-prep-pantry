@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { register, login, saveCurrentUser } from '../utils/api.js';
+import { MIN_PASSWORD_LENGTH } from '../../lib/passwordRules.js';
 
 function Landing({ onLogin, notice = '' }) {
   const [isCreating, setIsCreating] = useState(false);
@@ -35,8 +36,8 @@ function Landing({ onLogin, notice = '' }) {
           return;
         }
 
-        if (password.length < 6) {
-          setError('Password must be at least 6 characters');
+        if (password.length < MIN_PASSWORD_LENGTH) {
+          setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
           setLoading(false);
           return;
         }
@@ -103,7 +104,7 @@ function Landing({ onLogin, notice = '' }) {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={isCreating ? 'Min. 6 characters' : 'Your password'}
+                placeholder={isCreating ? `Min. ${MIN_PASSWORD_LENGTH} characters` : 'Your password'}
                 disabled={loading}
               />
             </div>
