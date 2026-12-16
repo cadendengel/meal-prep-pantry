@@ -230,6 +230,7 @@ All data lives in MongoDB Atlas, in the `mealprep` database.
 - `ingredients` — the pantry. Values are **copied** into a meal when added, so editing
   a pantry item never rewrites a meal you already saved
 - `passwordResets` — hashed, single-use reset tokens that expire after 30 minutes
+- `rateLimits` — short-lived counters, such as the one-minute wait between reset emails to one address
 
 The browser stores only the JWT and a cached copy of your name and email, both in `localStorage`. Clearing browser data logs you out. It does not delete your meals.
 
@@ -324,7 +325,7 @@ meal-prep-pantry/
 - Ingredient prices are stored as floating-point numbers. Cost totals can drift by a fraction of a cent.
 - Mass and volume convert into each other only for ingredients that have a density. Meals
   and pantry items without one still show grams and cups separately.
-- Login throttling and reset throttling are per serverless instance. See `lib/rateLimit.js`.
+- Login throttling and per-IP reset throttling are per serverless instance. See `lib/rateLimit.js`. The limit of one reset email per address per 60 seconds is kept in the database, so it holds across instances.
 - Open Food Facts coverage is good for packaged groceries and thin for fresh produce.
 - Gmail caps a free account near 500 recipients per day. Password resets sit far below that, but it is not a bulk sending path.
 - There is no pagination on the dashboard.

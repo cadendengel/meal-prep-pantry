@@ -1,10 +1,16 @@
 import crypto from 'node:crypto';
-import { getUsersCollection, getPasswordResetsCollection } from '../../lib/mongodb.js';
+import {
+  getUsersCollection,
+  getPasswordResetsCollection,
+  getRateLimitsCollection,
+} from '../../lib/mongodb.js';
 import { sendError, sendSuccess } from '../../lib/auth.js';
 import { sendMail } from '../../lib/mailer.js';
 import { getClientKey, consumeAttempt } from '../../lib/rateLimit.js';
+import { consumeWindow } from '../../lib/rateLimitStore.js';
 
 const TOKEN_TTL_MINUTES = 30;
+const EMAIL_COOLDOWN_MS = 60000;
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
@@ -35,6 +41,18 @@ export default async function handler(req, res) {
       return sendSuccess(res, genericResponse);
     }
 
+    // One reset email per address per cooldown, whatever the IP. It runs
+    // before the user lookup, for unknown addresses too, so it reveals nothing.
+    const normalizedEmail = email.trim().toLowerCase();
+    const rateLimits = await getRateLimitsCollection();
+    const cooldown = await consumeWindow(rateLimits, 'reset-email:' + normalizedEmail, {
+      max: 1,
+      windowMs: EMAIL_COOLDOWN_MS,
+    });
+    if (cooldown.limited) {
+      return sendSuccess(res, genericResponse);
+    }
+
     // In production the link must come from configuration: the Host header
     // is client-controlled. Without APP_ORIGIN no token is minted, and the
     // answer stays generic so it still reveals nothing about the address.
@@ -45,7 +63,6 @@ export default async function handler(req, res) {
       return sendSuccess(res, genericResponse);
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
     const users = await getUsersCollection();
     const user = await users.findOne({ email: normalizedEmail });
 
