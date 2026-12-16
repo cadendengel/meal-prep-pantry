@@ -104,8 +104,10 @@ npm run test:e2e  # browser tests
 npm run test:all  # both
 ```
 
-**Unit tests** cover the nutrition parser, the meal calculations, the API
-payload validation, the API client and the mailer. They need no database.
+**Unit tests** cover the nutrition parser, the meal calculations, unit
+conversion, the Open Food Facts lookup, export, form validation, the API
+client, API payload validation, login token checks and the mailer. They need
+no database.
 
 **End-to-end tests** drive a real browser against the real API handlers and
 an in-memory MongoDB that starts and stops with the run. They exist because
@@ -142,7 +144,22 @@ npm run preview
    npm install -g vercel
    vercel
    ```
-4. Add `MONGODB_URI` and `JWT_SECRET` in the Vercel dashboard, under Settings then Environment Variables.
+4. Add the environment variables in the Vercel dashboard, under Settings then Environment Variables.
+
+   Required:
+   - `MONGODB_URI` — your Atlas connection string
+   - `JWT_SECRET` — 32 or more random characters
+
+   Optional:
+   - `GMAIL_USER` and `GMAIL_APP_PASSWORD` — the Gmail address and Google App
+     Password that send password reset email. Without both, reset links are
+     logged to the server console instead of emailed
+   - `MAIL_FROM_NAME` — display name on the From header. Defaults to
+     `Meal Prep Pantry`
+   - `APP_ORIGIN` — the origin used to build reset links. Defaults to `https://`
+     plus the request `Host` header, so set it to your production URL
+
+   Leave `VITE_API_URL` unset for a normal Vercel deployment.
 5. Deploy to production:
    ```bash
    vercel --prod
@@ -215,15 +232,23 @@ The browser stores only the JWT and a cached copy of your name and email, both i
 meal-prep-pantry/
 ├── api/                      # Vercel serverless functions
 │   ├── auth/
+│   │   ├── forgot-password.js  # POST, emails a reset link
 │   │   ├── login.js
-│   │   └── register.js
+│   │   ├── register.js
+│   │   └── reset-password.js   # POST, sets a new password from a token
+│   ├── ingredients/
+│   │   └── index.js          # Pantry: GET list, POST create
 │   ├── meals/
 │   │   └── index.js          # GET list, POST create
+│   ├── user/
+│   │   └── profile.js        # GET, PUT name and daily targets
+│   ├── ingredient.js         # GET, PUT, DELETE one pantry item by ?id=
 │   └── meal.js               # GET, PUT, DELETE one meal by ?id=
 ├── lib/                      # Server-side shared code
 │   ├── auth.js               # JWT sign, verify, response helpers
+│   ├── mailer.js             # Gmail SMTP mail, logs instead when unset
 │   ├── mongodb.js            # Connection and index creation
-│   ├── rateLimit.js          # Best-effort login throttling
+│   ├── rateLimit.js          # Best-effort login and password-reset throttling
 │   ├── validation.js         # Payload and URL validation
 │   └── __tests__/
 ├── src/
@@ -234,23 +259,43 @@ meal-prep-pantry/
 │   │   ├── Landing.jsx
 │   │   ├── Dashboard.jsx
 │   │   ├── MealEdit.jsx
-│   │   └── MealView.jsx
+│   │   ├── MealView.jsx
+│   │   ├── Pantry.jsx          # Saved ingredients
+│   │   ├── ShoppingList.jsx    # Combined list for chosen meals, by store
+│   │   ├── Settings.jsx        # Name, daily targets and export
+│   │   ├── ForgotPassword.jsx  # Request a reset link
+│   │   └── ResetPassword.jsx   # Set a new password from the link
 │   ├── components/
+│   │   ├── AppNav.jsx              # Header for signed-in pages
 │   │   ├── MealForm.jsx
+│   │   ├── IngredientPicker.jsx    # Add pantry items to a meal
 │   │   ├── IngredientRow.jsx
+│   │   ├── BarcodeLookup.jsx       # Look up a product by barcode
 │   │   ├── MacroTotals.jsx
-│   │   └── ErrorBoundary.jsx
+│   │   ├── ConfirmDialog.jsx       # Modal confirmation
+│   │   ├── Toast.jsx               # Transient status messages
+│   │   ├── ErrorBoundary.jsx
+│   │   └── RouteErrorBoundary.jsx  # Per-route boundary that keeps the navigation
+│   ├── hooks/
+│   │   └── useUnsavedChanges.js  # Warns before closing with unsaved edits
 │   └── utils/
 │       ├── api.js            # Fetch client, token handling
 │       ├── mealCalc.js       # Shared macro and serving math
 │       ├── nutritionParser.js
+│       ├── units.js          # Unit conversion and quantities
+│       ├── foodFacts.js      # Open Food Facts lookup
+│       ├── exportData.js     # CSV/JSON export
+│       ├── formValidation.js # Reports fields the browser rejects
 │       └── __tests__/
 ├── e2e/                      # Browser tests
 │   ├── run.js                # Starts the database, the server, then Playwright
+│   ├── serve.js              # Runs the app for QA (npm run serve:qa)
 │   ├── vercel-api-plugin.js  # Serves api/ the way Vercel functions do
 │   ├── fixtures.js           # Per-test accounts and seeding helpers
 │   ├── stubs/                # tesseract.js stand-in, for deterministic OCR
 │   └── specs/
+├── public/                   # PWA manifest and icon
+├── .env.example              # Template for .env.local
 ├── index.html
 ├── vercel.json
 ├── vite.config.js
@@ -281,10 +326,6 @@ meal-prep-pantry/
 ## Possible future work
 
 - Meal planning calendar
-- Shopping list generation
-- Unit conversion in the serving size calculation
-- Nutrition goal tracking
-- Password reset by email
 
 ## License
 
