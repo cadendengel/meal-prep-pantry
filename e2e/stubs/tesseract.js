@@ -40,11 +40,18 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  *
  * @param {string} language - Language code, as the real API takes
  * @param {number} oem - Engine mode, unused here
- * @param {{logger?: Function}} [options] - Progress logger
+ * @param {{logger?: Function, workerPath?: string, corePath?: string, langPath?: string}} [options]
+ *   Progress logger, and where the real library would load its files from
  * @returns {Promise<{recognize: Function, terminate: Function}>} A fake worker
  */
 export async function createWorker(language, oem, options = {}) {
-  record({ type: 'createWorker', language });
+  record({
+    type: 'createWorker',
+    language,
+    workerPath: options.workerPath,
+    corePath: options.corePath,
+    langPath: options.langPath,
+  });
 
   const settings = config();
   if (settings.throwOnCreate) {

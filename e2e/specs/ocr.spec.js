@@ -207,6 +207,38 @@ test.describe('scanning a label image', () => {
     expect(calls).toEqual(['createWorker', 'recognize', 'terminate']);
   });
 
+  test('creates the worker with same-origin /tesseract/ paths', async ({ signedInPage: page }) => {
+    await addIngredientRow(page);
+    await setOcrResult(page, { text: OCR_FULL_LABEL });
+
+    await uploadLabelImage(page);
+    await expect(page.locator('.toast-success')).toBeVisible();
+
+    // The worker, core and language data come from this site, not a CDN.
+    const prefix = `${new URL(page.url()).origin}/tesseract/`;
+    const [created] = (await getOcrCalls(page)).filter((c) => c.type === 'createWorker');
+    expect(created.workerPath).toBe(`${prefix}worker.min.js`);
+    expect(created.corePath.startsWith(prefix), created.corePath).toBe(true);
+    expect(created.langPath.startsWith(prefix), created.langPath).toBe(true);
+  });
+
+  test('loads the OCR library only when a label is scanned', async ({ signedInPage: page }) => {
+    const requested = [];
+    page.on('request', (request) => {
+      if (request.url().includes('tesseract')) requested.push(request.url());
+    });
+
+    // A full navigation, so every module loads again under the listener.
+    await addIngredientRow(page);
+    expect(requested, 'opening the meal editor must not load tesseract').toEqual([]);
+
+    await setOcrResult(page, { text: OCR_FULL_LABEL });
+    await uploadLabelImage(page);
+
+    await expect.poll(() => requested.length, 'the scan loads tesseract').toBeGreaterThan(0);
+    await expect(page.getByLabel('Calories')).toHaveValue('170');
+  });
+
   test('accepts a dragged image', async ({ signedInPage: page }) => {
     await addIngredientRow(page);
     await setOcrResult(page, { text: OCR_FULL_LABEL });
