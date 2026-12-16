@@ -151,10 +151,9 @@ function MealEdit({ user, onLogout, targets }) {
         confirmLabel="Discard and leave"
         cancelLabel="Keep editing"
         onConfirm={() => {
-          // The edits are discarded, so the form is clean again. This matters
-          // when the destination is another meal editor: React keeps this
-          // MealEdit mounted across /meal/:id/edit URLs, so `dirty` would
-          // otherwise carry over to a meal nobody has touched.
+          // The edits are discarded, so the form is clean again. The route
+          // boundary (keyed by pathname) also remounts MealEdit on the next
+          // URL, but the guard should not depend on that.
           setDirty(false);
           blocker.proceed?.();
         }}

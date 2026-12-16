@@ -2,6 +2,9 @@ import React from 'react';
 
 /**
  * Catches render errors so a single bad record cannot blank the whole app.
+ *
+ * Optional prop `renderFallback(message)` replaces the default screen; the
+ * route-level boundary uses it to keep the app's navigation on screen.
  */
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -23,6 +26,10 @@ class ErrorBoundary extends React.Component {
 
   render() {
     if (this.state.hasError) {
+      if (this.props.renderFallback) {
+        return this.props.renderFallback(this.state.message);
+      }
+
       return (
         <div className="page-container">
           <main className="main-content">

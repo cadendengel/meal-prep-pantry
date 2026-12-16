@@ -10,13 +10,14 @@ export default async function handler(req, res) {
     return res.status(204).end();
   }
 
-  // Authenticate user
-  const userId = authenticateRequest(req);
-  if (!userId) {
-    return sendError(res, 401, 'Unauthorized');
-  }
-
   try {
+    // Inside the try: the check reads the users collection, so a database
+    // error is logged and answered with 500.
+    const userId = await authenticateRequest(req);
+    if (!userId) {
+      return sendError(res, 401, 'Unauthorized');
+    }
+
     // Opening the collection can fail, so it belongs inside the try block.
     // Outside it, a connection error escapes the handler unlogged.
     const meals = await getMealsCollection();
