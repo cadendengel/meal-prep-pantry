@@ -59,6 +59,14 @@ test.describe('authentication', () => {
     const accepted = await register('  Pat  ', uniqueEmail());
     expect(accepted.status()).toBe(201);
     expect((await accepted.json()).user.name).toBe('Pat');
+
+    const nextLine = await register('\u0085Pat\u0085', uniqueEmail());
+    expect(nextLine.status()).toBe(201);
+    expect((await nextLine.json()).user.name).toBe('Pat');
+
+    const wrapped100 = await register(`\u0085${'a'.repeat(100)}\u0085`, uniqueEmail());
+    expect(wrapped100.status()).toBe(201);
+    expect((await wrapped100.json()).user.name).toBe('a'.repeat(100));
   });
 
   test('refuses a duplicate email', async ({ page, account }) => {

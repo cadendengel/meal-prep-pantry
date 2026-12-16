@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { getUsersCollection } from '../../lib/mongodb.js';
 import { generateToken, sendError, sendSuccess } from '../../lib/auth.js';
-import { validateUserName } from '../../lib/validation.js';
+import { trimUserName, validateUserName } from '../../lib/validation.js';
 
 // bcrypt silently ignores bytes past 72. Reject longer passwords instead of
 // accepting one that is not stored in full.
@@ -70,7 +70,7 @@ export default async function handler(req, res) {
 
     // Create user
     const newUser = {
-      name: name.trim(),
+      name: trimUserName(name),
       email: normalizedEmail,
       password: hashedPassword,
       createdAt: new Date().toISOString(),
