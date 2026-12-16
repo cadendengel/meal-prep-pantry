@@ -170,6 +170,36 @@ test.describe('unsaved changes', () => {
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
   });
 
+  test('discarding into another meal editor leaves that meal clean', async ({ signedInPage: page, api, account }) => {
+    const mealA = await seedMeal(api, account.token, { name: 'Meal A' });
+    const mealB = await seedMeal(api, account.token, { name: 'Meal B' });
+    const editFor = (name) => page.locator('.meal-card', { hasText: name })
+      .getByRole('button', { name: 'Edit', exact: true });
+
+    // Reach both editors through the app, so history moves stay in-app.
+    await page.goto('/dashboard');
+    await editFor('Meal A').click();
+    await expect(page).toHaveURL(new RegExp(`/meal/${mealA.id}/edit$`));
+    await expect(page.getByLabel('Meal Name')).toHaveValue('Meal A');
+    await navLink(page, 'Meals').click();
+    await editFor('Meal B').click();
+    await expect(page).toHaveURL(new RegExp(`/meal/${mealB.id}/edit$`));
+    await expect(page.getByLabel('Meal Name')).toHaveValue('Meal B');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Meal B Edited');
+
+    // Jump two entries back, to meal A's editor (the same MealEdit instance).
+    await page.evaluate(() => window.history.go(-2));
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await page.getByRole('button', { name: 'Discard and leave' }).click();
+    await expect(page).toHaveURL(new RegExp(`/meal/${mealA.id}/edit$`));
+    await expect(page.getByLabel('Meal Name')).toHaveValue('Meal A');
+
+    // Meal A was not touched, so leaving it does not ask.
+    await navLink(page, 'Pantry').click();
+    await expect(page).toHaveURL(/\/pantry$/);
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  });
+
   test('the narrow-screen menu is guarded too', async ({ signedInPage: page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/meal/new');

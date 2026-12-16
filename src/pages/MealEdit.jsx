@@ -150,7 +150,14 @@ function MealEdit({ user, onLogout, targets }) {
         message="This meal has edits you have not saved. Leaving now loses them."
         confirmLabel="Discard and leave"
         cancelLabel="Keep editing"
-        onConfirm={() => blocker.proceed?.()}
+        onConfirm={() => {
+          // The edits are discarded, so the form is clean again. This matters
+          // when the destination is another meal editor: React keeps this
+          // MealEdit mounted across /meal/:id/edit URLs, so `dirty` would
+          // otherwise carry over to a meal nobody has touched.
+          setDirty(false);
+          blocker.proceed?.();
+        }}
         onCancel={() => blocker.reset?.()}
       />
     </div>
