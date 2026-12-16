@@ -1,4 +1,6 @@
-import { test, expect, seedPantryItem, PANTRY_ITEM, OFF_PRODUCT, fillAndSettle } from '../fixtures.js';
+import {
+  test, expect, seedPantryItem, PANTRY_ITEM, OFF_PRODUCT, fillAndSettle, uniqueClientIp,
+} from '../fixtures.js';
 
 test.describe('pantry', () => {
   test('saves an ingredient and lists it', async ({ signedInPage: page }) => {
@@ -115,6 +117,7 @@ test.describe('pantry', () => {
 
     // A second, unrelated account.
     const other = await api.post('/api/auth/register', {
+      headers: { 'x-forwarded-for': uniqueClientIp() },
       data: { name: 'Other', email: `other-${Date.now()}@example.invalid`, password: 'e2e-password-123' },
     });
     const { token, user } = await other.json();

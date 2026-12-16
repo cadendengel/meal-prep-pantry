@@ -22,6 +22,24 @@ export function uniqueEmail() {
   return `e2e-${Date.now()}-${counter}-${Math.random().toString(36).slice(2, 8)}@example.invalid`;
 }
 
+let ipCounter = 0;
+
+/**
+ * Build a client address for one registration, sent as x-forwarded-for.
+ *
+ * Sign-up allows 10 attempts per client IP per hour, and the suite registers
+ * hundreds of accounts from one machine against one database. Each
+ * registration therefore claims its own address. Playwright loads this module
+ * once per worker, so the worker index keeps workers' addresses apart.
+ *
+ * @returns {string} A unique 10.x.y.z address
+ */
+export function uniqueClientIp() {
+  const worker = Number(process.env.TEST_WORKER_INDEX || 0);
+  ipCounter += 1;
+  return `10.${worker % 256}.${(ipCounter >> 8) & 255}.${ipCounter & 255}`;
+}
+
 export const TEST_PASSWORD = 'e2e-password-123';
 
 /**
@@ -80,6 +98,7 @@ export const test = base.extend({
   account: async ({ api }, use) => {
     const email = uniqueEmail();
     const response = await api.post('/api/auth/register', {
+      headers: { 'x-forwarded-for': uniqueClientIp() },
       data: { name: 'E2E User', email, password: TEST_PASSWORD },
     });
     expect(response.status(), 'registration should succeed').toBe(201);
