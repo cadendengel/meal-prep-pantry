@@ -4,7 +4,7 @@ import AppNav from '../components/AppNav.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { getMeals } from '../utils/api.js';
 import { getStoreFromUrl } from '../utils/nutritionParser.js';
-import { isSafeHttpUrl } from '../utils/mealCalc.js';
+import { ingredientCost, isSafeHttpUrl } from '../utils/mealCalc.js';
 import { sumQuantities, formatQuantity, isValidDensity } from '../utils/units.js';
 import { downloadText, datedFilename } from '../utils/exportData.js';
 
@@ -54,11 +54,7 @@ function buildList(meals, selectedIds) {
         entry.quantities.push({ quantity: servings, unit: 'serving' });
       }
 
-      const price = Number(ingredient.price) || 0;
-      const perContainer = Number(ingredient.servingsPerContainer) || 0;
-      if (price > 0) {
-        entry.cost += perContainer > 0 && servings > 0 ? price * (servings / perContainer) : price;
-      }
+      entry.cost += ingredientCost(ingredient);
     }
   }
 
