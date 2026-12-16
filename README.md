@@ -64,11 +64,18 @@ A cloud-based meal builder. It tracks meals, ingredients and macros, with links 
    - `MONGODB_URI` — your Atlas connection string
    - `JWT_SECRET` — 32 or more random characters
 
-   Optional, for password reset email:
-   - `GMAIL_USER` and `GMAIL_APP_PASSWORD` — without them the reset link is
-     logged to the server console rather than sent
-   - `MAIL_FROM_NAME` — display name on the From header
-   - `APP_ORIGIN` — the origin used to build reset links
+   For password reset email (optional locally, required in production,
+   where Vercel sets `VERCEL_ENV=production`):
+   - `GMAIL_USER` and `GMAIL_APP_PASSWORD` — required in production. Without
+     them production logs a configuration error and sends nothing. Outside
+     production (local, `npm run serve:qa`, preview deploys) the reset link
+     is logged to the server console instead of sent.
+   - `APP_ORIGIN` — the origin used to build reset links, such as
+     `https://your-app.vercel.app`. Required in production, where the
+     request's Host header is never used: without it no reset link is
+     created and an error is logged. Outside production it falls back to the
+     request host.
+   - `MAIL_FROM_NAME` — optional display name on the From header
 
    Email goes through Gmail SMTP, so the app sends as a real Gmail address.
    `GMAIL_APP_PASSWORD` is a Google App Password, not the account password.
