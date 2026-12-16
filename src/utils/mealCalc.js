@@ -137,3 +137,31 @@ export function isSafeHttpUrl(value) {
     return false;
   }
 }
+
+/**
+ * Text that is safe to render as a React child.
+ *
+ * Records saved by older versions can hold an object or array where a note
+ * is expected; React throws on those, so only a non-blank string passes.
+ *
+ * @param {*} value - Stored field
+ * @returns {string|null} The string, or null when there is nothing to show
+ */
+export function displayText(value) {
+  return typeof value === 'string' && value.trim() !== '' ? value : null;
+}
+
+/**
+ * A servings count that is safe to render.
+ *
+ * Only a non-blank string or a finite number passes, so 0 is still shown.
+ * Compare the result with null, not by truthiness. Math should keep using
+ * Number(value) || 1.
+ *
+ * @param {*} value - Stored servingsPerMeal
+ * @returns {string|number|null} The value, or null when there is nothing to show
+ */
+export function displayServings(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  return displayText(value);
+}

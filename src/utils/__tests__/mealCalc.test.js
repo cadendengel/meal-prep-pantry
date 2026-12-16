@@ -4,6 +4,8 @@ import {
   calculateIngredientTotals,
   calculateMealServingSize,
   isSafeHttpUrl,
+  displayText,
+  displayServings,
   generateId,
 } from '../mealCalc.js';
 
@@ -175,6 +177,35 @@ describe('isSafeHttpUrl', () => {
 
   it('rejects a bare domain with no scheme', () => {
     expect(isSafeHttpUrl('example.com')).toBe(false);
+  });
+});
+
+describe('displayText', () => {
+  it('passes a non-blank string', () => {
+    expect(displayText('weeknight')).toBe('weeknight');
+  });
+
+  it('rejects values React cannot render or that show nothing', () => {
+    for (const value of [{ x: 1 }, ['a'], null, undefined, '', '   ', 0, 4, NaN]) {
+      expect(displayText(value)).toBeNull();
+    }
+  });
+});
+
+describe('displayServings', () => {
+  it('passes finite numbers, including 0', () => {
+    expect(displayServings(0)).toBe(0);
+    expect(displayServings(4)).toBe(4);
+  });
+
+  it('passes a non-blank string', () => {
+    expect(displayServings('2')).toBe('2');
+  });
+
+  it('rejects objects, arrays, empty and non-finite values', () => {
+    for (const value of [{ y: 2 }, [2], null, undefined, '', NaN, Infinity, -Infinity]) {
+      expect(displayServings(value)).toBeNull();
+    }
   });
 });
 

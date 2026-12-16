@@ -10,6 +10,7 @@ import Settings from './pages/Settings.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import RouteErrorBoundary from './components/RouteErrorBoundary.jsx';
 import { ToastProvider } from './components/Toast.jsx';
 import {
   getCurrentUser, logout, isAuthenticated, onSessionExpired, getProfile,
@@ -83,6 +84,12 @@ function App() {
 
   const guarded = (element) => (currentUser ? element : <Navigate to="/" replace />);
 
+  // Each route gets its own boundary, so a crash on one screen leaves the
+  // nav and every other screen reachable. The outer one is the last resort.
+  const bounded = (element) => (
+    <RouteErrorBoundary user={currentUser} onLogout={handleLogout}>{element}</RouteErrorBoundary>
+  );
+
   return (
     <ErrorBoundary>
       <ToastProvider>
@@ -90,30 +97,30 @@ function App() {
           <Routes>
             <Route
               path="/"
-              element={
+              element={bounded(
                 currentUser
                   ? <Navigate to="/dashboard" replace />
                   : <Landing onLogin={handleLogin} notice={sessionNotice} />
-              }
+              )}
             />
             <Route
               path="/forgot-password"
-              element={currentUser ? <Navigate to="/dashboard" replace /> : <ForgotPassword />}
+              element={bounded(currentUser ? <Navigate to="/dashboard" replace /> : <ForgotPassword />)}
             />
-            <Route path="/reset-password" element={<ResetPassword onLogin={handleLogin} />} />
+            <Route path="/reset-password" element={bounded(<ResetPassword onLogin={handleLogin} />)} />
 
-            <Route path="/dashboard" element={guarded(<Dashboard {...shell} targets={targets} />)} />
-            <Route path="/meal/new" element={guarded(<MealEdit {...shell} targets={targets} />)} />
-            <Route path="/meal/:id/edit" element={guarded(<MealEdit {...shell} targets={targets} />)} />
-            <Route path="/meal/:id" element={guarded(<MealView {...shell} targets={targets} />)} />
-            <Route path="/pantry" element={guarded(<Pantry {...shell} />)} />
-            <Route path="/shopping-list" element={guarded(<ShoppingList {...shell} />)} />
+            <Route path="/dashboard" element={bounded(guarded(<Dashboard {...shell} targets={targets} />))} />
+            <Route path="/meal/new" element={bounded(guarded(<MealEdit {...shell} targets={targets} />))} />
+            <Route path="/meal/:id/edit" element={bounded(guarded(<MealEdit {...shell} targets={targets} />))} />
+            <Route path="/meal/:id" element={bounded(guarded(<MealView {...shell} targets={targets} />))} />
+            <Route path="/pantry" element={bounded(guarded(<Pantry {...shell} />))} />
+            <Route path="/shopping-list" element={bounded(guarded(<ShoppingList {...shell} />))} />
             <Route
               path="/settings"
-              element={guarded(<Settings {...shell} onProfileChange={handleProfileChange} />)}
+              element={bounded(guarded(<Settings {...shell} onProfileChange={handleProfileChange} />))}
             />
 
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={bounded(<Navigate to="/" replace />)} />
           </Routes>
         </BrowserRouter>
       </ToastProvider>

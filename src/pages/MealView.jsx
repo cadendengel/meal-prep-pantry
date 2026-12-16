@@ -4,7 +4,9 @@ import MacroTotals from '../components/MacroTotals.jsx';
 import AppNav from '../components/AppNav.jsx';
 import { getStoreFromUrl } from '../utils/nutritionParser.js';
 import { getMeal } from '../utils/api.js';
-import { calculateIngredientTotals, isSafeHttpUrl } from '../utils/mealCalc.js';
+import {
+  calculateIngredientTotals, displayServings, displayText, isSafeHttpUrl,
+} from '../utils/mealCalc.js';
 import { convert, isCountUnit } from '../utils/units.js';
 import { mealsToCsv, downloadText, datedFilename } from '../utils/exportData.js';
 
@@ -134,7 +136,7 @@ function MealView({ user, onLogout, targets }) {
         <div className="meal-view-header">
           <div>
             <h2>{meal.name}</h2>
-            {meal.notes && <p className="meal-notes">{meal.notes}</p>}
+            {displayText(meal.notes) && <p className="meal-notes">{meal.notes}</p>}
           </div>
           <div className="meal-view-actions">
             <button onClick={() => navigate(`/meal/${meal.id}/edit`)} className="btn btn-primary">
@@ -159,9 +161,11 @@ function MealView({ user, onLogout, targets }) {
               {meal.servingSizeUsesDensity === true && ' (converted using density)'}
             </div>
           )}
-          <div className="info-item">
-            <strong>Servings Per Meal:</strong> {meal.servingsPerMeal}
-          </div>
+          {displayServings(meal.servingsPerMeal) !== null && (
+            <div className="info-item">
+              <strong>Servings Per Meal:</strong> {meal.servingsPerMeal}
+            </div>
+          )}
         </div>
 
         <div className="section-header">
@@ -209,7 +213,7 @@ function MealView({ user, onLogout, targets }) {
                       <tr key={ingredient.id}>
                         <th scope="row" className="row-header">
                           {ingredient.name}
-                          {ingredient.notes && <div className="ingredient-notes">{ingredient.notes}</div>}
+                          {displayText(ingredient.notes) && <div className="ingredient-notes">{ingredient.notes}</div>}
                         </th>
                         <td>
                           {ingredient.servingsUsed ?? 0} servings
@@ -270,7 +274,7 @@ function MealView({ user, onLogout, targets }) {
                         {hundred.calories.toFixed(0)} cal · {hundred.protein.toFixed(1)}g protein per {hundred.basis}
                       </div>
                     )}
-                    {ingredient.notes && <div className="ingredient-notes">{ingredient.notes}</div>}
+                    {displayText(ingredient.notes) && <div className="ingredient-notes">{ingredient.notes}</div>}
                     {isSafeHttpUrl(ingredient.productUrl) && (
                       <a href={ingredient.productUrl} target="_blank" rel="noopener noreferrer" className="product-link">
                         Open product page
