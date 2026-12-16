@@ -2,6 +2,16 @@ import {
   test, expect, seedMeal, seedPantryItem, fillAndSettle,
 } from '../fixtures.js';
 
+/**
+ * A link in the app header, by its exact label.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ */
+function navLink(page, name) {
+  return page.getByRole('navigation').getByRole('link', { name, exact: true });
+}
+
 test.describe('unsaved changes', () => {
   test('warns before leaving a meal with edits', async ({ signedInPage: page }) => {
     await page.goto('/meal/new');
@@ -79,5 +89,96 @@ test.describe('unsaved changes', () => {
     await fillAndSettle(page.getByLabel('Meal Name'), 'Existing Edited');
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
+  });
+
+  test('a nav link on a dirty meal asks first, and Keep editing stays', async ({ signedInPage: page }) => {
+    await page.goto('/meal/new');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Half Finished');
+
+    await navLink(page, 'Pantry').click();
+
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('Discard your changes?');
+    await expect(page).toHaveURL(/\/meal\/new$/);
+
+    await page.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/meal\/new$/);
+    await expect(page.getByLabel('Meal Name')).toHaveValue('Half Finished');
+  });
+
+  test('Escape keeps editing after a nav link was blocked', async ({ signedInPage: page }) => {
+    await page.goto('/meal/new');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Half Finished');
+
+    await navLink(page, 'Settings').click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/meal\/new$/);
+    await expect(page.getByLabel('Meal Name')).toHaveValue('Half Finished');
+  });
+
+  for (const [label, path] of [['Pantry', '/pantry'], ['Meals', '/dashboard']]) {
+    test(`Discard and leave after '${label}' lands on ${path}`, async ({ signedInPage: page }) => {
+      await page.goto('/meal/new');
+      await fillAndSettle(page.getByLabel('Meal Name'), 'Abandoned');
+
+      await navLink(page, label).click();
+      await page.getByRole('button', { name: 'Discard and leave' }).click();
+
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    });
+  }
+
+  test('browser Back from a dirty meal asks first', async ({ signedInPage: page }) => {
+    await page.goto('/dashboard');
+    // Reach the editor through the app, so Back is an in-app navigation.
+    await page.getByRole('button', { name: /New Meal/ }).click();
+    await expect(page).toHaveURL(/\/meal\/new$/);
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Half Finished');
+
+    await page.goBack();
+
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await expect(page).toHaveURL(/\/meal\/new$/);
+    await expect(page.getByLabel('Meal Name')).toHaveValue('Half Finished');
+
+    await page.getByRole('button', { name: 'Discard and leave' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
+  test('a nav link on an existing meal with edits asks first', async ({ signedInPage: page, api, account }) => {
+    const meal = await seedMeal(api, account.token, { name: 'Existing' });
+    await page.goto(`/meal/${meal.id}/edit`);
+
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Existing Edited');
+    await navLink(page, 'Shopping List').click();
+
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/meal/${meal.id}/edit$`));
+  });
+
+  test('nav links on a clean meal leave without asking', async ({ signedInPage: page }) => {
+    await page.goto('/meal/new');
+    await navLink(page, 'Pantry').click();
+
+    await expect(page).toHaveURL(/\/pantry$/);
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  });
+
+  test('the narrow-screen menu is guarded too', async ({ signedInPage: page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/meal/new');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Half Finished');
+
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await navLink(page, 'Settings').click();
+
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await expect(page).toHaveURL(/\/meal\/new$/);
   });
 });
