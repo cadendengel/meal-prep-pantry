@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { vercelApiPlugin } from './e2e/vercel-api-plugin.js';
+import { ocrAssetsPlugin } from './scripts/vite-ocr-assets.js';
 
 // Real OCR is slow and its output varies, so the suite swaps tesseract.js
 // for a stub whose result the test chooses. E2E_REAL_OCR=1 keeps the real
@@ -12,7 +13,7 @@ const stubOcr = process.env.E2E_REAL_OCR !== '1';
 // emulator that serves api/ the way Vercel functions do, so the tests
 // exercise the real handlers against a real database.
 export default defineConfig({
-  plugins: [react(), vercelApiPlugin()],
+  plugins: [react(), vercelApiPlugin(), ocrAssetsPlugin()],
   resolve: {
     alias: stubOcr
       ? { 'tesseract.js': fileURLToPath(new URL('./e2e/stubs/tesseract.js', import.meta.url)) }
