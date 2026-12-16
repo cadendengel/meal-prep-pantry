@@ -1,5 +1,5 @@
 import React from 'react';
-import { calculateIngredientTotals, ingredientCost } from '../utils/mealCalc.js';
+import { mealTotals as sumMealTotals, mealCost as sumMealCost, perServing } from '../utils/mealCalc.js';
 
 const TARGET_ROWS = [
   { key: 'calories', label: 'Calories', suffix: '' },
@@ -12,28 +12,11 @@ function MacroTotals({ meal, targets }) {
   const ingredients = Array.isArray(meal?.ingredients) ? meal.ingredients : [];
 
   // Calculate meal totals
-  const mealTotals = ingredients.reduce(
-    (totals, ingredient) => {
-      const ingredientTotals = calculateIngredientTotals(ingredient);
-
-      return {
-        calories: totals.calories + ingredientTotals.calories,
-        protein: totals.protein + ingredientTotals.protein,
-        carbs: totals.carbs + ingredientTotals.carbs,
-        fat: totals.fat + ingredientTotals.fat,
-      };
-    },
-    { calories: 0, protein: 0, carbs: 0, fat: 0 }
-  );
+  const mealTotals = sumMealTotals(ingredients);
 
   // Calculate per-serving macros
   const servingsPerMeal = Number(meal?.servingsPerMeal) || 1;
-  const perServingMacros = {
-    calories: mealTotals.calories / servingsPerMeal,
-    protein: mealTotals.protein / servingsPerMeal,
-    carbs: mealTotals.carbs / servingsPerMeal,
-    fat: mealTotals.fat / servingsPerMeal,
-  };
+  const perServingMacros = perServing(mealTotals, servingsPerMeal);
 
   // Calculate prices
   const storeCost = ingredients.reduce(
@@ -42,12 +25,12 @@ function MacroTotals({ meal, targets }) {
   );
 
   // Calculate meal cost (accounting for how much of each ingredient is actually used)
-  const mealCost = ingredients.reduce((sum, ingredient) => sum + ingredientCost(ingredient), 0);
+  const mealCost = sumMealCost(ingredients);
 
   const hasTargets = TARGET_ROWS.some(({ key }) => (Number(targets?.[key]) || 0) > 0);
 
   const storeCostPerServing = servingsPerMeal > 0 ? storeCost / servingsPerMeal : 0;
-  const mealCostPerServing = servingsPerMeal > 0 ? mealCost / servingsPerMeal : 0;
+  const mealCostPerServing = perServing(mealCost, servingsPerMeal);
 
   return (
     <div className="macro-totals">

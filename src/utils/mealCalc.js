@@ -67,6 +67,56 @@ export function calculateIngredientTotals(ingredient) {
 }
 
 /**
+ * Cost of the parts of all ingredients that a meal uses.
+ *
+ * @param {Array} ingredients - Ingredient list
+ * @returns {number} Cost in dollars; 0 when ingredients is not an array
+ */
+export function mealCost(ingredients) {
+  if (!Array.isArray(ingredients)) return 0;
+  return ingredients.reduce((sum, ingredient) => sum + ingredientCost(ingredient), 0);
+}
+
+/**
+ * Total the four macros over a meal's ingredients.
+ *
+ * @param {Array} ingredients - Ingredient list
+ * @returns {{calories: number, protein: number, carbs: number, fat: number}}
+ *   All zeros when ingredients is not an array
+ */
+export function mealTotals(ingredients) {
+  const totals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+  if (!Array.isArray(ingredients)) return totals;
+  for (const ingredient of ingredients) {
+    const t = calculateIngredientTotals(ingredient);
+    totals.calories += t.calories;
+    totals.protein += t.protein;
+    totals.carbs += t.carbs;
+    totals.fat += t.fat;
+  }
+  return totals;
+}
+
+/**
+ * Divide a number, or each value of an object of numbers, by the servings.
+ *
+ * A missing, zero, negative or non-numeric servingsPerMeal divides by 1, so
+ * old records never show NaN or Infinity.
+ *
+ * @param {number | object} value - A total, or an object of totals
+ * @param {*} servingsPerMeal - Stored servingsPerMeal
+ * @returns {number | object} The per-serving value; an object is a new object
+ */
+export function perServing(value, servingsPerMeal) {
+  const n = Number(servingsPerMeal);
+  const divisor = Number.isFinite(n) && n > 0 ? n : 1;
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, v / divisor]));
+  }
+  return value / divisor;
+}
+
+/**
  * Calculate meal serving size based on ingredients.
  *
  * When the meal has any mass amount, a volume amount whose ingredient has a

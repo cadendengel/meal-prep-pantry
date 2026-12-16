@@ -8,6 +8,9 @@ import {
   displayServings,
   generateId,
   ingredientCost,
+  mealCost,
+  mealTotals,
+  perServing,
 } from '../mealCalc.js';
 
 describe('macroTotal', () => {
@@ -235,6 +238,72 @@ describe('ingredientCost', () => {
       expect(ingredientCost({ price, servingsPerContainer: 4, servingsUsed: 1 })).toBe(0);
     }
     expect(ingredientCost(undefined)).toBe(0);
+  });
+
+  it('matches the card examples', () => {
+    expect(ingredientCost({ price: 6, servingsPerContainer: 4, servingsUsed: 2 })).toBe(3);
+    expect(ingredientCost({ price: 5 })).toBe(5);
+    expect(ingredientCost({})).toBe(0);
+  });
+});
+
+describe('mealCost', () => {
+  it('returns 0 for a missing, non-array or empty list', () => {
+    for (const value of [undefined, null, 'abc', {}, []]) {
+      expect(mealCost(value)).toBe(0);
+    }
+  });
+
+  it('sums ingredientCost over the list', () => {
+    expect(mealCost([
+      { price: 6, servingsPerContainer: 4, servingsUsed: 2 },
+      { price: 5 },
+      { price: 10, servingsPerContainer: 20, servingsUsed: 0 },
+      {},
+    ])).toBe(8);
+  });
+});
+
+describe('mealTotals', () => {
+  const zeros = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+
+  it('returns zeros for a missing, non-array or empty list', () => {
+    for (const value of [undefined, null, 'abc', {}, []]) {
+      expect(mealTotals(value)).toEqual(zeros);
+    }
+  });
+
+  it('sums the four macros over the list', () => {
+    expect(mealTotals([
+      { caloriesPerServing: 200, proteinPerServing: 10, carbsPerServing: 20, fatPerServing: 5, servingsUsed: 2 },
+      { caloriesPerServing: 100, proteinPerServing: 3, carbsPerServing: 1, fatPerServing: 2, servingsUsed: 1 },
+    ])).toEqual({ calories: 500, protein: 23, carbs: 41, fat: 12 });
+  });
+
+  it('counts missing fields on old records as zero', () => {
+    expect(mealTotals([{ caloriesPerServing: 200 }, { servingsUsed: 2 }, null])).toEqual(zeros);
+  });
+});
+
+describe('perServing', () => {
+  it('divides a number by the servings', () => {
+    expect(perServing(10, 2)).toBe(5);
+    expect(perServing(10, '4')).toBe(2.5);
+  });
+
+  it('divides by 1 when servings are missing, zero, negative or not a number', () => {
+    for (const servings of [0, null, undefined, -2, 'abc', '', NaN, Infinity]) {
+      expect(perServing(10, servings)).toBe(10);
+    }
+  });
+
+  it('divides each value of an object into a new object', () => {
+    expect(perServing({ calories: 300 }, 3)).toEqual({ calories: 100 });
+    const totals = { calories: 400, protein: 20, carbs: 0, fat: 8 };
+    const result = perServing(totals, 2);
+    expect(result).toEqual({ calories: 200, protein: 10, carbs: 0, fat: 4 });
+    expect(result).not.toBe(totals);
+    expect(totals.calories).toBe(400);
   });
 });
 

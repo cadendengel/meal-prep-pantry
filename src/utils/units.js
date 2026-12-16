@@ -12,6 +12,9 @@ export const MASS = 'mass';
 export const VOLUME = 'volume';
 export const COUNT = 'count';
 
+// Millilitres in one US cup. Declared before UNITS, which reads it at load.
+export const ML_PER_CUP = 236.5882365;
+
 // Factors convert one unit into the dimension's base unit.
 // Mass base is the gram. Volume base is the millilitre.
 const UNITS = {
@@ -21,7 +24,7 @@ const UNITS = {
 
   ml: { dimension: VOLUME, factor: 1, label: 'ml' },
   l: { dimension: VOLUME, factor: 1000, label: 'l' },
-  cup: { dimension: VOLUME, factor: 236.5882365, label: 'cup' },
+  cup: { dimension: VOLUME, factor: ML_PER_CUP, label: 'cup' },
   tbsp: { dimension: VOLUME, factor: 14.78676478125, label: 'tbsp' },
   tsp: { dimension: VOLUME, factor: 4.92892159375, label: 'tsp' },
 
