@@ -4,7 +4,7 @@ import AppNav from '../components/AppNav.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { getMeals, deleteMeal, createMeal } from '../utils/api.js';
-import { calculateIngredientTotals } from '../utils/mealCalc.js';
+import { calculateIngredientTotals, displayServings, displayText } from '../utils/mealCalc.js';
 
 const SORTS = [
   { key: 'updated', label: 'Recently updated' },
@@ -203,7 +203,7 @@ function Dashboard({ user, onLogout, targets }) {
               return (
                 <div key={meal.id} className="meal-card">
                   <h3>{meal.name}</h3>
-                  {meal.notes && <p className="meal-notes">{meal.notes}</p>}
+                  {displayText(meal.notes) && <p className="meal-notes">{meal.notes}</p>}
 
                   <div className="meal-macros">
                     <span><strong>{s.calories.toFixed(0)}</strong> cal</span>
@@ -214,7 +214,9 @@ function Dashboard({ user, onLogout, targets }) {
                   <p className="meal-macros-caption">per serving</p>
 
                   <div className="meal-meta">
-                    <span>{meal.servingsPerMeal} servings</span>
+                    {displayServings(meal.servingsPerMeal) !== null && (
+                      <span>{meal.servingsPerMeal} servings</span>
+                    )}
                     <span>{s.ingredientCount} ingredient{s.ingredientCount === 1 ? '' : 's'}</span>
                     {s.cost > 0 && <span>${s.cost.toFixed(2)} per serving</span>}
                     {proteinShare !== null && <span>{proteinShare}% of protein goal</span>}
