@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { getUsersCollection } from '../../lib/mongodb.js';
 import { generateToken, sendError, sendSuccess } from '../../lib/auth.js';
 import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES } from '../../lib/passwordRules.js';
+import { trimUserName, validateUserName } from '../../lib/validation.js';
 
 export default async function handler(req, res) {
   // The front end and the API are served from one origin, so no CORS
@@ -26,6 +27,11 @@ export default async function handler(req, res) {
 
     if (typeof email !== 'string' || typeof password !== 'string' || typeof name !== 'string') {
       return sendError(res, 400, 'Name, email, and password must be text');
+    }
+
+    const nameError = validateUserName(name);
+    if (nameError) {
+      return sendError(res, 400, nameError);
     }
 
     if (password.length < MIN_PASSWORD_LENGTH) {
@@ -60,7 +66,7 @@ export default async function handler(req, res) {
 
     // Create user
     const newUser = {
-      name: name.trim(),
+      name: trimUserName(name),
       email: normalizedEmail,
       password: hashedPassword,
       createdAt: new Date().toISOString(),
