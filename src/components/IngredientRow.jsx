@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createWorker } from 'tesseract.js';
 import { parseNutritionLabel, hasValidNutritionData, formatNutritionSummary } from '../utils/nutritionParser.js';
 import { calculateIngredientTotals, isSafeHttpUrl } from '../utils/mealCalc.js';
+import { fitWithin } from '../utils/imageSize.js';
 import {
   listUnits, isCountUnit, isValidDensity, convert, dimensionOf, MASS, VOLUME,
 } from '../utils/units.js';
@@ -113,10 +114,13 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
         img.src = imageUrl;
       });
 
+      // A phone photo is far larger than OCR needs, and recognizing it at
+      // full size is slow and memory-hungry.
+      const { width, height } = fitWithin(img.naturalWidth || img.width, img.naturalHeight || img.height);
       const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
-      canvas.getContext('2d').drawImage(img, 0, 0);
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
       URL.revokeObjectURL(imageUrl);
 
       worker = await createWorker('eng', 1, {

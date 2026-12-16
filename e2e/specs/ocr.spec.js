@@ -114,7 +114,40 @@ test.describe('scanning a label image', () => {
     await expect(page.getByLabel('Serving size', { exact: true })).toHaveValue('45');
   });
 
-  test('shows progress while it works, then stops', async ({ signedInPage: page }) => {
+  test('shrinks a large photo to 2000 px on the longest side', async ({ signedInPage: page }) => {
+    await addIngredientRow(page);
+    await setOcrResult(page, { text: OCR_FULL_LABEL });
+
+    // Drawn in the browser, so no large binary fixture is committed.
+    const base64 = await page.evaluate(async () => {
+      const canvas = new OffscreenCanvas(4000, 3000);
+      canvas.getContext('2d').fillRect(0, 0, 4000, 3000);
+      const blob = await canvas.convertToBlob({ type: 'image/png' });
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.readAsDataURL(blob);
+      });
+    });
+    await uploadLabelImage(page, { buffer: Buffer.from(base64, 'base64') });
+
+    await expect(page.locator('.toast-success')).toBeVisible();
+    await expect(page.getByLabel('Calories')).toHaveValue('170');
+    expect(await getOcrCalls(page)).toContainEqual({ type: 'recognize', width: 2000, height: 1500 });
+  });
+
+  test('does not upscale a small image', async ({ signedInPage: page }) => {
+    await addIngredientRow(page);
+    await setOcrResult(page, { text: OCR_FULL_LABEL });
+
+    await uploadLabelImage(page);
+    await expect(page.locator('.toast-success')).toBeVisible();
+
+    // TINY_PNG is 2x2.
+    expect(await getOcrCalls(page)).toContainEqual({ type: 'recognize', width: 2, height: 2 });
+  });
+
+  test('shows progress while it works, then stops',async ({ signedInPage: page }) => {
     await addIngredientRow(page);
     await setOcrResult(page, { text: OCR_FULL_LABEL, delayMs: 1500 });
 
