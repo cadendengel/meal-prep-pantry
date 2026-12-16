@@ -3,7 +3,8 @@
 ## Where to test
 
 In the QA checkout: `npm ci`, then start the app in the background with
-`E2E_PORT=<a free port, 33xx> npm run serve:qa`. It serves this checkout with the real API
+`npm run serve:qa`. Under the factory `E2E_PORT` is already set to the run's own port (other runs
+may be going at the same time); by hand, `E2E_PORT=<a free port> npm run serve:qa`. It serves this checkout with the real API
 handlers and an empty in-memory MongoDB, and prints `[serve] the app is up at ...` when ready.
 Stop it when you are done.
 
