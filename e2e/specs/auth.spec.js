@@ -41,6 +41,7 @@ test.describe('authentication', () => {
 
     const rejected = [
       ['   ', 'Name is required'],
+      ['\u0085\u0085\u0085', 'Name is required'],
       ['a'.repeat(101), 'Name must be 100 characters or fewer'],
     ];
     for (const [name, error] of rejected) {
