@@ -12,7 +12,8 @@ Deployed by Vercel: every merge to `main` goes to production, every pull request
   `npm run test:e2e -- meal-save.spec.js`, or `-- --grep "<words>"`.
 - Build: `npm run build`
 - Run the whole app locally: `npm run serve:qa` (http://localhost:3210, empty in-memory database,
-  `E2E_PORT` for another port). `npm run dev` serves the front end only.
+  `E2E_PORT` for another port; under the factory it is set to the run's own port, and
+  `npm run test:e2e` uses it too). `npm run dev` serves the front end only.
 
 ## Pre-push checks
 
