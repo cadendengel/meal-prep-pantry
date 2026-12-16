@@ -28,9 +28,10 @@ function MealEdit({ user, onLogout, targets }) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [leaveTo, setLeaveTo] = useState(null);
 
-  useUnsavedChanges(dirty && !saving);
+  // Any in-app navigation away while dirty (nav links, Back, Cancel) is
+  // held by the blocker until the dialog below is answered.
+  const blocker = useUnsavedChanges(dirty && !saving);
 
   useEffect(() => {
     if (!isEditing) return;
@@ -52,11 +53,6 @@ function MealEdit({ user, onLogout, targets }) {
   }, [id, isEditing]);
 
   const handleDirtyChange = useCallback(() => setDirty(true), []);
-
-  const leave = (path) => {
-    if (dirty) setLeaveTo(path);
-    else navigate(path);
-  };
 
   const handleSave = async (updatedMeal) => {
     if (!updatedMeal.name.trim()) {
@@ -141,7 +137,7 @@ function MealEdit({ user, onLogout, targets }) {
           key={id || 'new'}
           meal={meal}
           onSave={handleSave}
-          onCancel={() => leave('/dashboard')}
+          onCancel={() => navigate('/dashboard')}
           onDirtyChange={handleDirtyChange}
           saving={saving}
           targets={targets}
@@ -149,13 +145,19 @@ function MealEdit({ user, onLogout, targets }) {
       </main>
 
       <ConfirmDialog
-        open={leaveTo !== null}
+        open={blocker.state === 'blocked'}
         title="Discard your changes?"
         message="This meal has edits you have not saved. Leaving now loses them."
         confirmLabel="Discard and leave"
         cancelLabel="Keep editing"
-        onConfirm={() => { const to = leaveTo; setLeaveTo(null); setDirty(false); navigate(to); }}
-        onCancel={() => setLeaveTo(null)}
+        onConfirm={() => {
+          // The edits are discarded, so the form is clean again. The route
+          // boundary (keyed by pathname) also remounts MealEdit on the next
+          // URL, but the guard should not depend on that.
+          setDirty(false);
+          blocker.proceed?.();
+        }}
+        onCancel={() => blocker.reset?.()}
       />
     </div>
   );
