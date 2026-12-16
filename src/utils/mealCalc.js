@@ -33,6 +33,25 @@ export function macroTotal(perServing, servingsUsed) {
 }
 
 /**
+ * Cost of the part of an ingredient that a meal uses.
+ *
+ * With a servings-per-container count the price is prorated, so no servings
+ * used costs nothing. Without one the share is unknown and the full price
+ * counts.
+ *
+ * @param {object} ingredient - Ingredient record
+ * @returns {number} Cost in dollars
+ */
+export function ingredientCost(ingredient) {
+  const price = Number(ingredient?.price) || 0;
+  if (price <= 0) return 0;
+
+  const perContainer = Number(ingredient?.servingsPerContainer) || 0;
+  const used = Number(ingredient?.servingsUsed) || 0;
+  return perContainer > 0 ? price * (used / perContainer) : price;
+}
+
+/**
  * Total the four macros for one ingredient.
  *
  * @param {object} ingredient - Ingredient record

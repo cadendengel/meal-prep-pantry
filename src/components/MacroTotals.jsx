@@ -1,5 +1,5 @@
 import React from 'react';
-import { calculateIngredientTotals } from '../utils/mealCalc.js';
+import { calculateIngredientTotals, ingredientCost } from '../utils/mealCalc.js';
 
 const TARGET_ROWS = [
   { key: 'calories', label: 'Calories', suffix: '' },
@@ -42,22 +42,7 @@ function MacroTotals({ meal, targets }) {
   );
 
   // Calculate meal cost (accounting for how much of each ingredient is actually used)
-  const mealCost = ingredients.reduce((sum, ingredient) => {
-    const price = Number(ingredient.price) || 0;
-    if (!price) return sum;
-
-    const perContainer = Number(ingredient.servingsPerContainer) || 0;
-    const used = Number(ingredient.servingsUsed) || 0;
-
-    // If servingsPerContainer exists, calculate percentage used
-    if (perContainer > 0 && used) {
-      const percentUsed = used / perContainer;
-      return sum + (price * percentUsed);
-    }
-
-    // If no servingsPerContainer, include full price (ingredient is consumed entirely)
-    return sum + price;
-  }, 0);
+  const mealCost = ingredients.reduce((sum, ingredient) => sum + ingredientCost(ingredient), 0);
 
   const hasTargets = TARGET_ROWS.some(({ key }) => (Number(targets?.[key]) || 0) > 0);
 
