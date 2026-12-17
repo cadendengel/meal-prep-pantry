@@ -25,6 +25,8 @@ Run `npm test` and `npm run build`, and the browser specs for every screen you c
 - Commits: conventional (`feat(scope): ...`, `fix(scope): ...`, `test(e2e): ...`, `docs: ...`).
 - A change that a user can see gets a browser test in `e2e/specs/`; a calculation or validation
   change gets a unit test beside its module.
+- API handler tests go in `lib/__tests__/`, never under `api/`, and use the fakes in
+  `lib/__tests__/handlerFakes.js`.
 - API handlers validate every payload in `lib/validation.js`, and every query filters on the
   authenticated `userId`. Keep both.
 - Records saved by older versions stay in the database: code that reads a field must handle it
