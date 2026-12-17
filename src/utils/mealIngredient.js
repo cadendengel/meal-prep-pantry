@@ -8,9 +8,10 @@ import { knownUnit } from './units.js';
 /**
  * Every field of a meal ingredient besides its ids, with its blank value.
  *
- * A new pantry field belongs here, or fromPantry() does not copy it.
+ * A new pantry field goes here, or fromPantry() does not copy it. It also goes
+ * in lib/validation.js, which the tests compare.
  */
-export const MEAL_INGREDIENT_DEFAULTS = {
+export const MEAL_INGREDIENT_DEFAULTS = Object.freeze({
   name: '',
   productUrl: '',
   barcode: '',
@@ -25,7 +26,7 @@ export const MEAL_INGREDIENT_DEFAULTS = {
   price: null,
   notes: '',
   density: null,
-};
+});
 
 /**
  * Create an empty meal ingredient.
@@ -47,14 +48,18 @@ export function blankIngredient() {
  */
 export function fromPantry(item) {
   const copied = Object.fromEntries(
-    Object.entries(MEAL_INGREDIENT_DEFAULTS).map(([field, blank]) => [field, item[field] ?? blank])
+    Object.entries(MEAL_INGREDIENT_DEFAULTS).map(([field, blank]) => [
+      field,
+      // Text falls back on any falsy value. Numbers keep 0.
+      typeof blank === 'string' ? item[field] || blank : item[field] ?? blank,
+    ])
   );
 
   return {
     ...copied,
     id: generateId(),
     sourceIngredientId: item.id,
-    // A pantry item without a unit is "serving", not the blank row's unit.
+    // Not the blank value: a stored unit that is missing or unknown is a count.
     servingSizeUnit: knownUnit(item.servingSizeUnit),
     servingsUsed: null,
   };

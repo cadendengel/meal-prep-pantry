@@ -295,7 +295,7 @@ meal-prep-pantry/
 │   └── utils/
 │       ├── api.js            # Fetch client, token handling
 │       ├── mealCalc.js       # Shared macro and serving math
-│       ├── mealIngredient.js # Blank and pantry-copied meal ingredient rows
+│       ├── mealIngredient.js # Blank and pantry-copied meal ingredients
 │       ├── nutritionParser.js
 │       ├── units.js          # Unit conversion and quantities
 │       ├── foodFacts.js      # Open Food Facts lookup

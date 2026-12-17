@@ -5,6 +5,7 @@ import { buildIngredientFields, buildMealIngredient } from '../../../lib/validat
 // Stored on a pantry item and deliberately not copied into a meal.
 const PANTRY_ONLY_FIELDS = ['brand', 'updatedAt'];
 
+// Written out rather than read from MEAL_INGREDIENT_DEFAULTS, so a changed default fails.
 const BLANK = {
   name: '',
   productUrl: '',
@@ -27,6 +28,7 @@ describe('blankIngredient', () => {
     const row = blankIngredient();
 
     expect(row).toStrictEqual({ id: expect.any(String), ...BLANK });
+    expect(row.id).not.toBe('');
     expect(MEAL_INGREDIENT_DEFAULTS).toStrictEqual(BLANK);
   });
 
@@ -105,8 +107,19 @@ describe('fromPantry', () => {
     expect(fromPantry({ ...nulls, id: 'p1', name: 'Oats' })).toStrictEqual(emptied);
   });
 
+  it("copies a missing name as ''", () => {
+    expect(fromPantry({ id: 'p1' }).name).toBe('');
+  });
+
   it('reads an unknown unit as "serving"', () => {
     expect(fromPantry({ id: 'p1', name: 'Oats', servingSizeUnit: 'bucket' }).servingSizeUnit).toBe('serving');
+  });
+
+  it('keeps a price and calories of 0', () => {
+    expect(fromPantry({ id: 'p1', price: 0, caloriesPerServing: 0 })).toMatchObject({
+      price: 0,
+      caloriesPerServing: 0,
+    });
   });
 });
 
@@ -117,6 +130,22 @@ describe('field list', () => {
     );
 
     expect(missing).toEqual([]);
+  });
+
+  it('copies the values the pantry API stores unchanged', () => {
+    const stored = buildIngredientFields({
+      name: 'Olive oil',
+      servingSizeQuantity: 15,
+      servingSizeUnit: 'ml',
+      price: 7.5,
+      density: 0.91,
+    });
+    const row = fromPantry({ ...stored, id: 'p1' });
+    const shared = Object.keys(stored).filter((field) => !PANTRY_ONLY_FIELDS.includes(field));
+
+    for (const field of shared) {
+      expect(row[field], field).toStrictEqual(stored[field]);
+    }
   });
 
   it('gives a blank row the fields the API stores for a meal ingredient', () => {

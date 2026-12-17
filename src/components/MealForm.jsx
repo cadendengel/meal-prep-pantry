@@ -4,9 +4,9 @@ import MacroTotals from './MacroTotals.jsx';
 import IngredientPicker from './IngredientPicker.jsx';
 import { useToast } from './Toast.jsx';
 import { calculateMealServingSize } from '../utils/mealCalc.js';
-import { blankIngredient, fromPantry } from '../utils/mealIngredient.js';
 import { formatQuantity } from '../utils/units.js';
 import { reportInvalidField } from '../utils/formValidation.js';
+import { blankIngredient, fromPantry } from '../utils/mealIngredient.js';
 
 function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targets }) {
   const [formData, setFormData] = useState(meal);
