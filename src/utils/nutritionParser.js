@@ -5,7 +5,7 @@
  * Handles various nutrition label formats and text variations.
  */
 
-import { densityFromServing } from './units.js';
+import { densityFromServing, parseServingSize } from './units.js';
 
 /**
  * Extract store name from URL
@@ -81,58 +81,8 @@ export function getStoreFromUrl(url) {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-/**
- * Parse serving size string into quantity + normalized unit
- * @param {string} servingSizeText - Raw serving size text
- * @returns {{quantity: number | null, unit: string | null}}
- */
-function parseServingSizeComponents(servingSizeText) {
-  if (!servingSizeText) {
-    return { quantity: null, unit: null };
-  }
-
-  const cleaned = servingSizeText.toLowerCase().trim();
-  // The fraction alternative must come first. Regex alternation is ordered,
-  // so a plain-number branch placed first matches the "1" of "1/2" and the
-  // fraction branch never runs.
-  const quantityMatch = cleaned.match(/(\d+\s*\/\s*\d+|\d+\.?\d*)/);
-
-  let quantity = null;
-  if (quantityMatch) {
-    const raw = quantityMatch[1].replace(/\s+/g, '');
-    if (raw.includes('/')) {
-      const [numerator, denominator] = raw.split('/').map(Number);
-      if (denominator) {
-        quantity = numerator / denominator;
-      }
-    } else {
-      quantity = parseFloat(raw);
-    }
-  }
-
-  const unitPatterns = [
-    { pattern: /\bgrams?\b|\bg\b/, unit: 'g' },
-    { pattern: /\bounces?\b|\boz\b/, unit: 'oz' },
-    { pattern: /\bmilliliters?\b|\bml\b/, unit: 'ml' },
-    { pattern: /\bliters?\b|\bl\b/, unit: 'l' },
-    { pattern: /\bcups?\b|\bc\b/, unit: 'cup' },
-    { pattern: /\btablespoons?\b|\btbsp\b/, unit: 'tbsp' },
-    { pattern: /\bteaspoons?\b|\btsp\b/, unit: 'tsp' },
-    { pattern: /\bpounds?\b|\blbs?\b|\blb\b/, unit: 'lb' },
-    { pattern: /\bservings?\b/, unit: 'serving' },
-    { pattern: /\bslices?\b/, unit: 'slice' },
-    { pattern: /\bpieces?\b/, unit: 'piece' },
-    { pattern: /\bitems?\b/, unit: 'item' },
-  ];
-
-  for (const { pattern, unit } of unitPatterns) {
-    if (pattern.test(cleaned)) {
-      return { quantity, unit };
-    }
-  }
-
-  return { quantity, unit: quantity !== null ? 'serving' : null };
-}
+// What follows the serving size when OCR returns the whole label on one line.
+const AFTER_SERVING_SIZE = /servings\s+per|amount\s+per|calories|total\s+fat/i;
 
 /**
  * Parse nutrition label text and extract macros
@@ -166,7 +116,7 @@ export function parseNutritionLabel(text) {
     const match = text.match(pattern);
     if (match) {
       result.servingSize = match[1].trim();
-      const parsedServing = parseServingSizeComponents(result.servingSize);
+      const parsedServing = parseServingSize(result.servingSize.split(AFTER_SERVING_SIZE)[0]);
       result.servingSizeQuantity = parsedServing.quantity;
       result.servingSizeUnit = parsedServing.unit;
       result.density = densityFromServing(result.servingSize) ?? null;
