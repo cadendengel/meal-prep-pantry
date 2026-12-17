@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { getProfile, updateProfile, getMeals, saveCurrentUser } from '../utils/api.js';
+import { getProfile, updateProfile, getMeals, saveCurrentUser, changePassword } from '../utils/api.js';
 import { mealsToCsv, mealsToJson, downloadText, datedFilename } from '../utils/exportData.js';
 import { reportInvalidField } from '../utils/formValidation.js';
+import { MIN_PASSWORD_LENGTH } from '../../lib/passwordRules.js';
 
 const TARGET_FIELDS = [
   ['calories', 'Daily calories', 'e.g. 2400'],
@@ -22,6 +24,11 @@ function Settings({ user, onLogout, onProfileChange }) {
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -61,6 +68,34 @@ function Settings({ user, onLogout, onProfileChange }) {
       toast.error(error.message || 'Could not save your settings.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePasswordSubmit = (event) => {
+    event.preventDefault();
+    if (newPassword !== confirmPassword) {
+      toast.error('New passwords do not match.');
+      return;
+    }
+    setConfirmOpen(true);
+  };
+
+  // Stable, because ConfirmDialog re-runs its focus effect when onCancel changes.
+  const closeConfirm = useCallback(() => setConfirmOpen(false), []);
+
+  const confirmPasswordChange = async () => {
+    setConfirmOpen(false);
+    setChangingPassword(true);
+    try {
+      await changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      toast.success('Password changed.');
+    } catch (error) {
+      toast.error(error.message || 'Could not change your password.');
+    } finally {
+      setChangingPassword(false);
     }
   };
 
@@ -149,6 +184,52 @@ function Settings({ user, onLogout, onProfileChange }) {
             </div>
           </form>
         )}
+
+        {/* Outside the profile ternary: changing the password does not
+            depend on the profile having loaded. */}
+        <form onSubmit={handlePasswordSubmit} onInvalidCapture={reportInvalidField(toast)} className="meal-form">
+          <div className="form-section">
+            <h3>Change password</h3>
+            <div className="form-row form-row-1">
+              <div className="form-group">
+                <label htmlFor="settings-current-password">Current password</label>
+                <input id="settings-current-password" type="password" autoComplete="current-password"
+                  value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+              </div>
+            </div>
+            <div className="form-row form-row-1">
+              <div className="form-group">
+                <label htmlFor="settings-new-password">New password</label>
+                <input id="settings-new-password" type="password" autoComplete="new-password"
+                  minLength={MIN_PASSWORD_LENGTH} value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)} required />
+              </div>
+            </div>
+            <div className="form-row form-row-1">
+              <div className="form-group">
+                <label htmlFor="settings-confirm-password">Confirm new password</label>
+                <input id="settings-confirm-password" type="password" autoComplete="new-password"
+                  minLength={MIN_PASSWORD_LENGTH} value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)} required />
+              </div>
+            </div>
+            <div className="form-actions">
+              <button type="submit" className="btn btn-primary" disabled={changingPassword}>
+                {changingPassword ? 'Changing...' : 'Change password'}
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <ConfirmDialog
+          open={confirmOpen}
+          title="Change your password?"
+          message="You will stay signed in here. Other devices will need to sign in again with the new password."
+          tone="primary"
+          confirmLabel="Change password"
+          onConfirm={confirmPasswordChange}
+          onCancel={closeConfirm}
+        />
 
         <div className="form-section">
           <h3>Export your data</h3>
