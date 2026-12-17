@@ -6,8 +6,9 @@ import { installProductionCsp } from '../csp.js';
 /**
  * The real tesseract.js integration.
  *
- * Skipped unless E2E_REAL_OCR=1, because it downloads language data and
- * takes tens of seconds. The rest of the OCR suite stubs recognition, so
+ * Skipped unless E2E_REAL_OCR=1, because it loads the worker, core and
+ * language data (from /tesseract/ on the app's own origin) and takes tens
+ * of seconds. The rest of the OCR suite stubs recognition, so
  * without this nothing would notice if the tesseract.js API changed, or if
  * the worker stopped loading at all. It runs under the production CSP from
  * vercel.json (e2e/csp.js), so it also proves the worker, wasm core and
@@ -20,7 +21,7 @@ const REAL_OCR = process.env.E2E_REAL_OCR === '1';
 
 test.describe('real OCR', () => {
   test.skip(!REAL_OCR, 'set E2E_REAL_OCR=1 to run against the real library');
-  // Downloading language data and recognizing is slow.
+  // Loading the core and language data and recognizing is slow.
   test.setTimeout(180000);
 
   /**
@@ -55,6 +56,18 @@ test.describe('real OCR', () => {
     const labelPng = await renderLabel(renderPage);
     await renderPage.close();
 
+    // The scan must need nothing but the app itself: block jsDelivr, unpkg
+    // and every other host. On the context, so the worker's requests are
+    // caught too.
+    const appOrigin = new URL(page.url()).origin;
+    const aborted = [];
+    await page.context().route('**/*', (route) => {
+      const url = route.request().url();
+      if (new URL(url).origin === appOrigin) return route.continue();
+      aborted.push(url);
+      return route.abort();
+    });
+
     const { violations } = await installProductionCsp(page);
     await page.goto('/meal/new');
     await fillAndSettle(page.getByLabel('Meal Name'), 'Real OCR Meal');
@@ -66,7 +79,7 @@ test.describe('real OCR', () => {
       name: 'label.png', mimeType: 'image/png', buffer: labelPng,
     });
 
-    // Recognition, including the first-run language download.
+    // Recognition, including loading the core and language data.
     await expect(page.locator('.toast-success, .toast-error')).toBeVisible({ timeout: 150000 });
 
     // Prove the real library ran. The stub records every call, so if the
@@ -83,6 +96,12 @@ test.describe('real OCR', () => {
     // Asserting every field would make this a test of OCR accuracy rather
     // than of the integration.
     await expect(page.getByLabel('Calories')).toHaveValue('170');
+    await expect(page.getByLabel('Protein (g)')).toHaveValue('6');
+
+    expect(
+      aborted.filter((url) => url.includes('tesseract')),
+      'every OCR file must come from the app, not a third-party host',
+    ).toEqual([]);
 
     expect(violations, 'the real OCR worker must load under the production CSP').toEqual([]);
   });
