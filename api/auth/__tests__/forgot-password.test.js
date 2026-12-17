@@ -73,6 +73,8 @@ async function post(email, ip = '203.0.113.1') {
     end: vi.fn(),
   };
   await handler({ method: 'POST', body: { email }, headers: { 'x-forwarded-for': ip } }, res);
+  // The reset token and mail are finished after the response.
+  await new Promise((resolve) => setImmediate(resolve));
   expect(res.status).toHaveBeenCalledWith(200);
   expect(res.json).toHaveBeenCalledWith(GENERIC);
 }
