@@ -87,6 +87,42 @@ test.describe('accessibility', () => {
     await expect(first).toHaveValue('');
   });
 
+  test('the three section titles in an expanded row are h4 headings and every label has a control', async ({
+    signedInPage: page,
+  }) => {
+    await page.goto('/meal/new');
+    await page.getByRole('button', { name: '+ Add Ingredient' }).click();
+    const row = page.locator('.ingredient-row');
+    const toggle = row.locator('.expand-button');
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    await expect(row.locator('h4')).toHaveText([
+      'Fill in the nutrition facts',
+      'Nutrition facts, per serving',
+      'How much this recipe uses',
+    ]);
+    await expect(row.getByRole('heading', { level: 4 })).toHaveCount(3);
+
+    // A label with no control is what these titles used to be.
+    const orphans = await page.evaluate(() => [
+      ...document.querySelectorAll('.ingredient-row label'),
+    ].filter((l) => !l.control).map((l) => l.textContent));
+    expect(orphans, 'labels without a control').toEqual([]);
+
+    // The titles keep their look.
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const styles = await row.locator('.form-group-label h4').evaluateAll((els) => els.map((el) => {
+        const c = getComputedStyle(el);
+        return [c.fontSize, c.fontWeight, c.color, c.marginTop, c.marginBottom];
+      }));
+      expect(styles, `h4 styles at ${width}px`).toEqual(
+        Array(3).fill(['15.2px', '600', 'rgb(51, 51, 51)', '0px', '0px']),
+      );
+    }
+  });
+
   test('the expand toggle reports its state', async ({ signedInPage: page, api, account }) => {
     await seedPantryItem(api, account.token);
     await page.goto('/meal/new');

@@ -315,7 +315,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
         <div className="ingredient-details" id={`ing-details-${ingredient.id}`}>
           <div className="nutrition-label-upload">
             <div className="form-group-label">
-              <label id={fieldId('fill-heading')}>Fill in the nutrition facts</label>
+              <h4>Fill in the nutrition facts</h4>
               <span className="label-subtitle">Barcode is the most accurate. OCR is the least.</span>
             </div>
 
@@ -383,7 +383,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
           </div>
 
           <div className="form-group-label">
-            <label>Nutrition facts, per serving</label>
+            <h4>Nutrition facts, per serving</h4>
             <span className="label-subtitle">Copy these from the label as printed</span>
           </div>
 
@@ -454,7 +454,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
           </div>
 
           <div className="form-group-label">
-            <label>How much this recipe uses</label>
+            <h4>How much this recipe uses</h4>
           </div>
 
           <div className="form-row form-row-2">
