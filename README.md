@@ -64,6 +64,8 @@ A cloud-based meal builder. It tracks meals, ingredients and macros, with links 
    - `MONGODB_URI` — your Atlas connection string
    - `JWT_SECRET` — 32 or more random characters
 
+   Both variables are required. The API throws at startup when either is missing.
+
    To choose the database:
    - `MONGODB_DB` — the database name. Optional, defaults to `mealprep`
      (previews and staging set it to `mealprep_staging`)
@@ -90,8 +92,6 @@ A cloud-based meal builder. It tracks meals, ingredients and macros, with links 
    ```bash
    node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
    ```
-
-Both variables are required. The API throws at startup when either is missing.
 
 ### Run locally
 
@@ -161,16 +161,19 @@ npm run preview
    - `MONGODB_URI` — your Atlas connection string
    - `JWT_SECRET` — 32 or more random characters
 
+   Required in production for password reset:
+   - `GMAIL_USER` and `GMAIL_APP_PASSWORD` — the Gmail address and Google App
+     Password that send password reset email. Without both, production logs a
+     configuration error and sends nothing
+   - `APP_ORIGIN` — the origin used to build reset links, so set it to your
+     production URL. Without it production logs an error and creates no reset
+     link
+
    Optional:
    - `MONGODB_DB` — the database name. Optional, defaults to `mealprep`
      (previews and staging set it to `mealprep_staging`)
-   - `GMAIL_USER` and `GMAIL_APP_PASSWORD` — the Gmail address and Google App
-     Password that send password reset email. Without both, reset links are
-     logged to the server console instead of emailed
    - `MAIL_FROM_NAME` — display name on the From header. Defaults to
      `Meal Prep Pantry`
-   - `APP_ORIGIN` — the origin used to build reset links. Defaults to `https://`
-     plus the request `Host` header, so set it to your production URL
 
    Leave `VITE_API_URL` unset for a normal Vercel deployment.
 5. Deploy to production:
@@ -231,7 +234,7 @@ Enter a full `http://` or `https://` product URL. The app derives the store name
 
 All data lives in MongoDB Atlas, in the `mealprep` database unless `MONGODB_DB` names another.
 
-- `users` — one document per account: `name`, `email`, a bcrypt `password` hash, optional `targets`, `createdAt`
+- `users` — one document per account: `name`, `email`, a bcrypt `password` hash, optional `targets`, `createdAt`, and `passwordChangedAt`, the time of the last password reset or change. It is absent on accounts that never did either, and is used to reject older login tokens
 - `meals` — one document per meal, owned through a `userId` field
 - `ingredients` — the pantry. Values are **copied** into a meal when added, so editing
   a pantry item never rewrites a meal you already saved
@@ -321,7 +324,7 @@ meal-prep-pantry/
 ## Security notes
 
 - Passwords are hashed with bcrypt at 10 rounds. bcrypt ignores bytes past 72, so the API rejects longer passwords rather than storing a truncated one.
-- Tokens are JWTs with a 30-day expiry, held in `localStorage`. There is no revocation list. Changing `JWT_SECRET` invalidates every existing token.
+- Tokens are JWTs with a 30-day expiry, held in `localStorage`. A password reset, or a password change in Settings, rejects every token issued to that account before it: `lib/auth.js` checks each token against `users.passwordChangedAt`. Tokens of a deleted account are rejected too. There is no revocation list, so one single token cannot be revoked. Logout only removes it from the browser. Changing `JWT_SECRET` invalidates every existing token.
 - Every meal query filters on the authenticated `userId`, so one account cannot read or change another account's meals.
 - Product URLs are restricted to `http:` and `https:` on both the client and the server, so a `javascript:` URL cannot reach an anchor `href`.
 - Login throttling is per serverless instance and is best-effort only. See the comment at the top of `lib/rateLimit.js`. Move the counters to a shared store if you need a hard limit.
