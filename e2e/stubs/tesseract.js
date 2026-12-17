@@ -14,6 +14,8 @@
  *   throwOnCreate   createWorker rejects
  *   throwOnRecognize  recognize rejects
  *   errorMessage    the message those rejections carry
+ *   rejectWith      reject with this value as it is, not an Error: the real
+ *                   library rejects with plain strings
  *   delayMs         how long recognition takes, for observing progress
  *
  * It also records calls on `window.__E2E_OCR_CALLS__`, so a test can
@@ -35,6 +37,11 @@ function record(event) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function rejection(settings, fallbackMessage) {
+  if ('rejectWith' in settings) return settings.rejectWith;
+  return new Error(settings.errorMessage || fallbackMessage);
+}
+
 /**
  * Stand in for tesseract.js createWorker.
  *
@@ -55,7 +62,7 @@ export async function createWorker(language, oem, options = {}) {
 
   const settings = config();
   if (settings.throwOnCreate) {
-    throw new Error(settings.errorMessage || 'worker failed to start');
+    throw rejection(settings, 'worker failed to start');
   }
 
   return {
@@ -75,7 +82,7 @@ export async function createWorker(language, oem, options = {}) {
       }
 
       if (current.throwOnRecognize) {
-        throw new Error(current.errorMessage || 'recognition failed');
+        throw rejection(current, 'recognition failed');
       }
 
       return { data: { text: current.text ?? '' } };
