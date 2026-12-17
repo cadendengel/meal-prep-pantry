@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { INGREDIENT_DEFAULTS, blankIngredient, fromPantry } from '../mealIngredient.js';
-import { buildMealIngredient, buildIngredientFields } from '../../../lib/validation.js';
+import { MEAL_INGREDIENT_DEFAULTS, blankIngredient, fromPantry } from '../mealIngredient.js';
+import { buildIngredientFields, buildMealIngredient } from '../../../lib/validation.js';
 
-// Written out rather than read from INGREDIENT_DEFAULTS, so a changed default fails.
+// Stored on a pantry item and deliberately not copied into a meal.
+const PANTRY_ONLY_FIELDS = ['brand', 'updatedAt'];
+
+// Written out rather than read from MEAL_INGREDIENT_DEFAULTS, so a changed default fails.
 const BLANK = {
   name: '',
   productUrl: '',
@@ -14,98 +17,102 @@ const BLANK = {
   proteinPerServing: null,
   carbsPerServing: null,
   fatPerServing: null,
+  servingsUsed: null,
   price: null,
   notes: '',
   density: null,
 };
 
-const FULL = {
-  name: 'Olive oil',
-  productUrl: 'https://example.com/oil',
-  barcode: '0123456789012',
-  servingSizeQuantity: 15,
-  servingSizeUnit: 'ml',
-  servingsPerContainer: 33,
-  caloriesPerServing: 120,
-  proteinPerServing: 1,
-  carbsPerServing: 2,
-  fatPerServing: 14,
-  price: 7.5,
-  notes: 'Extra virgin',
-  density: 0.91,
-};
-
-const PANTRY_ITEM = {
-  ...FULL,
-  id: 'p1',
-  brand: 'Acme',
-  userId: 'u1',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-02T00:00:00.000Z',
-  servingsUsed: 3,
-};
-
-describe('INGREDIENT_DEFAULTS', () => {
-  it('holds each copied field with its blank value', () => {
-    expect(INGREDIENT_DEFAULTS).toStrictEqual(BLANK);
-  });
-});
-
 describe('blankIngredient', () => {
-  it('has the blank value of every field and no pantry source', () => {
-    const { id, ...fields } = blankIngredient();
+  it('returns the blank values with an id', () => {
+    const row = blankIngredient();
 
-    expect(id).toEqual(expect.any(String));
-    expect(id).not.toBe('');
-    expect(fields).toStrictEqual({ ...BLANK, servingsUsed: null });
+    expect(row).toStrictEqual({ id: expect.any(String), ...BLANK });
+    expect(row.id).not.toBe('');
+    expect(MEAL_INGREDIENT_DEFAULTS).toStrictEqual(BLANK);
   });
 
-  it('gets a new id on every call', () => {
-    expect(blankIngredient().id).not.toBe(blankIngredient().id);
-  });
+  it('returns a new object with a new id on each call', () => {
+    const first = blankIngredient();
+    const second = blankIngredient();
+    first.name = 'Rice';
 
-  it('has the same keys as the ingredient the API stores', () => {
-    expect(Object.keys(blankIngredient()).sort()).toEqual(Object.keys(buildMealIngredient({})).sort());
+    expect(second.name).toBe('');
+    expect(second.id).not.toBe(first.id);
+    expect(MEAL_INGREDIENT_DEFAULTS.name).toBe('');
   });
 });
 
 describe('fromPantry', () => {
-  it('copies every field and links the pantry item', () => {
-    const { id, ...fields } = fromPantry(PANTRY_ITEM);
+  const fields = {
+    name: 'Olive oil',
+    productUrl: 'https://example.com/oil',
+    barcode: '0123456789012',
+    servingSizeQuantity: 0.25,
+    servingSizeUnit: 'cup',
+    servingsPerContainer: 16,
+    caloriesPerServing: 480,
+    proteinPerServing: 1,
+    carbsPerServing: 2,
+    fatPerServing: 56,
+    price: 0,
+    notes: 'Extra virgin',
+    density: 0.5283,
+  };
+  const item = {
+    ...fields,
+    id: 'pantry-1',
+    userId: 'user-1',
+    brand: 'Acme',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-02-01T00:00:00.000Z',
+    servingsUsed: 3,
+  };
 
-    expect(id).toEqual(expect.any(String));
-    expect(id).not.toBe(PANTRY_ITEM.id);
-    expect(fields).toStrictEqual({ ...FULL, sourceIngredientId: 'p1', servingsUsed: null });
+  it('keeps every field of a full pantry item and nothing else', () => {
+    const row = fromPantry(item);
+
+    expect(row).toStrictEqual({
+      ...fields,
+      id: expect.any(String),
+      sourceIngredientId: 'pantry-1',
+      servingsUsed: null,
+    });
+    expect(row.id).not.toBe('pantry-1');
+    expect(fromPantry(item).id).not.toBe(row.id);
   });
 
-  it('leaves the pantry item unchanged', () => {
-    const item = { ...PANTRY_ITEM };
+  it('does not change the item passed in', () => {
+    const original = structuredClone(item);
     fromPantry(item);
 
-    expect(item).toStrictEqual(PANTRY_ITEM);
+    expect(item).toStrictEqual(original);
   });
 
-  const EMPTY_COPY = { ...BLANK, name: 'Oats', servingSizeUnit: 'serving', sourceIngredientId: 'p1', servingsUsed: null };
+  const emptied = {
+    ...BLANK,
+    name: 'Oats',
+    servingSizeUnit: 'serving',
+    id: expect.any(String),
+    sourceIngredientId: 'p1',
+  };
 
-  it('fills the blank values into an item that only has an id and a name', () => {
-    const { id, ...fields } = fromPantry({ id: 'p1', name: 'Oats' });
-
-    expect(fields).toStrictEqual(EMPTY_COPY);
+  it('fills the fields an old item is missing', () => {
+    expect(fromPantry({ id: 'p1', name: 'Oats' })).toStrictEqual(emptied);
   });
 
-  it('treats null values like missing ones', () => {
+  it('fills the fields an old item holds as null', () => {
     const nulls = Object.fromEntries(Object.keys(BLANK).map((field) => [field, null]));
-    const { id, ...fields } = fromPantry({ ...nulls, id: 'p1', name: 'Oats' });
 
-    expect(fields).toStrictEqual(EMPTY_COPY);
+    expect(fromPantry({ ...nulls, id: 'p1', name: 'Oats' })).toStrictEqual(emptied);
   });
 
   it("copies a missing name as ''", () => {
     expect(fromPantry({ id: 'p1' }).name).toBe('');
   });
 
-  it('reads an unknown unit as a serving', () => {
-    expect(fromPantry({ id: 'p1', servingSizeUnit: 'bucket' }).servingSizeUnit).toBe('serving');
+  it('reads an unknown unit as "serving"', () => {
+    expect(fromPantry({ id: 'p1', name: 'Oats', servingSizeUnit: 'bucket' }).servingSizeUnit).toBe('serving');
   });
 
   it('keeps a price and calories of 0', () => {
@@ -114,12 +121,34 @@ describe('fromPantry', () => {
       caloriesPerServing: 0,
     });
   });
+});
 
-  it('keeps every field the pantry API stores except brand and updatedAt', () => {
-    const { brand, updatedAt, ...stored } = buildIngredientFields(PANTRY_ITEM);
-    const { id, sourceIngredientId, servingsUsed, ...copied } = fromPantry({ ...stored, id: 'p1', brand, updatedAt });
+describe('field list', () => {
+  it('has every field the API stores for a pantry item', () => {
+    const missing = Object.keys(buildIngredientFields({ name: 'x' })).filter(
+      (field) => !PANTRY_ONLY_FIELDS.includes(field) && !Object.hasOwn(MEAL_INGREDIENT_DEFAULTS, field)
+    );
 
-    expect(Object.keys(copied).sort()).toEqual(Object.keys(stored).sort());
-    expect(copied).toStrictEqual(stored);
+    expect(missing).toEqual([]);
+  });
+
+  it('copies the values the pantry API stores unchanged', () => {
+    const stored = buildIngredientFields({
+      name: 'Olive oil',
+      servingSizeQuantity: 15,
+      servingSizeUnit: 'ml',
+      price: 7.5,
+      density: 0.91,
+    });
+    const row = fromPantry({ ...stored, id: 'p1' });
+    const shared = Object.keys(stored).filter((field) => !PANTRY_ONLY_FIELDS.includes(field));
+
+    for (const field of shared) {
+      expect(row[field], field).toStrictEqual(stored[field]);
+    }
+  });
+
+  it('gives a blank row the fields the API stores for a meal ingredient', () => {
+    expect(Object.keys(blankIngredient()).sort()).toEqual(Object.keys(buildMealIngredient({})).sort());
   });
 });

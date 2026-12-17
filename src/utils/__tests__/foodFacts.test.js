@@ -81,6 +81,30 @@ describe('toIngredient', () => {
   });
 });
 
+describe('toIngredient serving size', () => {
+  const nutriments = { 'energy-kcal_serving': 100 };
+
+  // nutritionParser.test.js expects the same results from a label.
+  it.each([
+    ['1/2 cup (60g)', 0.5, 'cup'],
+    ['55g', 55, 'g'],
+    ['2 tbsp (32 g)', 2, 'tbsp'],
+    ['8 fl oz (240 ml)', 240, 'ml'],
+    ['2 slices (56 g)', 56, 'g'],
+    ['3 cookies', 3, 'serving'],
+  ])('reads %j as %d %s', (text, quantity, unit) => {
+    const result = toIngredient({ serving_size: text, serving_quantity: 999, nutriments });
+    expect(result.servingSizeQuantity).toBe(quantity);
+    expect(result.servingSizeUnit).toBe(unit);
+  });
+
+  it('falls back to serving_quantity when there is no serving size', () => {
+    const result = toIngredient({ serving_quantity: 30, nutriments });
+    expect(result.servingSizeQuantity).toBe(30);
+    expect(result.servingSizeUnit).toBe('serving');
+  });
+});
+
 describe('toIngredient density', () => {
   const perServing = { 'energy-kcal_serving': 120, proteins_serving: 8, carbohydrates_serving: 12, fat_serving: 5 };
 

@@ -10,7 +10,9 @@
  * the rest of the app works in servings.
  */
 
-import { densityFromServing, servingAmounts, isPlausibleDensity } from './units.js';
+import { densityFromServing, servingAmounts, isPlausibleDensity, parseServingSize } from './units.js';
+
+export { parseServingSize };
 
 const ENDPOINT = 'https://world.openfoodfacts.org/api/v2/product';
 export const FIELDS = 'product_name,brands,serving_size,serving_quantity,quantity,nutriments,code,serving_quantity_unit';
@@ -31,27 +33,6 @@ function firstNumber(...values) {
     if (Number.isFinite(numeric) && numeric > 0) return numeric;
   }
   return null;
-}
-
-/**
- * Parse an Open Food Facts serving_size string such as "55 g" or "1 cup (240ml)".
- *
- * @param {string} text - Raw serving size
- * @returns {{quantity: number | null, unit: string | null}} Parsed components
- */
-export function parseServingSize(text) {
-  if (!text || typeof text !== 'string') return { quantity: null, unit: null };
-  const match = text.trim().toLowerCase().match(/([\d.]+)\s*(g|kg|mg|ml|l|oz|cup|tbsp|tsp)\b/);
-  if (!match) return { quantity: null, unit: null };
-
-  let quantity = parseFloat(match[1]);
-  let unit = match[2];
-
-  // Normalize to the units the app offers.
-  if (unit === 'kg') { quantity *= 1000; unit = 'g'; }
-  if (unit === 'mg') { quantity /= 1000; unit = 'g'; }
-
-  return { quantity: Number.isFinite(quantity) ? quantity : null, unit };
 }
 
 /**

@@ -3,6 +3,7 @@ import {
   convert, canConvert, dimensionOf, isCountUnit, toBase, systemOf,
   pickDisplayUnit, sumQuantities, formatQuantity, listUnits, MASS, VOLUME,
   isValidDensity, densityFromServing, servingAmounts, ML_PER_CUP, knownUnit,
+  parseServingSize,
 } from '../units.js';
 
 describe('ML_PER_CUP', () => {
@@ -351,6 +352,67 @@ describe('densityFromServing', () => {
     expect(densityFromServing('1 l (1.03 kg)')).toBeCloseTo(1.03, 6);
     expect(densityFromServing('2 lbs (1 l)')).toBeCloseTo(0.90718474, 6);
     expect(densityFromServing('100 ml (95000 mg)')).toBeCloseTo(0.95, 6);
+  });
+});
+
+describe('densityFromServing with the cup written as "c"', () => {
+  it('reads the cup', () => {
+    expect(densityFromServing('1 c (240g)')).toBeCloseTo(1.0144, 4);
+    expect(servingAmounts('1 c').millilitres).toBe(ML_PER_CUP);
+  });
+});
+
+describe('parseServingSize', () => {
+  it.each([
+    // Weights, volumes and compound sizes
+    ['55g', 55, 'g'],
+    ['30 grams', 30, 'g'],
+    ['0.5 kg', 500, 'g'],
+    ['500 mg', 0.5, 'g'],
+    ['0.25 lb', 0.25, 'lb'],
+    ['1 oz', 1, 'oz'],
+    ['1 litre', 1, 'l'],
+    ['1 c', 1, 'cup'],
+    ['1 cup (240 g)', 1, 'cup'],
+    ['2 tbsp (32 g)', 2, 'tbsp'],
+    ['2 Teaspoons', 2, 'tsp'],
+    // Fractions and mixed numbers
+    ['1/2 cup (60g)', 0.5, 'cup'],
+    ['1 1/2 cups (360 g)', 1.5, 'cup'],
+    ['1/3 cup', 0.3333, 'cup'],
+    // Fluid ounces are a volume, never the weight oz
+    ['8 fl oz (240 ml)', 240, 'ml'],
+    ['8 fl oz', 236.588, 'ml'],
+    ['8 fl. oz.', 236.588, 'ml'],
+    ['8 fluid ounces', 236.588, 'ml'],
+    ['8 fluid oz', 236.588, 'ml'],
+    ['8 fl ounces', 236.588, 'ml'],
+    ['8 fl-oz', 236.588, 'ml'],
+    ['12 US fl oz', 354.882, 'ml'],
+    ['1 piece (8 fl oz)', 236.588, 'ml'],
+    // Counts and unknown words
+    ['2 slices', 2, 'slice'],
+    ['1 serving', 1, 'serving'],
+    ['3 pieces', 3, 'piece'],
+    ['4 items', 4, 'item'],
+    ['2 thick slices', 2, 'slice'],
+    ['1 heaping tbsp', 1, 'tbsp'],
+    ['2 slices (56g)', 56, 'g'],
+    ['1 large egg (50 g)', 50, 'g'],
+    ['3 cookies', 3, 'serving'],
+    // An unreadable amount is skipped
+    ['1/0 cup (60 g)', 60, 'g'],
+    ['one scoop (30 g)', 30, 'g'],
+  ])('reads %j as %d %s', (text, quantity, unit) => {
+    expect(parseServingSize(text)).toEqual({ quantity, unit });
+  });
+
+  it.each(['', null, undefined, 42, 'one scoop', 'one cup', '1/0 cup'])('returns nulls for %j', (text) => {
+    expect(parseServingSize(text)).toEqual({ quantity: null, unit: null });
+  });
+
+  it('gives the same answer when called again', () => {
+    expect(parseServingSize('1 heaping tbsp')).toEqual(parseServingSize('1 heaping tbsp'));
   });
 });
 

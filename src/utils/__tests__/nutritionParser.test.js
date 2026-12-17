@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { toIngredient } from '../foodFacts.js';
 import {
   getStoreFromUrl,
   parseNutritionLabel,
@@ -136,6 +137,44 @@ describe('parseNutritionLabel', () => {
     expect(result.fat).toBe(11);
     expect(result.carbs).toBe(22);
     expect(result.protein).toBe(5);
+  });
+});
+
+describe('parseNutritionLabel serving size', () => {
+  it.each([
+    ['1/2 cup (60g)', 0.5, 'cup'],
+    ['55g', 55, 'g'],
+    ['2 tbsp (32 g)', 2, 'tbsp'],
+    ['8 fl oz (240 ml)', 240, 'ml'],
+    ['2 slices (56 g)', 56, 'g'],
+    ['3 cookies', 3, 'serving'],
+  ])('reads %j as %d %s, the same as a barcode lookup', (text, quantity, unit) => {
+    const label = parseNutritionLabel(`Serving size ${text}\nCalories 100`);
+    expect(label.servingSizeQuantity).toBe(quantity);
+    expect(label.servingSizeUnit).toBe(unit);
+
+    const product = toIngredient({ serving_size: text, nutriments: { 'energy-kcal_serving': 100 } });
+    expect(product.servingSizeQuantity).toBe(label.servingSizeQuantity);
+    expect(product.servingSizeUnit).toBe(label.servingSizeUnit);
+  });
+
+  it.each([
+    ['2 slices Calories 150 Total Fat 8g Protein 4g', 2, 'slice'],
+    ['3 cookies Servings Per Container 4 Calories 90 Total Fat 8g', 3, 'serving'],
+    ['3 cookies Amount Per Serving Protein 4g', 3, 'serving'],
+    ['3 cookies TOTAL FAT 8g', 3, 'serving'],
+  ])('ignores the rest of a one-line label: %j', (text, quantity, unit) => {
+    const result = parseNutritionLabel(`Serving size ${text}`);
+    expect(result.servingSizeQuantity).toBe(quantity);
+    expect(result.servingSizeUnit).toBe(unit);
+    expect(result.servingSize).toBe(text);
+  });
+
+  it('returns no unit when the amount cannot be read', () => {
+    const result = parseNutritionLabel('Serving size one cup\nCalories 100');
+    expect(result.servingSizeQuantity).toBeNull();
+    expect(result.servingSizeUnit).toBeNull();
+    expect(result.calories).toBe(100);
   });
 });
 

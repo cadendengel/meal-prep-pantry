@@ -78,6 +78,31 @@ test.describe('filling the density', () => {
   });
 });
 
+test.describe('filling the serving size', () => {
+  test('pasted label text fills the leading amount, not the grams', async ({ signedInPage: page }) => {
+    await addIngredientRow(page);
+    await fillAndSettle(page.getByLabel('Or paste the nutrition text'), 'Serving size 2 tbsp (32 g)\nCalories 190');
+    await page.getByRole('button', { name: 'Parse text' }).click();
+
+    await expect(page.getByLabel('Calories')).toHaveValue('190');
+    await expect(page.getByLabel('Serving size', { exact: true })).toHaveValue('2');
+    await expect(page.getByLabel('Unit', { exact: true })).toHaveValue('tbsp');
+  });
+
+  test('a barcode lookup fills a fractional cup', async ({ signedInPage: page }) => {
+    await page.route('**/world.openfoodfacts.org/**', (route) => route.fulfill({
+      json: { ...OFF_PRODUCT, product: { ...OFF_PRODUCT.product, serving_size: '1/2 cup (60 g)' } },
+    }));
+    await addIngredientRow(page);
+    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
+    await page.getByRole('button', { name: 'Look up' }).click();
+
+    await expect(page.getByLabel('Calories')).toHaveValue('150');
+    await expect(page.getByLabel('Serving size', { exact: true })).toHaveValue('0.5');
+    await expect(page.getByLabel('Unit', { exact: true })).toHaveValue('cup');
+  });
+});
+
 test.describe('entering the amount in another unit', () => {
   test('grams for a cup serving set the servings, and save through them', async ({
     signedInPage: page, api, account,
