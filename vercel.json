@@ -3,6 +3,11 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": "vite",
+  "git": {
+    "deploymentEnabled": {
+      "card-*": false
+    }
+  },
   "rewrites": [
     {
       "source": "/api/meals/:id",
