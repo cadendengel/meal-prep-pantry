@@ -54,9 +54,10 @@ export default async function handler(req, res) {
 
       // The filter carries userId, so one round trip both checks ownership
       // and applies the update.
-      // Driver v6 returns the document itself, or null when nothing matched.
-      // (v5 and earlier wrapped it in a `value` property. The pinned major
-      // version here is 6, so the document is used directly.)
+      // Drivers 6 and 7 return the document itself, or null when nothing
+      // matched, as long as includeResultMetadata is not set. (v5 and
+      // earlier wrapped it in a `value` property.) So the document is used
+      // directly.
       const updated = await meals.findOneAndUpdate(
         { _id: mealObjectId, userId },
         { $set: updatedFields },
