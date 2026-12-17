@@ -2,9 +2,10 @@
  * End-to-end test runner.
  *
  * Owns the whole lifecycle so the pieces start in a guaranteed order:
- *   1. an in-memory MongoDB, so no database needs installing
- *   2. Vite with the Vercel API emulator, pointed at that database
- *   3. Playwright
+ *   1. a check that the port is free, so no run talks to another process
+ *   2. an in-memory MongoDB, so no database needs installing
+ *   3. Vite with the Vercel API emulator, pointed at that database
+ *   4. Playwright
  *
  * Playwright's own webServer option cannot be used here, because the server
  * has to receive the database URI, and that URI only exists once the
@@ -15,6 +16,7 @@
  */
 
 import { spawn } from 'node:child_process';
+import net from 'node:net';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -29,6 +31,34 @@ let shuttingDown = false;
 
 function log(message) {
   console.log(`[e2e] ${message}`);
+}
+
+/**
+ * Whether anything accepts a TCP connection to the port on either loopback
+ * address, since "localhost" can resolve to either. A trial listen() would
+ * not do: on Windows it can succeed while another process holds the port on
+ * a different address.
+ *
+ * @param {number} port - Port to probe
+ * @returns {Promise<boolean>} True if either address connects
+ */
+async function isPortTaken(port) {
+  const results = await Promise.all(
+    ['127.0.0.1', '::1'].map(
+      (host) =>
+        new Promise((resolve) => {
+          const socket = net.connect({ host, port });
+          const done = (connected) => {
+            socket.destroy();
+            resolve(connected);
+          };
+          socket.once('connect', () => done(true));
+          // Refused, or no IPv6 on this machine: nothing is listening there.
+          socket.once('error', () => done(false));
+        })
+    )
+  );
+  return results.includes(true);
 }
 
 /**
@@ -124,6 +154,14 @@ async function warmUpHandlers() {
 }
 
 async function main() {
+  if (await isPortTaken(PORT)) {
+    console.error(
+      `[e2e] port ${PORT} is already in use. Stop the process listening on it, or set E2E_PORT to a free port.`
+    );
+    await shutdown(1);
+    return;
+  }
+
   log('starting in-memory MongoDB');
   mongo = await MongoMemoryServer.create();
   const uri = mongo.getUri();

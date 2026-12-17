@@ -3,56 +3,10 @@ import IngredientRow from './IngredientRow.jsx';
 import MacroTotals from './MacroTotals.jsx';
 import IngredientPicker from './IngredientPicker.jsx';
 import { useToast } from './Toast.jsx';
-import { generateId, calculateMealServingSize } from '../utils/mealCalc.js';
-import { formatQuantity, knownUnit } from '../utils/units.js';
+import { calculateMealServingSize } from '../utils/mealCalc.js';
+import { formatQuantity } from '../utils/units.js';
 import { reportInvalidField } from '../utils/formValidation.js';
-
-function blankIngredient() {
-  return {
-    id: generateId(),
-    name: '',
-    productUrl: '',
-    barcode: '',
-    servingSizeQuantity: null,
-    servingSizeUnit: 'g',
-    servingsPerContainer: null,
-    caloriesPerServing: null,
-    proteinPerServing: null,
-    carbsPerServing: null,
-    fatPerServing: null,
-    servingsUsed: null,
-    price: null,
-    notes: '',
-    density: null,
-  };
-}
-
-/**
- * Copy a pantry item into a meal ingredient.
- *
- * The values are copied, not linked. A later edit to the pantry item does
- * not change this meal.
- */
-function fromPantry(item) {
-  return {
-    id: generateId(),
-    sourceIngredientId: item.id,
-    name: item.name,
-    productUrl: item.productUrl || '',
-    barcode: item.barcode || '',
-    servingSizeQuantity: item.servingSizeQuantity ?? null,
-    servingSizeUnit: knownUnit(item.servingSizeUnit),
-    servingsPerContainer: item.servingsPerContainer ?? null,
-    caloriesPerServing: item.caloriesPerServing ?? null,
-    proteinPerServing: item.proteinPerServing ?? null,
-    carbsPerServing: item.carbsPerServing ?? null,
-    fatPerServing: item.fatPerServing ?? null,
-    servingsUsed: null,
-    price: item.price ?? null,
-    notes: item.notes || '',
-    density: item.density ?? null,
-  };
-}
+import { blankIngredient, fromPantry } from '../utils/mealIngredient.js';
 
 function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targets }) {
   const [formData, setFormData] = useState(meal);

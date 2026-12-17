@@ -264,7 +264,8 @@ meal-prep-pantry/
 │   ├── mongodb.js            # Connection and index creation
 │   ├── rateLimit.js          # Client IP lookup, per-instance change-password and delete-account throttling
 │   ├── rateLimitStore.js     # Login, sign-up and password-reset throttling, shared through MongoDB
-│   ├── validation.js         # Payload and URL validation
+│   ├── urlSafety.js          # Which product URLs are safe, shared with the front end
+│   ├── validation.js         # Payload validation
 │   └── __tests__/
 ├── src/
 │   ├── main.jsx
@@ -296,6 +297,7 @@ meal-prep-pantry/
 │   └── utils/
 │       ├── api.js            # Fetch client, token handling
 │       ├── mealCalc.js       # Shared macro and serving math
+│       ├── mealIngredient.js # Blank and pantry-copied meal ingredients
 │       ├── nutritionParser.js
 │       ├── units.js          # Unit conversion and quantities
 │       ├── foodFacts.js      # Open Food Facts lookup
