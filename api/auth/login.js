@@ -1,7 +1,11 @@
 import bcrypt from 'bcryptjs';
-import { getUsersCollection } from '../../lib/mongodb.js';
+import { getUsersCollection, getRateLimitsCollection } from '../../lib/mongodb.js';
 import { generateToken, sendError, sendSuccess } from '../../lib/auth.js';
-import { getClientKey, consumeAttempt, resetAttempts } from '../../lib/rateLimit.js';
+import { getClientKey } from '../../lib/rateLimit.js';
+import { consumeWindow, resetWindow } from '../../lib/rateLimitStore.js';
+
+const LOGIN_MAX_ATTEMPTS = 10;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 export default async function handler(req, res) {
   // The front end and the API are served from one origin, so no CORS
@@ -16,7 +20,7 @@ export default async function handler(req, res) {
     return sendError(res, 405, 'Method not allowed');
   }
 
-  const clientKey = getClientKey(req);
+  const rateKey = 'login:' + getClientKey(req);
 
   try {
     const { email, password } = req.body || {};
@@ -30,9 +34,21 @@ export default async function handler(req, res) {
       return sendError(res, 400, 'Email and password must be text');
     }
 
-    const { limited, retryAfterSeconds } = consumeAttempt(clientKey);
-    if (limited) {
-      res.setHeader('Retry-After', String(retryAfterSeconds));
+    // Per client IP, after validation so a 400 is not counted. A limiter
+    // failure fails open: an outage must never block signing in.
+    let rateLimits;
+    let limit = { limited: false, retryAfterSeconds: 0 };
+    try {
+      rateLimits = await getRateLimitsCollection();
+      limit = await consumeWindow(rateLimits, rateKey, {
+        max: LOGIN_MAX_ATTEMPTS,
+        windowMs: LOGIN_WINDOW_MS,
+      });
+    } catch (error) {
+      console.error('Login rate limit failed:', error);
+    }
+    if (limit.limited) {
+      res.setHeader('Retry-After', String(limit.retryAfterSeconds));
       return sendError(res, 429, 'Too many login attempts. Please try again later.');
     }
 
@@ -54,7 +70,14 @@ export default async function handler(req, res) {
       return sendError(res, 401, 'Invalid email or password');
     }
 
-    resetAttempts(clientKey);
+    // Without a collection nothing was counted, so there is nothing to clear.
+    if (rateLimits) {
+      try {
+        await resetWindow(rateLimits, rateKey);
+      } catch (error) {
+        console.error('Login rate limit reset failed:', error);
+      }
+    }
 
     // Generate token
     const token = generateToken(user._id.toString());
