@@ -25,6 +25,29 @@ async function addIngredientRow(page) {
   await expect(page.getByLabel('Serving size', { exact: true })).toBeVisible();
 }
 
+/**
+ * Record the object URLs the page creates and releases from here on. The calls
+ * still reach the browser, so the image loads or fails as it normally would.
+ */
+async function trackObjectUrls(page) {
+  await page.evaluate(() => {
+    const create = URL.createObjectURL.bind(URL);
+    const revoke = URL.revokeObjectURL.bind(URL);
+    window.__objectUrls = { created: [], revoked: [] };
+    URL.createObjectURL = (blob) => {
+      const url = create(blob);
+      window.__objectUrls.created.push(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      window.__objectUrls.revoked.push(url);
+      revoke(url);
+    };
+  });
+}
+
+const getObjectUrls = (page) => page.evaluate(() => window.__objectUrls);
+
 test.describe('pasting nutrition text', () => {
   test('fills every field it can read', async ({ signedInPage: page }) => {
     await addIngredientRow(page);
@@ -243,6 +266,7 @@ test.describe('scanning a label image', () => {
   test('rejects a file that claims to be an image but is not', async ({ signedInPage: page }) => {
     await addIngredientRow(page);
     await setOcrResult(page, { text: OCR_FULL_LABEL });
+    await trackObjectUrls(page);
 
     // Correct MIME type, bytes that cannot decode. The image onerror path.
     await uploadLabelImage(page, {
@@ -250,6 +274,23 @@ test.describe('scanning a label image', () => {
     });
 
     await expect(page.locator('.toast-error')).toContainText('Could not process the image: Failed to load image');
+
+    const { created, revoked } = await getObjectUrls(page);
+    expect(created).toHaveLength(1);
+    expect(revoked, 'the URL of an image that cannot decode is released').toEqual(created);
+  });
+
+  test('releases the image URL after a successful scan', async ({ signedInPage: page }) => {
+    await addIngredientRow(page);
+    await setOcrResult(page, { text: OCR_FULL_LABEL });
+    await trackObjectUrls(page);
+
+    await uploadLabelImage(page);
+    await expect(page.locator('.toast-success')).toBeVisible();
+
+    const { created, revoked } = await getObjectUrls(page);
+    expect(created).toHaveLength(1);
+    expect(revoked).toEqual(created);
   });
 
   test('terminates the worker even when recognition fails', async ({ signedInPage: page }) => {
