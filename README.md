@@ -304,6 +304,7 @@ meal-prep-pantry/
 ├── e2e/                      # Browser tests
 │   ├── run.js                # Starts the database, the server, then Playwright
 │   ├── serve.js              # Runs the app for QA (npm run serve:qa)
+│   ├── port.js               # Checks that a port is free before serve.js starts
 │   ├── vercel-api-plugin.js  # Serves api/ the way Vercel functions do
 │   ├── fixtures.js           # Per-test accounts and seeding helpers
 │   ├── stubs/                # tesseract.js stand-in, for deterministic OCR

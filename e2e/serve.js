@@ -13,9 +13,19 @@ import { spawn } from 'node:child_process';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import { isPortTaken } from './port.js';
 
 const PORT = Number(process.env.E2E_PORT) || 3210;
 const BASE_URL = `http://localhost:${PORT}`;
+
+// Checked before anything starts: otherwise the readiness loop below takes
+// another process's answer for this app's.
+if (await isPortTaken(PORT)) {
+  console.error(
+    `[serve] port ${PORT} is already in use. Stop the process listening on it, or set E2E_PORT to a free port.`
+  );
+  process.exit(1);
+}
 
 const mongo = await MongoMemoryServer.create();
 const env = {
