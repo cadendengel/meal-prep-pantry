@@ -3,7 +3,7 @@ import { parseNutritionLabel, hasValidNutritionData, formatNutritionSummary } fr
 import { calculateIngredientTotals, isSafeHttpUrl } from '../utils/mealCalc.js';
 import { fitWithin } from '../utils/imageSize.js';
 import {
-  listUnits, isCountUnit, isValidDensity, convert, dimensionOf, MASS, VOLUME, ML_PER_CUP,
+  listUnits, knownUnit, isCountUnit, isValidDensity, convert, dimensionOf, MASS, VOLUME, ML_PER_CUP,
 } from '../utils/units.js';
 import { createPantryIngredient } from '../utils/api.js';
 import { useToast } from './Toast.jsx';
@@ -198,7 +198,8 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
     }
     setSavingToPantry(true);
     try {
-      await createPantryIngredient(ingredient);
+      // A meal saved by an older version can hold a unit the pantry refuses.
+      await createPantryIngredient({ ...ingredient, servingSizeUnit: knownUnit(ingredient.servingSizeUnit) });
       toast.success(`Saved ${ingredient.name} to your pantry.`);
     } catch (error) {
       toast.error(error.message || 'Could not save to the pantry.');

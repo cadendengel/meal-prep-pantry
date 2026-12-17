@@ -4,7 +4,7 @@ import MacroTotals from './MacroTotals.jsx';
 import IngredientPicker from './IngredientPicker.jsx';
 import { useToast } from './Toast.jsx';
 import { generateId, calculateMealServingSize } from '../utils/mealCalc.js';
-import { formatQuantity } from '../utils/units.js';
+import { formatQuantity, knownUnit } from '../utils/units.js';
 import { reportInvalidField } from '../utils/formValidation.js';
 
 function blankIngredient() {
@@ -41,7 +41,7 @@ function fromPantry(item) {
     productUrl: item.productUrl || '',
     barcode: item.barcode || '',
     servingSizeQuantity: item.servingSizeQuantity ?? null,
-    servingSizeUnit: item.servingSizeUnit || 'serving',
+    servingSizeUnit: knownUnit(item.servingSizeUnit),
     servingsPerContainer: item.servingsPerContainer ?? null,
     caloriesPerServing: item.caloriesPerServing ?? null,
     proteinPerServing: item.proteinPerServing ?? null,

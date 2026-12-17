@@ -5,7 +5,7 @@ import BarcodeLookup from '../components/BarcodeLookup.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { getPantry, createPantryIngredient, updatePantryIngredient, deletePantryIngredient } from '../utils/api.js';
-import { listUnits, ML_PER_CUP } from '../utils/units.js';
+import { listUnits, knownUnit, ML_PER_CUP } from '../utils/units.js';
 import { isSafeHttpUrl } from '../utils/mealCalc.js';
 import { reportInvalidField } from '../utils/formValidation.js';
 
@@ -91,6 +91,7 @@ function Pantry({ user, onLogout }) {
     setForm({
       ...EMPTY,
       ...Object.fromEntries(Object.entries(item).map(([k, v]) => [k, v ?? ''])),
+      servingSizeUnit: knownUnit(item.servingSizeUnit),
       cupWeight: cupWeightFromDensity(item.density),
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });

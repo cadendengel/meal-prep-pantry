@@ -67,6 +67,16 @@ export function listUnits() {
 }
 
 /**
+ * Read a stored unit, which older records may hold as anything.
+ *
+ * @param {*} unit - Stored unit
+ * @returns {string} The unit when supported, otherwise "serving"
+ */
+export function knownUnit(unit) {
+  return listUnits().includes(unit) ? unit : 'serving';
+}
+
+/**
  * Look up the dimension of a unit.
  *
  * @param {string} unit - Unit key
