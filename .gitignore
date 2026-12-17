@@ -10,6 +10,8 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# OCR files copied from node_modules by scripts/vite-ocr-assets.js
+/public/tesseract/
 *.local
 
 # Environment variables
