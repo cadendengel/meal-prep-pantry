@@ -6,7 +6,7 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { getPantry, createPantryIngredient, updatePantryIngredient, deletePantryIngredient } from '../utils/api.js';
 import { listUnits, knownUnit, ML_PER_CUP } from '../utils/units.js';
-import { isSafeHttpUrl } from '../utils/mealCalc.js';
+import { isSafeHttpUrl } from '../../lib/urlSafety.js';
 import { reportInvalidField } from '../utils/formValidation.js';
 
 const EMPTY = {

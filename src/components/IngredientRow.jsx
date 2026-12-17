@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { parseNutritionLabel, hasValidNutritionData, formatNutritionSummary } from '../utils/nutritionParser.js';
-import { calculateIngredientTotals, isSafeHttpUrl } from '../utils/mealCalc.js';
+import { calculateIngredientTotals } from '../utils/mealCalc.js';
+import { isSafeHttpUrl } from '../../lib/urlSafety.js';
 import { fitWithin } from '../utils/imageSize.js';
 import {
   listUnits, knownUnit, isCountUnit, isValidDensity, convert, dimensionOf, MASS, VOLUME, ML_PER_CUP,

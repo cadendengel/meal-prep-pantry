@@ -4,7 +4,8 @@ import AppNav from '../components/AppNav.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { getMeals } from '../utils/api.js';
 import { getStoreFromUrl } from '../utils/nutritionParser.js';
-import { ingredientCost, isSafeHttpUrl } from '../utils/mealCalc.js';
+import { ingredientCost } from '../utils/mealCalc.js';
+import { isSafeHttpUrl } from '../../lib/urlSafety.js';
 import { sumQuantities, formatQuantity, isValidDensity } from '../utils/units.js';
 import { downloadText, datedFilename } from '../utils/exportData.js';
 
