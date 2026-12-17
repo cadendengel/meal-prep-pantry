@@ -80,7 +80,7 @@ async function post(email, ip = '203.0.113.1') {
 }
 
 describe('forgot-password cooldown per email address', () => {
-  it('sends one email, and nothing for a repeat from another IP within 60 s', async () => {
+  it('sends one email, nothing for a repeat from another IP within 60 s, and another after 61 s', async () => {
     await post('cook@example.com', '203.0.113.1');
     expect(db.sendMail).toHaveBeenCalledTimes(1);
 
@@ -91,7 +91,14 @@ describe('forgot-password cooldown per email address', () => {
     expect(db.deleteMany).toHaveBeenCalledTimes(1);
     expect(db.insertOne).toHaveBeenCalledTimes(1);
     expect(db.sendMail).toHaveBeenCalledTimes(1);
-    expect([...rateLimits.docs.keys()]).toEqual(['reset-email:cook@example.com']);
+    expect([...rateLimits.docs.keys()]).toEqual([
+      'forgot:203.0.113.1', 'reset-email:cook@example.com', 'forgot:203.0.113.2',
+    ]);
+
+    // 61 s after the first request.
+    vi.advanceTimersByTime(2000);
+    await post('cook@example.com', '203.0.113.3');
+    expect(db.sendMail).toHaveBeenCalledTimes(2);
   });
 
   it('counts different case and surrounding spaces as the same address', async () => {
@@ -127,9 +134,14 @@ describe('forgot-password cooldown per email address', () => {
     expect(db.sendMail).not.toHaveBeenCalled();
   });
 
-  it('answers generically and sends nothing when the limiter fails', async () => {
+  it.each([
+    ['getting the collection', () => db.getRateLimitsCollection.mockRejectedValue(new Error('connection lost'))],
+    ['counting the request', () => {
+      rateLimits.findOneAndUpdate = async () => { throw new Error('connection lost'); };
+    }],
+  ])('answers generically and sends nothing when %s fails', async (_name, breakStore) => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    db.getRateLimitsCollection.mockRejectedValue(new Error('connection lost'));
+    breakStore();
 
     await post('cook@example.com');
 
