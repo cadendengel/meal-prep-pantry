@@ -204,6 +204,42 @@ test.describe('scanning a label image', () => {
     await expect(page.locator('.toast-error')).toContainText(/no wasm here/);
   });
 
+  // The real library rejects with a plain string, or nothing at all, when its
+  // worker script or a job fails.
+  for (const { when, settings, reason } of [
+    {
+      when: 'the worker fails to load with a string',
+      settings: { throwOnCreate: true, rejectWith: 'Uncaught NetworkError: importScripts failed' },
+      reason: 'the scanner could not load',
+    },
+    {
+      when: 'the worker fails to load with no reason',
+      settings: { throwOnCreate: true, rejectWith: undefined },
+      reason: 'the scanner could not load',
+    },
+    {
+      when: 'recognition fails with a string',
+      settings: { throwOnRecognize: true, rejectWith: 'RuntimeError: memory access out of bounds' },
+      reason: 'the scanner could not read it',
+    },
+  ]) {
+    test(`gives a readable reason when ${when}`, async ({ signedInPage: page }) => {
+      await addIngredientRow(page);
+      await setOcrResult(page, settings);
+
+      await uploadLabelImage(page);
+
+      await expect(page.locator('.toast-error'))
+        .toContainText(`Could not process the image: ${reason}`);
+      await expect(page.locator('.spinner')).toHaveCount(0);
+
+      // The row is usable again: the next scan goes through.
+      await setOcrResult(page, { text: OCR_FULL_LABEL });
+      await uploadLabelImage(page);
+      await expect(page.getByLabel('Calories')).toHaveValue('170');
+    });
+  }
+
   test('rejects a file that claims to be an image but is not', async ({ signedInPage: page }) => {
     await addIngredientRow(page);
     await setOcrResult(page, { text: OCR_FULL_LABEL });
@@ -213,7 +249,7 @@ test.describe('scanning a label image', () => {
       name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not really a png'),
     });
 
-    await expect(page.locator('.toast-error')).toContainText(/Could not process the image/i);
+    await expect(page.locator('.toast-error')).toContainText('Could not process the image: Failed to load image');
   });
 
   test('terminates the worker even when recognition fails', async ({ signedInPage: page }) => {
