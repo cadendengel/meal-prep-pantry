@@ -186,28 +186,6 @@ export function calculateMealServingSize(ingredients, servingsPerMeal) {
 }
 
 /**
- * Check that a product URL is safe to place in an anchor href.
- *
- * Mirrors the API-side check in lib/validation.js. A "javascript:" URL
- * parses cleanly, so the protocol must be tested explicitly.
- *
- * @param {string} value - Raw URL string
- * @returns {boolean} True when the URL is http(s) with a host
- */
-export function isSafeHttpUrl(value) {
-  if (!value || typeof value !== 'string') {
-    return false;
-  }
-
-  try {
-    const parsed = new URL(value);
-    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname);
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Text that is safe to render as a React child.
  *
  * Records saved by older versions can hold an object or array where a note

@@ -3,7 +3,6 @@ import {
   macroTotal,
   calculateIngredientTotals,
   calculateMealServingSize,
-  isSafeHttpUrl,
   displayText,
   displayServings,
   generateId,
@@ -155,32 +154,6 @@ describe('calculateMealServingSize', () => {
       expect(result.usesDensity).toBe(true);
       expect(result.hasMultipleUnits).toBe(true);
     });
-  });
-});
-
-describe('isSafeHttpUrl', () => {
-  it('accepts http and https', () => {
-    expect(isSafeHttpUrl('http://example.com')).toBe(true);
-    expect(isSafeHttpUrl('https://example.com/a?b=c')).toBe(true);
-  });
-
-  it('rejects javascript and data URLs', () => {
-    expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false);
-    expect(isSafeHttpUrl('data:text/html,x')).toBe(false);
-  });
-
-  it('rejects a scheme with no host', () => {
-    expect(isSafeHttpUrl('https:')).toBe(false);
-  });
-
-  it('rejects empty and non-string input', () => {
-    expect(isSafeHttpUrl('')).toBe(false);
-    expect(isSafeHttpUrl(null)).toBe(false);
-    expect(isSafeHttpUrl(undefined)).toBe(false);
-  });
-
-  it('rejects a bare domain with no scheme', () => {
-    expect(isSafeHttpUrl('example.com')).toBe(false);
   });
 });
 

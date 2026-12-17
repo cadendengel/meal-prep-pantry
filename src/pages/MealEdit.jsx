@@ -6,7 +6,8 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
 import useUnsavedChanges from '../hooks/useUnsavedChanges.js';
 import { getMeal, createMeal, updateMeal } from '../utils/api.js';
-import { calculateMealServingSize, isSafeHttpUrl } from '../utils/mealCalc.js';
+import { calculateMealServingSize } from '../utils/mealCalc.js';
+import { isSafeHttpUrl } from '../../lib/urlSafety.js';
 
 const EMPTY_MEAL = {
   name: '',

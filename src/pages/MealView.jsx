@@ -5,8 +5,9 @@ import AppNav from '../components/AppNav.jsx';
 import { getStoreFromUrl } from '../utils/nutritionParser.js';
 import { getMeal } from '../utils/api.js';
 import {
-  calculateIngredientTotals, displayServings, displayText, isSafeHttpUrl,
+  calculateIngredientTotals, displayServings, displayText,
 } from '../utils/mealCalc.js';
+import { isSafeHttpUrl } from '../../lib/urlSafety.js';
 import { convert, isCountUnit } from '../utils/units.js';
 import { mealsToCsv, downloadText, datedFilename } from '../utils/exportData.js';
 

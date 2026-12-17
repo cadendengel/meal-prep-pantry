@@ -263,7 +263,8 @@ meal-prep-pantry/
 │   ├── mailer.js             # Gmail SMTP mail, logs instead when unset
 │   ├── mongodb.js            # Connection and index creation
 │   ├── rateLimit.js          # Best-effort login and password-reset throttling
-│   ├── validation.js         # Payload and URL validation
+│   ├── urlSafety.js          # Which product URLs are safe, shared with the front end
+│   ├── validation.js         # Payload validation
 │   └── __tests__/
 ├── src/
 │   ├── main.jsx
