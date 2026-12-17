@@ -35,12 +35,14 @@ the run.
 
 `e2e/run.js` owns the lifecycle, in this order:
 
-1. Start an in-memory MongoDB.
-2. Start Vite with `vite.config.e2e.js`, pointed at that database.
-3. Request every API route once, so Vite compiles each handler before the
+1. Check that nothing is listening on the port (`E2E_PORT`, default 3210),
+   and exit with a message if something is.
+2. Start an in-memory MongoDB.
+3. Start Vite with `vite.config.e2e.js`, pointed at that database.
+4. Request every API route once, so Vite compiles each handler before the
    tests begin rather than under parallel load.
-4. Run Playwright.
-5. Stop everything, whatever the outcome.
+5. Run Playwright.
+6. Stop everything, whatever the outcome.
 
 Playwright's own `webServer` option cannot do this, because the server needs
 the database URI and that URI only exists once the database has started.
