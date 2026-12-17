@@ -7,11 +7,13 @@ import {
 } from '../../lib/mongodb.js';
 import { sendError, sendSuccess } from '../../lib/auth.js';
 import { sendMail } from '../../lib/mailer.js';
-import { getClientKey, consumeAttempt } from '../../lib/rateLimit.js';
+import { getClientKey } from '../../lib/rateLimit.js';
 import { consumeWindow } from '../../lib/rateLimitStore.js';
 
 const TOKEN_TTL_MINUTES = 30;
 const EMAIL_COOLDOWN_MS = 60000;
+const FORGOT_MAX_ATTEMPTS = 10;
+const FORGOT_WINDOW_MS = 15 * 60 * 1000;
 
 async function sendResetLink(user, origin) {
   // Only the hash is stored. A database reader cannot mint a reset link.
@@ -64,7 +66,13 @@ export default async function handler(req, res) {
       return sendError(res, 400, 'Email is required');
     }
 
-    const { limited } = consumeAttempt(`forgot:${getClientKey(req)}`);
+    // Per client IP. A limiter failure reaches the outer catch: the answer
+    // stays generic and nothing is sent.
+    const rateLimits = await getRateLimitsCollection();
+    const { limited } = await consumeWindow(rateLimits, 'forgot:' + getClientKey(req), {
+      max: FORGOT_MAX_ATTEMPTS,
+      windowMs: FORGOT_WINDOW_MS,
+    });
     if (limited) {
       // Still generic, so a rate limit does not leak anything either.
       return sendSuccess(res, genericResponse);
@@ -73,7 +81,6 @@ export default async function handler(req, res) {
     // One reset email per address per cooldown, whatever the IP. It runs
     // before the user lookup, for unknown addresses too, so it reveals nothing.
     const normalizedEmail = email.trim().toLowerCase();
-    const rateLimits = await getRateLimitsCollection();
     const cooldown = await consumeWindow(rateLimits, 'reset-email:' + normalizedEmail, {
       max: 1,
       windowMs: EMAIL_COOLDOWN_MS,
