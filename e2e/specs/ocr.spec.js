@@ -470,11 +470,68 @@ test.describe('editing the row while a result is on its way', () => {
     // The scan is still running: it has not reached the end of its work.
     expect((await getOcrCalls(page)).map((c) => c.type)).not.toContain('terminate');
 
-    // The worker is terminated after the result has been applied.
-    await expect.poll(async () => (await getOcrCalls(page)).map((c) => c.type)).toContain('terminate');
+    // The worker is terminated right after the result has been applied.
+    // Poll quickly: a success toast would close 5 seconds after it showed.
+    await expect.poll(async () => (await getOcrCalls(page)).map((c) => c.type), { intervals: [50] }).toContain('terminate');
     await expect(empty).toBeVisible();
     await expect(page.locator('.ingredient-row')).toHaveCount(0);
     await expect(page.locator('.toast-error')).toHaveCount(0);
+    // Give a toast time to show if it were going to; success toasts close
+    // after 5 seconds, so this must stay well below that.
+    await page.waitForTimeout(1000);
+    // Counted once: toHaveCount(0) would retry until the toast closes and pass.
+    expect(await page.locator('.toast-success').count()).toBe(0);
+    await expect(page.locator('.ingredient-row')).toHaveCount(0);
     expect(pageErrors).toEqual([]);
+  });
+
+  // The Open Food Facts response arrives after a delay, so the row can be
+  // changed while the lookup runs.
+  const delayOffResponse = async (page) => {
+    let answered = false;
+    await page.route('**/world.openfoodfacts.org/**', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      // Before fulfilling, so the one second wait below starts as the result lands.
+      answered = true;
+      await route.fulfill({ json: OFF_PRODUCT });
+    });
+    return () => answered;
+  };
+
+  test('shows no success message when the row is deleted during a barcode lookup', async ({ signedInPage: page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const hasAnswered = await delayOffResponse(page);
+
+    await addIngredientRow(page);
+    await fillAndSettle(page.getByLabel('Barcode'), '9999999999999');
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await expect(page.getByRole('button', { name: 'Looking up...' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Delete ingredient 1' }).click();
+    await expect(page.locator('.ingredient-row')).toHaveCount(0);
+
+    await expect.poll(hasAnswered, { intervals: [50] }).toBe(true);
+    await page.waitForTimeout(1000);
+    // Counted once: toHaveCount(0) would retry until the toast closes and pass.
+    expect(await page.locator('.toast-success').count()).toBe(0);
+    await expect(page.locator('.ingredient-row')).toHaveCount(0);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('still applies and announces the result when the row is collapsed during a barcode lookup', async ({ signedInPage: page }) => {
+    await delayOffResponse(page);
+
+    await addIngredientRow(page);
+    await fillAndSettle(page.getByLabel('Barcode'), '9999999999999');
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await expect(page.getByRole('button', { name: 'Looking up...' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Collapse ingredient 1' }).click();
+    await expect(page.getByRole('button', { name: 'Expand ingredient 1' })).toBeVisible();
+
+    await expect(page.locator('.toast-success')).toContainText('Found E2E Stub Oats');
+    await page.getByRole('button', { name: 'Expand ingredient 1' }).click();
+    await expect(page.getByLabel('Calories')).toHaveValue('150');
   });
 });
