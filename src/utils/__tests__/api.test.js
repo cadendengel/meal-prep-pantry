@@ -116,6 +116,38 @@ describe('login and logout', () => {
   });
 });
 
+describe('changePassword', () => {
+  it('posts both passwords and stores the fresh token', async () => {
+    store.set('token', 'old-token');
+    api.saveCurrentUser({ id: '1', name: 'Ada', email: 'a@b.co' });
+    globalThis.fetch = vi.fn(async () =>
+      jsonResponse(200, { token: 'new-token', user: { id: '1', name: 'Ada', email: 'a@b.co' } })
+    );
+
+    const user = await api.changePassword('old-secret', 'new-secret');
+
+    const [url, config] = globalThis.fetch.mock.calls[0];
+    expect(url).toBe('/api/user/password');
+    expect(config.method).toBe('POST');
+    expect(config.headers.Authorization).toBe('Bearer old-token');
+    expect(JSON.parse(config.body)).toEqual({ currentPassword: 'old-secret', newPassword: 'new-secret' });
+    expect(user).toEqual({ id: '1', name: 'Ada', email: 'a@b.co' });
+    expect(store.get('token')).toBe('new-token');
+    expect(JSON.parse(store.get('user')).name).toBe('Ada');
+  });
+
+  it('keeps the session and surfaces the message on a wrong current password', async () => {
+    store.set('token', 'old-token');
+    const listener = vi.fn();
+    api.onSessionExpired(listener);
+    globalThis.fetch = vi.fn(async () => jsonResponse(400, { error: 'Current password is incorrect' }));
+
+    await expect(api.changePassword('wrong', 'new-secret')).rejects.toThrow('Current password is incorrect');
+    expect(store.get('token')).toBe('old-token');
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
 describe('401 session expiry', () => {
   it('clears the session and notifies listeners', async () => {
     store.set('token', 'expired-token');
