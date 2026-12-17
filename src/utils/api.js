@@ -388,6 +388,22 @@ export async function updateProfile(update) {
   return data.user;
 }
 
+/**
+ * Permanently delete the signed-in account, its meals and its pantry, then
+ * clear the stored session.
+ *
+ * @param {string} password - The account's current password
+ * @returns {Promise<{meals: number, ingredients: number}>} Deleted counts
+ */
+export async function deleteAccount(password) {
+  const data = await apiRequest('/user', {
+    method: 'DELETE',
+    body: JSON.stringify({ password }),
+  });
+  logout();
+  return data.deleted;
+}
+
 // ============================================================================
 // Password reset
 // ============================================================================
