@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { createWorker } from 'tesseract.js';
 import { parseNutritionLabel, hasValidNutritionData, formatNutritionSummary } from '../utils/nutritionParser.js';
 import { calculateIngredientTotals, isSafeHttpUrl } from '../utils/mealCalc.js';
 import { fitWithin } from '../utils/imageSize.js';
@@ -9,6 +8,18 @@ import {
 import { createPantryIngredient } from '../utils/api.js';
 import { useToast } from './Toast.jsx';
 import BarcodeLookup from './BarcodeLookup.jsx';
+
+// tesseract.js is loaded only when a label is scanned, and its worker, cores
+// and English data come from /tesseract/ on this site (copied there by
+// scripts/vite-ocr-assets.js) instead of a third-party CDN. The worker runs
+// from a blob URL, where relative paths do not resolve, so the paths are
+// absolute, built from the page's origin when the scan runs.
+const OCR_ASSET_PREFIX = '/tesseract/';
+
+function ocrAssetPaths() {
+  const base = `${window.location.origin}${OCR_ASSET_PREFIX}`;
+  return { workerPath: `${base}worker.min.js`, corePath: base, langPath: base };
+}
 
 const MACRO_FIELDS = [
   ['caloriesPerServing', 'Calories', '1'],
@@ -119,10 +130,12 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
       canvas.getContext('2d').drawImage(img, 0, 0, width, height);
       URL.revokeObjectURL(imageUrl);
 
+      const { createWorker } = await import('tesseract.js');
       worker = await createWorker('eng', 1, {
         logger: (m) => {
           if (m.status === 'recognizing text') setOcrProgress(Math.round(m.progress * 100));
         },
+        ...ocrAssetPaths(),
       });
 
       const { data: { text } } = await worker.recognize(canvas);
