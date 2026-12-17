@@ -114,21 +114,25 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
 
     try {
       const imageUrl = URL.createObjectURL(file);
-      const img = new Image();
-      await new Promise((resolve, reject) => {
-        img.onload = resolve;
-        img.onerror = () => reject(new Error('Failed to load image'));
-        img.src = imageUrl;
-      });
-
-      // A phone photo is far larger than OCR needs, and recognizing it at
-      // full size is slow and memory-hungry.
-      const { width, height } = fitWithin(img.naturalWidth || img.width, img.naturalHeight || img.height);
       const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-      URL.revokeObjectURL(imageUrl);
+      try {
+        const img = new Image();
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = () => reject(new Error('Failed to load image'));
+          img.src = imageUrl;
+        });
+
+        // A phone photo is far larger than OCR needs, and recognizing it at
+        // full size is slow and memory-hungry.
+        const { width, height } = fitWithin(img.naturalWidth || img.width, img.naturalHeight || img.height);
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      } finally {
+        // The URL keeps the file in memory until released, decodable or not.
+        URL.revokeObjectURL(imageUrl);
+      }
 
       const { createWorker } = await import('tesseract.js');
       worker = await createWorker('eng', 1, {
