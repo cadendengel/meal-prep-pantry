@@ -154,6 +154,23 @@ export async function login(email, password) {
 }
 
 /**
+ * Change the signed-in user's password.
+ *
+ * The server signs a fresh token, because tokens issued before the change
+ * stop being accepted. Storing it keeps this session signed in.
+ */
+export async function changePassword(currentPassword, newPassword) {
+  const data = await apiRequest('/user/password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+
+  setToken(data.token);
+
+  return data.user;
+}
+
+/**
  * Logout user
  */
 export function logout() {
