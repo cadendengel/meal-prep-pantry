@@ -16,10 +16,10 @@
  */
 
 import { spawn } from 'node:child_process';
-import net from 'node:net';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import { isPortTaken } from './port.js';
 
 const PORT = Number(process.env.E2E_PORT) || 3210;
 const BASE_URL = `http://localhost:${PORT}`;
@@ -31,34 +31,6 @@ let shuttingDown = false;
 
 function log(message) {
   console.log(`[e2e] ${message}`);
-}
-
-/**
- * Whether anything accepts a TCP connection to the port on either loopback
- * address, since "localhost" can resolve to either. A trial listen() would
- * not do: on Windows it can succeed while another process holds the port on
- * a different address.
- *
- * @param {number} port - Port to probe
- * @returns {Promise<boolean>} True if either address connects
- */
-async function isPortTaken(port) {
-  const results = await Promise.all(
-    ['127.0.0.1', '::1'].map(
-      (host) =>
-        new Promise((resolve) => {
-          const socket = net.connect({ host, port });
-          const done = (connected) => {
-            socket.destroy();
-            resolve(connected);
-          };
-          socket.once('connect', () => done(true));
-          // Refused, or no IPv6 on this machine: nothing is listening there.
-          socket.once('error', () => done(false));
-        })
-    )
-  );
-  return results.includes(true);
 }
 
 /**
