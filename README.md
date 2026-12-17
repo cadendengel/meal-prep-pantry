@@ -64,6 +64,10 @@ A cloud-based meal builder. It tracks meals, ingredients and macros, with links 
    - `MONGODB_URI` — your Atlas connection string
    - `JWT_SECRET` — 32 or more random characters
 
+   To choose the database:
+   - `MONGODB_DB` — the database name. Optional, defaults to `mealprep`
+     (previews and staging set it to `mealprep_staging`)
+
    For password reset email (optional locally, required in production,
    where Vercel sets `VERCEL_ENV=production`):
    - `GMAIL_USER` and `GMAIL_APP_PASSWORD` — required in production. Without
@@ -158,6 +162,8 @@ npm run preview
    - `JWT_SECRET` — 32 or more random characters
 
    Optional:
+   - `MONGODB_DB` — the database name. Optional, defaults to `mealprep`
+     (previews and staging set it to `mealprep_staging`)
    - `GMAIL_USER` and `GMAIL_APP_PASSWORD` — the Gmail address and Google App
      Password that send password reset email. Without both, reset links are
      logged to the server console instead of emailed
@@ -223,7 +229,7 @@ Enter a full `http://` or `https://` product URL. The app derives the store name
 
 ## Data storage
 
-All data lives in MongoDB Atlas, in the `mealprep` database.
+All data lives in MongoDB Atlas, in the `mealprep` database unless `MONGODB_DB` names another.
 
 - `users` — one document per account: `name`, `email`, a bcrypt `password` hash, optional `targets`, `createdAt`
 - `meals` — one document per meal, owned through a `userId` field
