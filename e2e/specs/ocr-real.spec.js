@@ -1,6 +1,7 @@
 import {
   test, expect, fillAndSettle,
 } from '../fixtures.js';
+import { installProductionCsp } from '../csp.js';
 
 /**
  * The real tesseract.js integration.
@@ -9,7 +10,9 @@ import {
  * language data (from /tesseract/ on the app's own origin) and takes tens
  * of seconds. The rest of the OCR suite stubs recognition, so
  * without this nothing would notice if the tesseract.js API changed, or if
- * the worker stopped loading at all.
+ * the worker stopped loading at all. It runs under the production CSP from
+ * vercel.json (e2e/csp.js), so it also proves the worker, wasm core and
+ * language data are allowed by that policy.
  *
  *   E2E_REAL_OCR=1 npm run test:e2e -- ocr-real.spec.js
  */
@@ -65,6 +68,7 @@ test.describe('real OCR', () => {
       return route.abort();
     });
 
+    const { violations } = await installProductionCsp(page);
     await page.goto('/meal/new');
     await fillAndSettle(page.getByLabel('Meal Name'), 'Real OCR Meal');
     await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
@@ -98,5 +102,7 @@ test.describe('real OCR', () => {
       aborted.filter((url) => url.includes('tesseract')),
       'every OCR file must come from the app, not a third-party host',
     ).toEqual([]);
+
+    expect(violations, 'the real OCR worker must load under the production CSP').toEqual([]);
   });
 });
