@@ -1,5 +1,5 @@
 import {
-  test, expect, seedPantryItem, PANTRY_ITEM, OFF_PRODUCT, fillAndSettle, uniqueClientIp,
+  test, expect, seedPantryItem, seedMeal, PANTRY_ITEM, OFF_PRODUCT, fillAndSettle, uniqueClientIp,
 } from '../fixtures.js';
 
 test.describe('pantry', () => {
@@ -280,5 +280,97 @@ test.describe('pantry', () => {
       const widths = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
       expect(widths[0]).toBe(widths[1]);
     });
+  });
+});
+
+/**
+ * Older versions let the pantry store any unit. The API now refuses one, so
+ * these tests rewrite a real response to stand in for such a record.
+ */
+test.describe('serving units', () => {
+  const auth = (token) => ({ headers: { authorization: `Bearer ${token}` } });
+
+  async function withUnknownUnit(page, url, pick) {
+    await page.route(url, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      const body = await response.json();
+      pick(body).servingSizeUnit = 'bucket';
+      return route.fulfill({ response, json: body });
+    });
+  }
+
+  test('the API refuses an unknown unit and writes nothing', async ({ api, account }) => {
+    const item = await seedPantryItem(api, account.token);
+    const data = { ...PANTRY_ITEM, name: 'Changed', servingSizeUnit: 'bucket' };
+
+    const created = await api.post('/api/ingredients', { ...auth(account.token), data });
+    expect(created.status()).toBe(400);
+    expect((await created.json()).error).toContain('servingSizeUnit must be one of');
+
+    const updated = await api.put(`/api/ingredient?id=${item.id}`, { ...auth(account.token), data });
+    expect(updated.status()).toBe(400);
+
+    const list = (await (await api.get('/api/ingredients', auth(account.token))).json()).ingredients;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ name: PANTRY_ITEM.name, servingSizeUnit: 'g' });
+  });
+
+  test('adds an item stored with an unknown unit to a meal that saves', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedPantryItem(api, account.token);
+    await withUnknownUnit(page, '**/api/ingredients', (body) => body.ingredients[0]);
+
+    await page.goto('/meal/new');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Old Unit Meal');
+    await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
+    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('checkbox').first().check();
+    await page.getByRole('button', { name: /Add 1 to meal/ }).click();
+
+    const save = page.waitForResponse(
+      (r) => r.url().includes('/api/meals') && r.request().method() === 'POST'
+    );
+    await page.getByRole('button', { name: 'Save Meal' }).click();
+    const response = await save;
+    expect(response.status()).toBe(201);
+    expect((await response.json()).meal.ingredients[0].servingSizeUnit).toBe('serving');
+  });
+
+  test('opens an item stored with an unknown unit as serving and saves it', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedPantryItem(api, account.token);
+    await withUnknownUnit(page, '**/api/ingredients', (body) => body.ingredients[0]);
+
+    await page.goto('/pantry');
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await expect(page.getByLabel('Unit', { exact: true })).toHaveValue('serving');
+
+    const save = page.waitForResponse(
+      (r) => r.url().includes('/api/ingredient') && r.request().method() === 'PUT'
+    );
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    const response = await save;
+    expect(response.status()).toBe(200);
+    expect(response.request().postDataJSON().servingSizeUnit).toBe('serving');
+  });
+
+  test('saves a meal row holding an unknown unit to the pantry', async ({
+    signedInPage: page, api, account,
+  }) => {
+    const meal = await seedMeal(api, account.token);
+    await withUnknownUnit(page, '**/api/meal?id=*', (body) => body.meal.ingredients[0]);
+
+    await page.goto(`/meal/${meal.id}/edit`);
+    const save = page.waitForResponse(
+      (r) => r.url().includes('/api/ingredients') && r.request().method() === 'POST'
+    );
+    await page.getByRole('button', { name: 'Expand ingredient 1' }).click();
+    await page.getByRole('button', { name: 'Save to pantry' }).click();
+    const response = await save;
+    expect(response.status()).toBe(201);
+    expect((await response.json()).ingredient.servingSizeUnit).toBe('serving');
   });
 });
