@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   convert, canConvert, dimensionOf, isCountUnit, toBase, systemOf,
   pickDisplayUnit, sumQuantities, formatQuantity, listUnits, MASS, VOLUME,
-  isValidDensity, densityFromServing, servingAmounts, ML_PER_CUP,
+  isValidDensity, densityFromServing, servingAmounts, ML_PER_CUP, knownUnit,
 } from '../units.js';
 
 describe('ML_PER_CUP', () => {
@@ -351,5 +351,17 @@ describe('densityFromServing', () => {
     expect(densityFromServing('1 l (1.03 kg)')).toBeCloseTo(1.03, 6);
     expect(densityFromServing('2 lbs (1 l)')).toBeCloseTo(0.90718474, 6);
     expect(densityFromServing('100 ml (95000 mg)')).toBeCloseTo(0.95, 6);
+  });
+});
+
+describe('knownUnit', () => {
+  it('keeps every supported unit', () => {
+    for (const unit of listUnits()) expect(knownUnit(unit)).toBe(unit);
+  });
+
+  it('reads anything else an old record may hold as serving', () => {
+    for (const unit of ['bucket', 'G', '', null, undefined, 5, ['g'], 'constructor']) {
+      expect(knownUnit(unit)).toBe('serving');
+    }
   });
 });
