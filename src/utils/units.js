@@ -278,9 +278,23 @@ export function sumQuantities(entries, options) {
 // One amount: a mixed number ("1 1/2"), a fraction, a decimal or an integer.
 // The longer forms come first, because regex alternation is ordered.
 const AMOUNT = String.raw`(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d*\.\d+|\d+)`;
-const FL_OZ_PATTERN = new RegExp(`${AMOUNT}\\s*(?:fl\\.?\\s*oz|fluid\\s+ounces?)\\b\\.?`, 'g');
-const MASS_PATTERN = new RegExp(`${AMOUNT}\\s*(kilograms?|kg|milligrams?|mg|grams?|g|ounces?|oz|pounds?|lbs?)\\b`, 'g');
-const VOLUME_PATTERN = new RegExp(`${AMOUNT}\\s*(millilit(?:er|re)s?|ml|lit(?:er|re)s?|l|cups?|tablespoons?|tbsp|teaspoons?|tsp)\\b`, 'g');
+
+// The unit words, each list written once and shared by every pattern below.
+const FL_OZ_WORDS = String.raw`(?:fl\.?|fluid)[\s-]*(?:oz|ounces?)`;
+const MASS_WORDS = 'kilograms?|kg|milligrams?|mg|grams?|g|ounces?|oz|pounds?|lbs?';
+const VOLUME_WORDS = 'millilit(?:er|re)s?|ml|lit(?:er|re)s?|l|cups?|c|tablespoons?|tbsp|teaspoons?|tsp';
+const COUNT_WORDS = 'servings?|slices?|pieces?|items?';
+
+const FL_OZ_PATTERN = new RegExp(`${AMOUNT}\\s*${FL_OZ_WORDS}\\b\\.?`, 'g');
+const MASS_PATTERN = new RegExp(`${AMOUNT}\\s*(${MASS_WORDS})\\b`, 'g');
+const VOLUME_PATTERN = new RegExp(`${AMOUNT}\\s*(${VOLUME_WORDS})\\b`, 'g');
+
+// Any unit word, named by its kind. Fluid ounces come first, so that their
+// "oz" is never read as the weight.
+const UNIT_WORD = `(?:(?<flOz>${FL_OZ_WORDS})|(?<mass>${MASS_WORDS})|(?<volume>${VOLUME_WORDS})|(?<count>${COUNT_WORDS}))\\b`;
+const AMOUNT_PATTERN = new RegExp(AMOUNT, 'g');
+const AMOUNT_WITH_UNIT_PATTERN = new RegExp(`${AMOUNT}\\s*${UNIT_WORD}`, 'g');
+const FIRST_UNIT_WORD_PATTERN = new RegExp(`\\b${UNIT_WORD}`);
 
 const GRAMS_PER = { kg: 1000, mg: 0.001, g: 1, oz: UNITS.oz.factor, lb: UNITS.lb.factor };
 const ML_PER = { ml: 1, l: 1000, cup: UNITS.cup.factor, tbsp: UNITS.tbsp.factor, tsp: UNITS.tsp.factor };
@@ -313,7 +327,7 @@ function massUnitKey(word) {
 function volumeUnitKey(word) {
   if (word === 'ml' || word.startsWith('millilit')) return 'ml';
   if (word === 'l' || word.startsWith('lit')) return 'l';
-  if (word.startsWith('cup')) return 'cup';
+  if (word === 'c' || word.startsWith('cup')) return 'cup';
   if (word === 'tbsp' || word.startsWith('tablespoon')) return 'tbsp';
   return 'tsp';
 }
@@ -365,6 +379,65 @@ export function servingAmounts(text) {
     grams,
     millilitres: metricVolume ?? (otherVolumes.length ? otherVolumes[0] : null),
   };
+}
+
+/**
+ * Express an amount in one of the app's own units.
+ *
+ * @param {number} amount - Amount in the unit that was read
+ * @param {{flOz?: string, mass?: string, volume?: string, count?: string}} [word] - Named groups of a UNIT_WORD match; none means servings
+ * @returns {{quantity: number, unit: string}} Quantity to at most 4 decimals, and a unit key
+ */
+function toAppUnit(amount, word = {}) {
+  let quantity = amount;
+  let unit = 'serving';
+  if (word.flOz) {
+    quantity *= FL_OZ_ML;
+    unit = 'ml';
+  } else if (word.mass) {
+    unit = massUnitKey(word.mass);
+    if (unit === 'kg' || unit === 'mg') {
+      quantity *= GRAMS_PER[unit];
+      unit = 'g';
+    }
+  } else if (word.volume) {
+    unit = volumeUnitKey(word.volume);
+  } else if (word.count) {
+    unit = word.count.replace(/s$/, '');
+  }
+  return { quantity: Math.round(quantity * 1e4) / 1e4, unit };
+}
+
+/**
+ * Read the serving size out of text such as "2 tbsp (32 g)".
+ *
+ * The first weight or volume wins, then fluid ounces (as ml), then a count
+ * such as "2 slices". Failing those, the first number goes with the first
+ * unit word anywhere ("1 heaping tbsp"), or with "serving" ("3 cookies").
+ * An unreadable amount such as "1/0" is skipped.
+ *
+ * @param {string} text - Serving size text
+ * @returns {{quantity: number | null, unit: string | null}} Amount and unit key, both null when no number can be read
+ */
+export function parseServingSize(text) {
+  if (typeof text !== 'string') return { quantity: null, unit: null };
+  const cleaned = text.toLowerCase();
+
+  const readable = [];
+  for (const match of cleaned.matchAll(AMOUNT_WITH_UNIT_PATTERN)) {
+    const amount = parseAmount(match[1]);
+    if (amount !== null) readable.push({ amount, word: match.groups });
+  }
+  const best = readable.find(({ word }) => word.mass || word.volume)
+    ?? readable.find(({ word }) => word.flOz)
+    ?? readable[0];
+  if (best) return toAppUnit(best.amount, best.word);
+
+  for (const match of cleaned.matchAll(AMOUNT_PATTERN)) {
+    const amount = parseAmount(match[1]);
+    if (amount !== null) return toAppUnit(amount, cleaned.match(FIRST_UNIT_WORD_PATTERN)?.groups);
+  }
+  return { quantity: null, unit: null };
 }
 
 /**
