@@ -42,7 +42,7 @@ A cloud-based meal builder. It tracks meals, ingredients and macros, with links 
 
 ### Prerequisites
 
-- Node.js 22.12 or later (CI runs Node 24)
+- Node.js 22.12 to 24 (CI and Vercel run Node 24)
 - npm
 - A MongoDB Atlas cluster (the free tier is enough)
 
