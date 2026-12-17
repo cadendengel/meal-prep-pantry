@@ -23,7 +23,7 @@ A cloud-based meal builder. It tracks meals, ingredients and macros, with links 
 ## Tech stack
 
 **Frontend**
-- Vite 5 (build tool)
+- Vite 8 (build tool)
 - React 18
 - React Router 6
 - Plain JavaScript and plain CSS

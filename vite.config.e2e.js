@@ -22,5 +22,9 @@ export default defineConfig({
   server: {
     port: Number(process.env.E2E_PORT) || 3210,
     strictPort: true,
+    // Vite's CORS middleware runs before plugin middlewares and answers every
+    // OPTIONS request itself, so the API emulator would never see it. The app
+    // and API share one origin in production too, so there is no CORS layer.
+    cors: false,
   },
 });
