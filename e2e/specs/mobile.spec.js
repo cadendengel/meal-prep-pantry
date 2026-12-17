@@ -27,14 +27,22 @@ test.describe('mobile layout', () => {
       await page.goto(route);
       await page.waitForLoadState('networkidle');
 
+      if (route === '/meal/new') {
+        // MealForm opens a newly added row by itself, so no expand click is needed.
+        await page.getByRole('button', { name: '+ Add Ingredient' }).click();
+        await expect(page.locator('.ingredient-details').first()).toBeVisible();
+      }
+
+      // Compare with clientWidth, not window.innerWidth: in phone emulation
+      // innerWidth widens with overflowing content, so the check could never fail.
       const overflow = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
-        innerWidth: window.innerWidth,
+        clientWidth: document.documentElement.clientWidth,
       }));
       expect(
         overflow.scrollWidth,
-        `${route} overflows: ${overflow.scrollWidth} > ${overflow.innerWidth}`
-      ).toBeLessThanOrEqual(overflow.innerWidth + 1);
+        `${route} overflows: ${overflow.scrollWidth} > ${overflow.clientWidth}`
+      ).toBeLessThanOrEqual(overflow.clientWidth + 1);
     }
   });
 
