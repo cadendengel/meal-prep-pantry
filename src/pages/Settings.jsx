@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { getProfile, updateProfile, getMeals, saveCurrentUser } from '../utils/api.js';
+import { getProfile, updateProfile, getMeals, saveCurrentUser, deleteAccount } from '../utils/api.js';
 import { mealsToCsv, mealsToJson, downloadText, datedFilename } from '../utils/exportData.js';
 import { reportInvalidField } from '../utils/formValidation.js';
 
@@ -22,6 +23,9 @@ function Settings({ user, onLogout, onProfileChange }) {
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -82,6 +86,28 @@ function Settings({ user, onLogout, onProfileChange }) {
       toast.error(error.message || 'Export failed.');
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleDeleteSubmit = (event) => {
+    event.preventDefault();
+    setConfirmingDelete(true);
+  };
+
+  // Stable, because ConfirmDialog's effect depends on it and re-focuses the
+  // confirm button whenever it changes.
+  const cancelDelete = useCallback(() => setConfirmingDelete(false), []);
+
+  const confirmDelete = async () => {
+    setConfirmingDelete(false);
+    setDeleting(true);
+    try {
+      await deleteAccount(deletePassword);
+      onLogout?.();
+      navigate('/');
+    } catch (error) {
+      toast.error(error.message || 'Could not delete your account.');
+      setDeleting(false);
     }
   };
 
@@ -164,7 +190,43 @@ function Settings({ user, onLogout, onProfileChange }) {
             </button>
           </div>
         </div>
+
+        <form onSubmit={handleDeleteSubmit} onInvalidCapture={reportInvalidField(toast)} className="form-section">
+          <h3>Delete account</h3>
+          <p className="page-intro">
+            This permanently deletes your account, every meal and every pantry item. It cannot be undone.
+            Export your data first if you want a copy.
+          </p>
+          <div className="form-row form-row-1">
+            <div className="form-group">
+              <label htmlFor="settings-delete-password">Password</label>
+              <input
+                id="settings-delete-password"
+                type="password"
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+          <div className="form-actions">
+            <button type="submit" className="btn btn-danger" disabled={deleting}>
+              {deleting ? 'Deleting...' : 'Delete account'}
+            </button>
+          </div>
+        </form>
       </main>
+
+      <ConfirmDialog
+        open={confirmingDelete}
+        title="Delete your account?"
+        message="Your account, meals and pantry items will be removed permanently. This cannot be undone."
+        tone="danger"
+        confirmLabel="Delete account"
+        onConfirm={confirmDelete}
+        onCancel={cancelDelete}
+      />
     </div>
   );
 }
