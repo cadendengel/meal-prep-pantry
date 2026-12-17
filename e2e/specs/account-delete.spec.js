@@ -55,7 +55,7 @@ test.describe('delete account', () => {
     await seedPantryItem(api, other.token, { name: 'Kept Rice' });
 
     await openSettings(page);
-    await fillAndSettle(page.getByLabel('Password'), TEST_PASSWORD);
+    await fillAndSettle(page.getByLabel('Password', { exact: true }), TEST_PASSWORD);
 
     // Hold the request until the pending state has been checked.
     let release;
@@ -120,7 +120,7 @@ test.describe('delete account', () => {
     await seedMeal(api, account.token, { name: 'Still Here' });
 
     await openSettings(page);
-    await fillAndSettle(page.getByLabel('Password'), 'not-my-password');
+    await fillAndSettle(page.getByLabel('Password', { exact: true }), 'not-my-password');
     await page.getByRole('button', { name: 'Delete account' }).click();
 
     const response = page.waitForResponse((r) => isDeleteUser(r.request()));
@@ -146,7 +146,7 @@ test.describe('delete account', () => {
     });
 
     await openSettings(page);
-    await fillAndSettle(page.getByLabel('Password'), TEST_PASSWORD);
+    await fillAndSettle(page.getByLabel('Password', { exact: true }), TEST_PASSWORD);
     const dialog = page.getByRole('alertdialog', { name: 'Delete your account?' });
 
     await page.getByRole('button', { name: 'Delete account' }).click();
@@ -236,7 +236,7 @@ test.describe('delete account', () => {
 
     for (const part of [
       section.getByText('permanently deletes your account'),
-      page.getByLabel('Password'),
+      page.getByLabel('Password', { exact: true }),
       page.getByRole('button', { name: 'Delete account' }),
     ]) {
       await part.scrollIntoViewIfNeeded();
@@ -244,7 +244,7 @@ test.describe('delete account', () => {
     }
     expect(await scrollWidth()).toBeLessThanOrEqual(390);
 
-    await fillAndSettle(page.getByLabel('Password'), TEST_PASSWORD);
+    await fillAndSettle(page.getByLabel('Password', { exact: true }), TEST_PASSWORD);
     await page.getByRole('button', { name: 'Delete account' }).click();
     const dialog = page.getByRole('alertdialog');
     await expect(dialog.getByRole('button', { name: 'Delete account' })).toBeInViewport({ ratio: 1 });
@@ -259,6 +259,6 @@ test.describe('delete account', () => {
     await page.goto('/settings');
     await expect(page.locator('.error-message')).toContainText('Internal server error');
     await expect(page.getByRole('heading', { name: 'Delete account' })).toBeVisible();
-    await expect(page.getByLabel('Password')).toBeVisible();
+    await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
   });
 });

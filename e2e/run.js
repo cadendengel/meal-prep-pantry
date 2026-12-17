@@ -98,6 +98,7 @@ const WARMUP_ROUTES = [
   '/api/ingredient?id=000000000000000000000000',
   '/api/user/profile',
   '/api/user',
+  '/api/user/password',
   '/api/auth/login',
   '/api/auth/register',
   '/api/auth/forgot-password',
