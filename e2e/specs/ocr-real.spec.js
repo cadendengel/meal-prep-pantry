@@ -1,5 +1,5 @@
 import {
-  test, expect, fillAndSettle,
+  test, expect, fillAndSettle, TINY_PNG,
 } from '../fixtures.js';
 import { installProductionCsp } from '../csp.js';
 
@@ -104,5 +104,20 @@ test.describe('real OCR', () => {
     ).toEqual([]);
 
     expect(violations, 'the real OCR worker must load under the production CSP').toEqual([]);
+  });
+
+  test('gives a readable reason when the worker script is blocked', async ({ signedInPage: page }) => {
+    // On the context, so the worker's own request is caught.
+    await page.context().route('**/tesseract/worker.min.js', (route) => route.abort());
+
+    await page.goto('/meal/new');
+    await page.getByRole('button', { name: '+ Add Ingredient' }).click();
+    await page.locator('input[type="file"]').first().setInputFiles({
+      name: 'label.png', mimeType: 'image/png', buffer: TINY_PNG,
+    });
+
+    await expect(page.locator('.toast-error'))
+      .toContainText('Could not process the image: the scanner could not load', { timeout: 60000 });
+    await expect(page.locator('.spinner')).toHaveCount(0);
   });
 });

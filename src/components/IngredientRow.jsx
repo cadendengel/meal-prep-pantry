@@ -145,7 +145,11 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
         'Could not read nutrition values from that image. Try the barcode lookup, or type the values in.'
       );
     } catch (error) {
-      toast.error(`Could not process the image: ${error.message}`);
+      console.error('Could not process the image:', error);
+      // tesseract.js rejects with a plain string, or nothing, which has no
+      // message and is not worded for a user.
+      const reason = error?.message || (worker ? 'the scanner could not read it' : 'the scanner could not load');
+      toast.error(`Could not process the image: ${reason}`);
     } finally {
       // A worker holds a WebAssembly instance and a thread. Terminating it
       // only on the success path leaks one per failed scan, and a few bad
