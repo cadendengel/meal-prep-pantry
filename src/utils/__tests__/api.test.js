@@ -261,3 +261,37 @@ describe('meal endpoints', () => {
     expect(globalThis.fetch.mock.calls[1][1].method).toBe('DELETE');
   });
 });
+
+describe('deleteAccount', () => {
+  beforeEach(() => {
+    store.set('token', 'tok-123');
+    store.set('user', JSON.stringify({ id: '1', name: 'Ada', email: 'ada@example.com' }));
+  });
+
+  it('sends DELETE /user with the password and clears the session on success', async () => {
+    globalThis.fetch = vi.fn(async () =>
+      jsonResponse(200, { deleted: { meals: 2, ingredients: 3 } })
+    );
+
+    await expect(api.deleteAccount('secret-1')).resolves.toEqual({ meals: 2, ingredients: 3 });
+
+    const [url, config] = globalThis.fetch.mock.calls[0];
+    expect(url).toBe('/api/user');
+    expect(config.method).toBe('DELETE');
+    expect(JSON.parse(config.body)).toEqual({ password: 'secret-1' });
+    expect(config.headers.Authorization).toBe('Bearer tok-123');
+    expect(store.has('token')).toBe(false);
+    expect(store.has('user')).toBe(false);
+  });
+
+  it('keeps the session and reports the server message on a wrong password', async () => {
+    const listener = vi.fn();
+    api.onSessionExpired(listener);
+    globalThis.fetch = vi.fn(async () => jsonResponse(400, { error: 'Password is incorrect' }));
+
+    await expect(api.deleteAccount('wrong')).rejects.toThrow('Password is incorrect');
+    expect(store.get('token')).toBe('tok-123');
+    expect(store.has('user')).toBe(true);
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
