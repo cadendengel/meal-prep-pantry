@@ -840,6 +840,30 @@ body {
   font-size: 0.9rem;
 }
 
+/* Disabled buttons: dimmed, no hover or active effect */
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn:disabled:hover,
+.btn:disabled:active {
+  transform: none;
+  box-shadow: none;
+}
+
+.btn-primary:disabled:hover {
+  background: #667eea;
+}
+
+.btn-secondary:disabled:hover {
+  background: #e0e0e0;
+}
+
+.btn-danger:disabled:hover {
+  background: #e74c3c;
+}
+
 .link-button {
   background: none;
   border: none;
