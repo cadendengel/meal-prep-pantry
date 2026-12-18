@@ -46,6 +46,59 @@ describe('mealsToCsv', () => {
   });
 });
 
+describe('mealsToCsv formula escaping', () => {
+  const rowFor = (mealOverrides = {}, ingredientOverrides = {}) =>
+    mealsToCsv([{
+      name: 'M',
+      servingsPerMeal: 1,
+      ingredients: [{ name: 'I', servingsUsed: 1, ...ingredientOverrides }],
+      ...mealOverrides,
+    }]).split('\n')[1];
+
+  it('prefixes a meal name and an ingredient name that look like formulas', () => {
+    const row = mealsToCsv([{
+      name: '=HYPERLINK("http://x")',
+      servingsPerMeal: 1,
+      ingredients: [{ name: '@SUM(1+1)', servingsUsed: 1 }],
+    }]).split('\n')[1];
+    expect(row.startsWith(`"'=HYPERLINK(""http://x"")",1,'@SUM(1+1),`)).toBe(true);
+  });
+
+  it('prefixes cells starting with + or -', () => {
+    expect(rowFor({}, { name: '+1+2' })).toContain(",'+1+2,");
+    expect(rowFor({}, { name: '-2+3' })).toContain(",'-2+3,");
+  });
+
+  it('prefixes a cell starting with a tab', () => {
+    expect(rowFor({}, { name: '\tx' })).toContain(",'\tx,");
+  });
+
+  it('prefixes and quotes a cell starting with a carriage return', () => {
+    expect(rowFor({}, { name: '\rx' })).toContain(`,"'\rx",`);
+  });
+
+  it('prefixes notes starting with =', () => {
+    expect(rowFor({}, { notes: '=1' }).endsWith(",'=1")).toBe(true);
+  });
+
+  it('prefixes a meal note on a meal with no ingredients', () => {
+    const csv = mealsToCsv([{ name: 'E', servingsPerMeal: 1, ingredients: [], notes: '=1' }]);
+    expect(csv.endsWith(",'=1")).toBe(true);
+  });
+
+  it('leaves plain numbers unchanged', () => {
+    const row = rowFor({}, { caloriesPerServing: -10, price: -3.5, servingSizeQuantity: -2 });
+    expect(row).toContain(',-10.0,');
+    expect(row).toContain(',-3.5,');
+    expect(row).not.toContain("'-");
+  });
+
+  it('keeps empty cells empty and other cells unchanged', () => {
+    const row = rowFor({}, { name: 'Rice' });
+    expect(row).toBe('M,1,Rice,,,1,0.0,0.0,0.0,0.0,,,');
+  });
+});
+
 describe('mealsToJson', () => {
   it('includes a count and a timestamp', () => {
     const parsed = JSON.parse(mealsToJson([meal]));
