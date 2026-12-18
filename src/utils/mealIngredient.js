@@ -64,3 +64,32 @@ export function fromPantry(item) {
     servingsUsed: null,
   };
 }
+
+/**
+ * Find the pantry item a meal ingredient row should update.
+ *
+ * The item the row was copied from wins; failing that, the first item with
+ * the same barcode. Never by name. Rows saved by older versions may have no
+ * sourceIngredientId or barcode, or non-string ones.
+ *
+ * @param {object} ingredient - Meal ingredient row
+ * @param {object[]} pantryItems - The user's pantry
+ * @returns {object|null} The matching pantry item, or null
+ */
+export function findPantryMatch(ingredient, pantryItems) {
+  const items = Array.isArray(pantryItems) ? pantryItems : [];
+
+  const sourceId = ingredient?.sourceIngredientId;
+  if (typeof sourceId === 'string' && sourceId !== '') {
+    const byId = items.find((item) => item?.id === sourceId);
+    if (byId) return byId;
+  }
+
+  const barcode = typeof ingredient?.barcode === 'string' ? ingredient.barcode.trim() : '';
+  if (barcode !== '') {
+    const byBarcode = items.find((item) => typeof item?.barcode === 'string' && item.barcode.trim() === barcode);
+    if (byBarcode) return byBarcode;
+  }
+
+  return null;
+}
