@@ -20,16 +20,18 @@ async function saveWithRevokedToken(page) {
 }
 
 /**
- * Log in through the landing form and wait for the dashboard.
+ * Log in through the landing form and wait for the page the app sends you
+ * to: the dashboard unless a draft is waiting.
  *
  * @param {import('@playwright/test').Page} page
  * @param {string} email
+ * @param {RegExp} [landsOn]
  */
-async function logIn(page, email) {
+async function logIn(page, email, landsOn = /\/dashboard$/) {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
   await page.getByRole('button', { name: 'Login' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(landsOn);
 }
 
 test.describe('saving a meal when the session has expired', () => {
@@ -42,9 +44,9 @@ test.describe('saving a meal when the session has expired', () => {
     await fillAndSettle(page.getByLabel('Notes (optional)'), 'Typed before the 401');
 
     await saveWithRevokedToken(page);
-    await logIn(page, account.email);
+    // Straight back to the form, without visiting the dashboard.
+    await logIn(page, account.email, /\/meal\/new$/);
 
-    await page.goto('/meal/new');
     await expect(page.getByLabel('Meal Name')).toHaveValue('Expired Session Chili');
     await expect(page.getByLabel('Servings Per Meal')).toHaveValue('3');
     await expect(page.getByLabel('Notes (optional)')).toHaveValue('Typed before the 401');
@@ -76,9 +78,8 @@ test.describe('saving a meal when the session has expired', () => {
     await fillAndSettle(page.getByLabel('Meal Name'), 'Changed Name');
 
     await saveWithRevokedToken(page);
-    await logIn(page, account.email);
+    await logIn(page, account.email, new RegExp(`${editPath}$`));
 
-    await page.goto(editPath);
     await expect(page.getByLabel('Meal Name')).toHaveValue('Changed Name');
     await expect(page.getByText(RESTORED)).toHaveCount(1);
 
@@ -103,6 +104,7 @@ test.describe('saving a meal when the session has expired', () => {
     await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
     await saveWithRevokedToken(page);
 
+    // A different account goes to the dashboard, not the first one's form.
     await logIn(page, otherEmail);
     await page.goto('/meal/new');
     await expect(page.getByLabel('Meal Name')).toHaveValue('');
@@ -111,5 +113,54 @@ test.describe('saving a meal when the session has expired', () => {
     expect(await page.evaluate(() => sessionStorage.getItem('pendingMealDraft'))).toContain(
       account.user.id
     );
+  });
+
+  test('Logout discards the draft, so the next login lands on the dashboard', async ({
+    signedInPage: page, account,
+  }) => {
+    await page.goto('/meal/new');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Thrown Away');
+    await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
+    await saveWithRevokedToken(page);
+    await logIn(page, account.email, /\/meal\/new$/);
+
+    await page.getByRole('button', { name: 'Logout' }).click();
+    await page.getByRole('button', { name: 'Discard and leave' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    expect(await page.evaluate(() => sessionStorage.getItem('pendingMealDraft'))).toBeNull();
+
+    await logIn(page, account.email);
+    await page.goto('/meal/new');
+    await expect(page.getByLabel('Meal Name')).toHaveValue('');
+    await expect(page.getByText(RESTORED)).toHaveCount(0);
+  });
+
+  test('Logout removes a draft that is still waiting', async ({
+    signedInPage: page, account,
+  }) => {
+    await page.goto('/dashboard');
+    await page.evaluate(({ owner }) => sessionStorage.setItem('pendingMealDraft', JSON.stringify({
+      path: '/meal/new', owner, meal: { name: 'Waiting' },
+    })), { owner: account.user.id });
+
+    await page.getByRole('button', { name: 'Logout' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    expect(await page.evaluate(() => sessionStorage.getItem('pendingMealDraft'))).toBeNull();
+
+    await logIn(page, account.email);
+  });
+
+  test('a draft for a path outside /meal/ is not followed after login', async ({
+    signedInPage: page, account,
+  }) => {
+    await page.goto('/meal/new');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Tampered');
+    await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
+    await saveWithRevokedToken(page);
+    await page.evaluate(({ owner }) => sessionStorage.setItem('pendingMealDraft', JSON.stringify({
+      path: '/settings', owner, meal: { name: 'Tampered' },
+    })), { owner: account.user.id });
+
+    await logIn(page, account.email);
   });
 });
