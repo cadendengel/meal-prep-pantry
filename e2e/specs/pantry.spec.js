@@ -374,3 +374,226 @@ test.describe('serving units', () => {
     expect((await response.json()).ingredient.servingSizeUnit).toBe('serving');
   });
 });
+
+test.describe('save to pantry from a meal row', () => {
+  const auth = (token) => ({ headers: { authorization: `Bearer ${token}` } });
+
+  /** Every write to the pantry API, as 'METHOD url'. */
+  function recordPantryWrites(page) {
+    const writes = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if ((pathname === '/api/ingredients' || pathname === '/api/ingredient') && request.method() !== 'GET') {
+        writes.push(`${request.method()} ${request.url()}`);
+      }
+    });
+    return writes;
+  }
+
+  async function addFromPantry(page) {
+    await page.goto('/meal/new');
+    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('checkbox').first().check();
+    await page.getByRole('button', { name: /Add 1 to meal/ }).click();
+    await expect(page.getByLabel('Calories')).toBeVisible();
+  }
+
+  async function pantryItems(api, account) {
+    return (await (await api.get('/api/ingredients', auth(account.token))).json()).ingredients;
+  }
+
+  // The meal form is dirty after a save to the pantry, so the pantry opens in its own tab.
+  async function openPantry(page) {
+    const pantry = await page.context().newPage();
+    await pantry.goto('/pantry');
+    return pantry;
+  }
+
+  const dialog = (page) => page.getByRole('alertdialog', { name: 'Update pantry item' });
+  const saveButton = (page) => page.getByRole('button', { name: 'Save to pantry' });
+
+  test('updates the pantry item a row was added from and keeps its brand', async ({
+    signedInPage: page, api, account,
+  }) => {
+    const seeded = await seedPantryItem(api, account.token);
+    await addFromPantry(page);
+    await fillAndSettle(page.getByLabel('Calories'), '200');
+    const writes = recordPantryWrites(page);
+
+    await saveButton(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page)).toContainText('"E2E Peanut Butter"');
+
+    const put = page.waitForResponse(
+      (r) => r.url().includes('/api/ingredient?id=') && r.request().method() === 'PUT'
+    );
+    await dialog(page).getByRole('button', { name: 'Update' }).click();
+    const response = await put;
+    expect(response.status()).toBe(200);
+    expect(response.url()).toContain(`id=${encodeURIComponent(seeded.id)}`);
+    await expect(page.getByText('Updated E2E Peanut Butter in your pantry.')).toBeVisible();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(writes.filter((w) => w.startsWith('POST'))).toEqual([]);
+
+    const items = await pantryItems(api, account);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ id: seeded.id, caloriesPerServing: 200, brand: 'Testbrand' });
+
+    const pantry = await openPantry(page);
+    await expect(pantry.getByRole('heading', { name: 'E2E Peanut Butter', exact: true })).toHaveCount(1);
+    await expect(pantry.locator('.meal-card')).toContainText('200 cal');
+    await expect(pantry.locator('.meal-card')).toContainText('Testbrand');
+  });
+
+  test('changes nothing when the update is cancelled', async ({ signedInPage: page, api, account }) => {
+    await seedPantryItem(api, account.token);
+    await addFromPantry(page);
+    await fillAndSettle(page.getByLabel('Calories'), '200');
+    const writes = recordPantryWrites(page);
+
+    await saveButton(page).click();
+    await expect(dialog(page)).toBeVisible();
+    // Not disabled while the dialog waits for an answer.
+    await expect(saveButton(page)).toBeEnabled();
+    await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog(page)).toHaveCount(0);
+
+    expect(writes).toEqual([]);
+    const items = await pantryItems(api, account);
+    expect(items).toHaveLength(1);
+    expect(items[0].caloriesPerServing).toBe(190);
+  });
+
+  test('creates a typed-in row once and updates it on the second click', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await page.goto('/meal/new');
+    await page.getByRole('button', { name: '+ Add Ingredient' }).click();
+    await fillAndSettle(page.getByLabel('Ingredient 1 name'), 'Fresh Oats');
+    await fillAndSettle(page.getByLabel('Calories'), '150');
+    const writes = recordPantryWrites(page);
+
+    const post = page.waitForResponse(
+      (r) => r.url().includes('/api/ingredients') && r.request().method() === 'POST'
+    );
+    await saveButton(page).click();
+    const created = await post;
+    expect(created.status()).toBe(201);
+    const createdId = (await created.json()).ingredient.id;
+    await expect(page.getByText('Saved Fresh Oats to your pantry.')).toBeVisible();
+    await expect(saveButton(page)).toBeEnabled();
+
+    await saveButton(page).click();
+    await expect(dialog(page)).toContainText('"Fresh Oats"');
+    const put = page.waitForResponse(
+      (r) => r.url().includes('/api/ingredient?id=') && r.request().method() === 'PUT'
+    );
+    await dialog(page).getByRole('button', { name: 'Update' }).click();
+    const updated = await put;
+    expect(updated.status()).toBe(200);
+    expect(updated.url()).toContain(`id=${encodeURIComponent(createdId)}`);
+    await expect(page.getByText('Updated Fresh Oats in your pantry.')).toBeVisible();
+
+    expect(writes.filter((w) => w.startsWith('POST'))).toHaveLength(1);
+    const items = await pantryItems(api, account);
+    expect(items.filter((i) => i.name === 'Fresh Oats')).toHaveLength(1);
+
+    const pantry = await openPantry(page);
+    await expect(pantry.getByRole('heading', { name: 'Fresh Oats', exact: true })).toHaveCount(1);
+  });
+
+  test('offers the pantry item with the row\'s barcode', async ({ signedInPage: page, api, account }) => {
+    const seeded = await seedPantryItem(api, account.token);
+    const meal = await seedMeal(api, account.token, {
+      ingredients: [{
+        id: 'seed-1', name: 'Peanut Butter Row', barcode: '9999999999999', caloriesPerServing: 180, servingsUsed: 1,
+      }],
+    });
+    const writes = recordPantryWrites(page);
+
+    await page.goto(`/meal/${meal.id}/edit`);
+    await page.getByRole('button', { name: 'Expand ingredient 1' }).click();
+    await saveButton(page).click();
+    await expect(dialog(page)).toContainText('"E2E Peanut Butter"');
+
+    const put = page.waitForResponse(
+      (r) => r.url().includes('/api/ingredient?id=') && r.request().method() === 'PUT'
+    );
+    await dialog(page).getByRole('button', { name: 'Update' }).click();
+    const response = await put;
+    expect(response.status()).toBe(200);
+    expect(response.url()).toContain(`id=${encodeURIComponent(seeded.id)}`);
+    expect(writes.filter((w) => w.startsWith('POST'))).toEqual([]);
+    expect(await pantryItems(api, account)).toHaveLength(1);
+  });
+
+  test('creates the item again when the row\'s source was deleted, and links the new one', async ({
+    signedInPage: page, api, account,
+  }) => {
+    const gone = await seedPantryItem(api, account.token, { name: 'Gone Item', barcode: '1111111111111' });
+    const deleted = await api.delete(`/api/ingredient?id=${encodeURIComponent(gone.id)}`, auth(account.token));
+    expect(deleted.ok()).toBe(true);
+    await seedPantryItem(api, account.token);
+    const meal = await seedMeal(api, account.token, {
+      ingredients: [{
+        id: 'seed-1', name: 'Gone Item', sourceIngredientId: gone.id, barcode: '2222222222222',
+        caloriesPerServing: 100, servingsUsed: 1,
+      }],
+    });
+
+    await page.goto(`/meal/${meal.id}/edit`);
+    await page.getByRole('button', { name: 'Expand ingredient 1' }).click();
+    const post = page.waitForResponse(
+      (r) => r.url().includes('/api/ingredients') && r.request().method() === 'POST'
+    );
+    await saveButton(page).click();
+    const created = await post;
+    expect(created.status()).toBe(201);
+    const createdId = (await created.json()).ingredient.id;
+    expect(createdId).not.toBe(gone.id);
+    await expect(page.getByText('Saved Gone Item to your pantry.')).toBeVisible();
+    await expect(dialog(page)).toHaveCount(0);
+
+    await saveButton(page).click();
+    await expect(dialog(page)).toContainText('"Gone Item"');
+    const put = page.waitForResponse(
+      (r) => r.url().includes('/api/ingredient?id=') && r.request().method() === 'PUT'
+    );
+    await dialog(page).getByRole('button', { name: 'Update' }).click();
+    expect((await put).url()).toContain(`id=${encodeURIComponent(createdId)}`);
+  });
+
+  test('sends no save when the pantry lookup fails', async ({ signedInPage: page, api, account }) => {
+    await seedPantryItem(api, account.token);
+    await addFromPantry(page);
+    await page.route('**/api/ingredients', (route) => (
+      route.request().method() === 'GET'
+        ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Pantry is down' }) })
+        : route.continue()
+    ));
+    const writes = recordPantryWrites(page);
+
+    await saveButton(page).click();
+    await expect(page.getByText('Pantry is down')).toBeVisible();
+    await expect(saveButton(page)).toBeEnabled();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+
+  test('fits the update dialog on a phone', async ({ signedInPage: page, api, account }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedPantryItem(api, account.token);
+    await addFromPantry(page);
+    await saveButton(page).click();
+    await expect(dialog(page)).toBeVisible();
+
+    for (const name of ['Update', 'Cancel']) {
+      const box = await dialog(page).getByRole('button', { name }).boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      expect(box.y + box.height).toBeLessThanOrEqual(844);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+});
