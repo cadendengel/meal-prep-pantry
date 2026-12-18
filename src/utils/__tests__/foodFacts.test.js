@@ -105,6 +105,91 @@ describe('toIngredient serving size', () => {
   });
 });
 
+describe('toIngredient per-100 unit', () => {
+  const per100 = { 'energy-kcal_100g': 389 };
+  const unitOf = (extra) => {
+    const result = toIngredient({ nutriments: per100, ...extra });
+    expect(result.servingSizeQuantity).toBe(100);
+    return result.servingSizeUnit;
+  };
+
+  it('asks Open Food Facts for nutrition_data_per and keeps the other fields', () => {
+    const fields = FIELDS.split(',');
+    for (const field of ['nutrition_data_per', 'product_name', 'brands', 'serving_size', 'serving_quantity', 'quantity', 'nutriments', 'code', 'serving_quantity_unit']) {
+      expect(fields).toContain(field);
+    }
+  });
+
+  it.each(['1 L', '500 mL', '330ml', '75 cl', '1,5 l'])('gives ml for quantity %j', (quantity) => {
+    expect(unitOf({ quantity })).toBe('ml');
+  });
+
+  it.each(['400 g bowl', 'Small 200 g', '220 g (2 roll)', 'Apple roll 1 kg'])('gives g for quantity %j', (quantity) => {
+    expect(unitOf({ quantity })).toBe('g');
+  });
+
+  it.each([
+    [{ serving_quantity_unit: 'ML', quantity: '400 g' }, 'ml'],
+    [{ serving_quantity_unit: ' g ', quantity: '1 L' }, 'g'],
+    [{ nutrition_data_per: '100ml', quantity: '6 x 250' }, 'ml'],
+    [{ nutrition_data_per: ' 100ML ' }, 'ml'],
+    [{ nutrition_data_per: '100g', quantity: '1 L' }, 'ml'],
+    [{ nutrition_data_per: '100g', quantity: '400 g' }, 'g'],
+    [{ serving_quantity_unit: 'xyz', quantity: '1 L' }, 'ml'],
+    [{ serving_quantity_unit: 'g', nutrition_data_per: '100ml' }, 'g'],
+  ])('decides the unit from %j before the quantity text', (extra, unit) => {
+    expect(unitOf(extra)).toBe(unit);
+  });
+
+  it.each([undefined, null, '', 42, {}])('defaults to g without throwing when quantity is %j', (quantity) => {
+    expect(() => toIngredient({ nutriments: per100, quantity })).not.toThrow();
+    expect(unitOf({ quantity })).toBe('g');
+  });
+
+  it.each([null, 5, {}])('ignores a non-string serving_quantity_unit or nutrition_data_per %j', (value) => {
+    expect(unitOf({ serving_quantity_unit: value, nutrition_data_per: value })).toBe('g');
+  });
+
+  it('defaults to g with no unit information at all', () => {
+    const result = toIngredient({ nutriments: per100 });
+    expect(result.servingSizeQuantity).toBe(100);
+    expect(result.servingSizeUnit).toBe('g');
+  });
+});
+
+describe('toIngredient per-serving size without a parseable serving_size', () => {
+  const nutriments = { 'energy-kcal_serving': 100 };
+
+  it.each([
+    [{ serving_quantity: 40, serving_quantity_unit: 'g' }, 40, 'g'],
+    [{ serving_quantity: 250, serving_quantity_unit: 'ml' }, 250, 'ml'],
+    [{ serving_quantity: 250, serving_quantity_unit: ' ML ' }, 250, 'ml'],
+    [{ serving_quantity: '40', serving_quantity_unit: 'g' }, 40, 'g'],
+    [{ serving_quantity: 30 }, 30, 'serving'],
+    [{ serving_quantity: 30, serving_quantity_unit: 'xyz' }, 30, 'serving'],
+    [{ serving_quantity: 30, serving_quantity_unit: 'slice' }, 30, 'serving'],
+    [{ serving_quantity: 30, serving_quantity_unit: 7 }, 30, 'serving'],
+    [{ serving_size: 'one bar', serving_quantity: 45, serving_quantity_unit: 'g' }, 45, 'g'],
+  ])('reads %j as %d %s', (extra, quantity, unit) => {
+    const result = toIngredient({ nutriments, ...extra });
+    expect(result.servingSizeQuantity).toBe(quantity);
+    expect(result.servingSizeUnit).toBe(unit);
+  });
+
+  it.each([{}, { serving_quantity: 0 }, { serving_quantity: null }, { serving_quantity: 'abc' }, { serving_quantity: -5, serving_quantity_unit: 'g' }])(
+    'has no quantity for %j',
+    (extra) => {
+      expect(toIngredient({ nutriments, ...extra }).servingSizeQuantity).toBeNull();
+    },
+  );
+
+  it('keeps the parsed serving_size over serving_quantity_unit', () => {
+    const result = toIngredient({ serving_size: '3 cookies', serving_quantity: 999, serving_quantity_unit: 'g', nutriments });
+    expect(result.servingSizeQuantity).toBe(3);
+    expect(result.servingSizeUnit).toBe('serving');
+  });
+});
+
 describe('toIngredient density', () => {
   const perServing = { 'energy-kcal_serving': 120, proteins_serving: 8, carbohydrates_serving: 12, fat_serving: 5 };
 
