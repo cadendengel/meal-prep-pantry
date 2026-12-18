@@ -102,8 +102,10 @@ function MealEdit({ user, onLogout, targets }) {
       }
     }
 
-    // Store one representative serving size, taken from the first unit
-    // present. Meals that mix units show each separately in the form.
+    // Store one representative serving size, taken from the first group
+    // present. A group combines units that convert into each other (g + oz
+    // into g, cup + tbsp into ml); meals mixing units that cannot convert
+    // show each group separately in the form and store only the first.
     const calc = calculateMealServingSize(updatedMeal.ingredients, updatedMeal.servingsPerMeal);
     let servingSize = null;
     let servingUnit = updatedMeal.servingUnit || 'g';
