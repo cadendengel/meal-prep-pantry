@@ -17,8 +17,21 @@ import { ToastProvider } from './components/Toast.jsx';
 import {
   getCurrentUser, logout, isAuthenticated, onSessionExpired, getProfile,
 } from './utils/api.js';
+import { pendingMealDraftPath, clearMealDraft } from './utils/mealDraft.js';
 
 const NO_TARGETS = { calories: null, protein: null, carbs: null, fat: null };
+
+/**
+ * Where a signed-in user goes from '/': the form whose save hit an expired
+ * session, if they left a draft there, else the dashboard. Only '/meal/...'
+ * paths are followed, so a tampered sessionStorage value cannot send the
+ * user elsewhere.
+ */
+function signedInHome(user) {
+  const path = pendingMealDraftPath(user);
+  if (path && path.startsWith('/meal/') && !path.split('/').includes('..')) return path;
+  return '/dashboard';
+}
 
 /**
  * Today's app state and route tree, served by the data router's catch-all
@@ -73,6 +86,8 @@ function AppRoutes() {
 
   const handleLogout = useCallback(() => {
     logout();
+    // A deliberate logout discards the draft; session expiry keeps it.
+    clearMealDraft();
     setSessionNotice('');
     setCurrentUser(null);
   }, []);
@@ -102,7 +117,7 @@ function AppRoutes() {
         path="/"
         element={bounded(
           currentUser
-            ? <Navigate to="/dashboard" replace />
+            ? <Navigate to={signedInHome(currentUser)} replace />
             : <Landing onLogin={handleLogin} notice={sessionNotice} />
         )}
       />
