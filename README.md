@@ -239,7 +239,7 @@ All data lives in MongoDB Atlas, in the `mealprep` database unless `MONGODB_DB` 
 - `ingredients` — the pantry. Values are **copied** into a meal when added, so editing
   a pantry item never rewrites a meal you already saved
 - `passwordResets` — hashed, single-use reset tokens that expire after 30 minutes
-- `rateLimits` — short-lived counters: login, sign-up and password-reset attempts per IP, and the one-minute wait between reset emails to one address
+- `rateLimits` — short-lived counters: login, sign-up and password-reset attempts per IP, change-password and delete-account attempts per account, and the one-minute wait between reset emails to one address
 
 The browser stores only the JWT and a cached copy of your name and email, both in `localStorage`. Clearing browser data logs you out. It does not delete your meals.
 
@@ -268,8 +268,8 @@ meal-prep-pantry/
 │   ├── mailer.js             # Gmail SMTP mail, logs instead when unset
 │   ├── mongodb.js            # Connection and index creation
 │   ├── passwordRules.js      # Password length limits shared by the API and the front end (MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES)
-│   ├── rateLimit.js          # Client IP lookup, per-instance change-password and delete-account throttling
-│   ├── rateLimitStore.js     # Fixed-window rate limiter with counters in MongoDB (consumeWindow, resetWindow), so login, sign-up and password-reset limits hold across serverless instances
+│   ├── rateLimit.js          # Client IP lookup (getClientKey) for the per-IP limits
+│   ├── rateLimitStore.js     # Fixed-window rate limiter with counters in MongoDB (consumeWindow, resetWindow), so login, sign-up, password-reset, change-password and delete-account limits hold across serverless instances
 │   ├── urlSafety.js          # Which product URLs are safe, shared with the front end
 │   ├── validation.js         # Payload validation
 │   └── __tests__/
@@ -333,6 +333,7 @@ meal-prep-pantry/
 - Every meal query filters on the authenticated `userId`, so one account cannot read or change another account's meals.
 - Product URLs are restricted to `http:` and `https:` on both the client and the server, so a `javascript:` URL cannot reach an anchor `href`.
 - Login and password-reset requests are each limited to 10 per IP per 15 minutes. The counters are in MongoDB (`lib/rateLimitStore.js`), so the limits hold across serverless instances. If the counters cannot be reached, login goes on without the limit, and a reset request sends no email.
+- Changing the password and deleting the account in Settings are each limited to 10 attempts per account per 15 minutes, counted in the same MongoDB store, so the limits hold across serverless instances. If the counters cannot be reached, both go on without the limit, and the password check still applies.
 - The Gmail App Password grants mail access to that account and bypasses 2-Step Verification for sending. Keep it in the deployment environment only, never in the repository.
 - The front end and the API share one origin, so the API sets no CORS headers. Setting `VITE_API_URL` to a different origin will fail CORS until you add the headers back deliberately.
 
@@ -341,7 +342,6 @@ meal-prep-pantry/
 - Ingredient prices are stored as floating-point numbers. Cost totals can drift by a fraction of a cent.
 - Mass and volume convert into each other only for ingredients that have a density. Meals
   and pantry items without one still show grams and cups separately.
-- Change-password and delete-account throttling is per serverless instance and best-effort only. See the comment at the top of `lib/rateLimit.js`. The login and password-reset limits, including one reset email per address per 60 seconds, are kept in the database, so they hold across instances.
 - Open Food Facts coverage is good for packaged groceries and thin for fresh produce.
 - Gmail caps a free account near 500 recipients per day. Password resets sit far below that, but it is not a bulk sending path.
 - There is no pagination on the dashboard.
