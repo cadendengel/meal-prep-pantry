@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { getProfile, updateProfile, getMeals, saveCurrentUser, deleteAccount, changePassword } from '../utils/api.js';
-import { mealsToCsv, mealsToJson, downloadText, datedFilename } from '../utils/exportData.js';
+import { getProfile, updateProfile, getMeals, getPantry, saveCurrentUser, deleteAccount, changePassword } from '../utils/api.js';
+import { mealsToCsv, mealsToJson, pantryToCsv, downloadText, datedFilename } from '../utils/exportData.js';
 import { reportInvalidField } from '../utils/formValidation.js';
 import { MIN_PASSWORD_LENGTH } from '../../lib/passwordRules.js';
 
@@ -105,17 +105,34 @@ function Settings({ user, onLogout, onProfileChange }) {
   const handleExport = async (format) => {
     setExporting(true);
     try {
-      const meals = await getMeals();
-      if (meals.length === 0) {
+      const [mealsResult, pantryResult] = await Promise.all([getMeals(), getPantry()]);
+      const meals = Array.isArray(mealsResult) ? mealsResult : [];
+      const pantry = Array.isArray(pantryResult) ? pantryResult : [];
+      const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+      if (meals.length === 0 && pantry.length === 0) {
         toast.error('There is nothing to export yet.');
         return;
       }
-      if (format === 'csv') {
+
+      if (format === 'pantry-csv') {
+        if (pantry.length === 0) {
+          toast.error('Your pantry is empty, so there is nothing to export.');
+          return;
+        }
+        downloadText(datedFilename('pantry', 'csv'), pantryToCsv(pantry), 'text/csv');
+        toast.success(`Exported ${plural(pantry.length, 'pantry item')}.`);
+      } else if (format === 'csv') {
+        if (meals.length === 0) {
+          toast.error('You have no meals to export yet. Use Export pantry CSV for your pantry.');
+          return;
+        }
         downloadText(datedFilename('meals', 'csv'), mealsToCsv(meals), 'text/csv');
+        toast.success(`Exported ${plural(meals.length, 'meal')}.`);
       } else {
-        downloadText(datedFilename('meals', 'json'), mealsToJson(meals), 'application/json');
+        downloadText(datedFilename('meals', 'json'), mealsToJson(meals, pantry), 'application/json');
+        toast.success(`Exported ${plural(meals.length, 'meal')} and ${plural(pantry.length, 'pantry item')}.`);
       }
-      toast.success(`Exported ${meals.length} meal${meals.length === 1 ? '' : 's'}.`);
     } catch (error) {
       toast.error(error.message || 'Export failed.');
     } finally {
@@ -259,7 +276,7 @@ function Settings({ user, onLogout, onProfileChange }) {
         <div className="form-section">
           <h3>Export your data</h3>
           <p className="page-intro">
-            Download every meal and its ingredients. CSV opens in a spreadsheet. JSON keeps the full structure.
+            Download every meal and pantry item. CSV opens in a spreadsheet (one file for meals, one for the pantry). JSON keeps the full structure of both.
           </p>
           <div className="form-actions">
             <button type="button" className="btn btn-secondary" onClick={() => handleExport('csv')} disabled={exporting}>
@@ -267,6 +284,9 @@ function Settings({ user, onLogout, onProfileChange }) {
             </button>
             <button type="button" className="btn btn-secondary" onClick={() => handleExport('json')} disabled={exporting}>
               {exporting ? 'Preparing...' : 'Export JSON'}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => handleExport('pantry-csv')} disabled={exporting}>
+              {exporting ? 'Preparing...' : 'Export pantry CSV'}
             </button>
           </div>
         </div>
