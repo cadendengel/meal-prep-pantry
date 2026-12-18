@@ -5,7 +5,7 @@
  * saved serving size and the displayed serving size in agreement.
  */
 
-import { dimensionOf, isValidDensity, convert, MASS, VOLUME } from './units.js';
+import { dimensionOf, isValidDensity, convert, toBase, MASS, VOLUME } from './units.js';
 
 /**
  * Generate a client-side ingredient row id.
@@ -120,9 +120,19 @@ export function perServing(value, servingsPerMeal) {
  * Calculate meal serving size based on ingredients.
  *
  * When the meal has any mass amount, a volume amount whose ingredient has a
- * valid density is converted into grams and added to the 'g' bucket, and the
+ * valid density is converted into grams and joins the meal's mass, and the
  * result gains usesDensity: true. Without a conversion the result has no
  * usesDensity key at all.
+ *
+ * Amounts are then grouped by dimension, not by raw unit. A mass or volume
+ * group whose amounts all use one unit keeps that unit and its exact sum
+ * (2 oz stays {oz: 2}). A group mixing units that convert into each other is
+ * summed in the base unit: grams under 'g' for mass, millilitres under 'ml'
+ * for volume (100 g + 1 oz gives {g: 128.35}). Count units (serving, slice,
+ * piece, item) are each their own group, and a unit this app does not know
+ * (an old record's 'cups') keeps its own raw-unit group. Keys follow the
+ * order of each group's first ingredient, and hasMultipleUnits is true only
+ * when two or more groups remain.
  *
  * @param {Array} ingredients - Ingredient list
  * @param {number} servingsPerMeal - Servings the meal yields
@@ -140,8 +150,9 @@ export function calculateMealServingSize(ingredients, servingsPerMeal) {
     (ingredient) => hasQuantity(ingredient) && dimensionOf(ingredient.servingSizeUnit || 'serving') === MASS
   );
 
-  // Group ingredients by unit and sum total quantities used
-  const byUnit = {};
+  // Group amounts by dimension (unknown units by their raw unit). A Map keeps
+  // the order of each group's first ingredient.
+  const groups = new Map();
   let usedDensity = false;
 
   for (const ingredient of ingredients) {
@@ -160,15 +171,34 @@ export function calculateMealServingSize(ingredients, servingsPerMeal) {
         }
       }
 
-      if (!byUnit[unit]) {
-        byUnit[unit] = 0;
+      const dimension = dimensionOf(unit);
+      const groupKey = dimension ?? `raw:${unit}`;
+      let group = groups.get(groupKey);
+      if (!group) {
+        group = { dimension, units: new Set(), sum: 0, base: 0 };
+        groups.set(groupKey, group);
       }
-      byUnit[unit] += totalQuantity;
+      group.units.add(unit);
+      group.sum += totalQuantity;
+      if (dimension === MASS || dimension === VOLUME) {
+        group.base += toBase(totalQuantity, unit) ?? 0;
+      }
     }
   }
 
   // If no ingredients with quantities, return null
-  if (Object.keys(byUnit).length === 0) return null;
+  if (groups.size === 0) return null;
+
+  // A single-unit group keeps its unit and exact sum; a group mixing
+  // convertible units reports its base amount in g or ml.
+  const byUnit = {};
+  for (const group of groups.values()) {
+    if (group.units.size === 1) {
+      byUnit[[...group.units][0]] = group.sum;
+    } else {
+      byUnit[group.dimension === MASS ? 'g' : 'ml'] = group.base;
+    }
+  }
 
   // Divide by servings per meal for per-serving amount
   const perServing = {};
