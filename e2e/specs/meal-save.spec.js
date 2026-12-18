@@ -145,4 +145,75 @@ test.describe('saving a meal', () => {
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole('heading', { name: 'After Edit' })).toBeVisible();
   });
+
+  test('refuses to save an unsafe product URL on a new meal, then saves an https one', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedPantryItem(api, account.token);
+
+    const posts = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/api/meals') && r.method() === 'POST') posts.push(r);
+    });
+
+    await page.goto('/meal/new');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Unsafe Url Meal');
+    await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
+    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('checkbox').first().check();
+    await page.getByRole('button', { name: /Add 1 to meal/ }).click();
+
+    // The new row opens by itself.
+    const row = page.locator('.ingredient-row');
+    await fillAndSettle(page.getByLabel('Product URL'), 'javascript:alert(1)');
+    await expect(row.locator('.field-hint-error')).toHaveText(
+      'Use a full http:// or https:// address.'
+    );
+
+    await page.getByRole('button', { name: 'Save Meal' }).click();
+    await expect(page.locator('.toast-error')).toContainText('invalid product URL');
+    await expect(page).toHaveURL(/\/meal\/new$/);
+    expect(posts, 'an unsafe product URL must not be posted').toHaveLength(0);
+
+    const fixedUrl = 'https://www.heb.com/e2e-fixed';
+    await fillAndSettle(page.getByLabel('Product URL'), fixedUrl);
+    await expect(row.locator('.field-hint-error')).toHaveCount(0);
+
+    const saveRequest = page.waitForResponse(
+      (r) => r.url().includes('/api/meals') && r.request().method() === 'POST'
+    );
+    await page.getByRole('button', { name: 'Save Meal' }).click();
+    const response = await saveRequest;
+
+    expect(response.status(), 'the https URL must save').toBe(201);
+    expect(response.request().postDataJSON().ingredients[0].productUrl).toBe(fixedUrl);
+    await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
+  test('refuses to save an unsafe product URL when editing a meal', async ({
+    signedInPage: page, api, account,
+  }) => {
+    const { seedMeal } = await import('../fixtures.js');
+    const meal = await seedMeal(api, account.token, { name: 'Edit Unsafe Url' });
+
+    const puts = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/api/meal?') && r.method() === 'PUT') puts.push(r);
+    });
+
+    await page.goto(`/meal/${meal.id}/edit`);
+    await expect(page.getByLabel('Meal Name')).toHaveValue('Edit Unsafe Url');
+
+    // Rows on the edit page start collapsed.
+    await page.locator('.expand-button[aria-expanded="false"]').first().click();
+    await fillAndSettle(page.getByLabel('Product URL'), 'javascript:alert(1)');
+    await expect(page.locator('.ingredient-row .field-hint-error')).toHaveText(
+      'Use a full http:// or https:// address.'
+    );
+
+    await page.getByRole('button', { name: 'Save Meal' }).click();
+    await expect(page.locator('.toast-error')).toContainText('invalid product URL');
+    await expect(page).toHaveURL(new RegExp(`/meal/${meal.id}/edit$`));
+    expect(puts, 'an unsafe product URL must not be sent').toHaveLength(0);
+  });
 });

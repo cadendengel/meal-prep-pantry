@@ -182,6 +182,9 @@ test.describe('authentication', () => {
     await page.goto('/');
     await page.getByRole('link', { name: /Forgot your password/i }).click();
     await expect(page).toHaveURL(/\/forgot-password$/);
+    // The address changes before the new screen renders, and the login
+    // screen has an Email field too, so wait for this screen.
+    await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
 
     await fillAndSettle(page.getByLabel('Email'), 'nobody-at-all@example.invalid');
     await page.getByRole('button', { name: /Send reset link/i }).click();

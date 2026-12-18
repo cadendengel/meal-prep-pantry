@@ -18,11 +18,11 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
   const toast = useToast();
 
   const update = (updater) => {
-    setFormData((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      onDirtyChange?.(true);
-      return next;
-    });
+    // The updater must stay pure: React may run it while rendering, and a
+    // parent setState inside it logs "Cannot update a component while
+    // rendering a different component".
+    setFormData((prev) => (typeof updater === 'function' ? updater(prev) : updater));
+    onDirtyChange?.(true);
   };
 
   const handleFieldChange = (field, value) => update((prev) => ({ ...prev, [field]: value }));

@@ -7,6 +7,10 @@ import { useToast } from './Toast.jsx';
  *
  * Typing a barcode is faster and far more accurate than photographing a
  * label, so this is offered ahead of OCR.
+ *
+ * onFound may return false to say the result was not applied (the row it
+ * belongs to was deleted); the success toast is then skipped. Any other return
+ * value, including undefined, shows it.
  */
 function BarcodeLookup({ onFound, disabled = false }) {
   const inputId = useId();
@@ -29,11 +33,13 @@ function BarcodeLookup({ onFound, disabled = false }) {
         return;
       }
 
-      onFound(found);
+      const applied = onFound(found);
       const note = found.perServingSource === '100g'
         ? ' Values are per 100 g, because the product lists no serving size.'
         : '';
-      toast.success(`Found ${found.name}.${note} Check the numbers before saving.`);
+      if (applied !== false) {
+        toast.success(`Found ${found.name}.${note} Check the numbers before saving.`);
+      }
       setBarcode('');
     } catch (error) {
       toast.error(error.message || 'Barcode lookup failed.');

@@ -48,7 +48,28 @@ test.describe('unsaved changes', () => {
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
   });
 
-  test('does not warn after a successful save', async ({ signedInPage: page, api, account }) => {
+  test('editing ingredient rows logs no React update-during-render warning', async ({ signedInPage: page }) => {
+    const errors = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.goto('/meal/new');
+    const add = page.getByRole('button', { name: '+ Add Ingredient' });
+    await add.click();
+    await add.click();
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Warning Free');
+    await page.getByRole('button', { name: /^Delete/ }).first().click();
+    await expect(page.getByRole('button', { name: /^Delete/ })).toHaveCount(1);
+
+    expect(errors.filter((text) => text.includes('Cannot update a component'))).toEqual([]);
+
+    // The form is still marked dirty, so leaving asks first.
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('alertdialog', { name: 'Discard your changes?' })).toBeVisible();
+  });
+
+  test('does not warn after a successful save',async ({ signedInPage: page, api, account }) => {
     await seedPantryItem(api, account.token);
     await page.goto('/meal/new');
     await fillAndSettle(page.getByLabel('Meal Name'), 'Saved Then Left');

@@ -533,7 +533,7 @@ body {
   gap: 0.25rem;
 }
 
-.form-group-label label {
+.form-group-label h4 {
   font-weight: 600;
   color: #333;
   font-size: 0.95rem;

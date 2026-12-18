@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { parseNutritionLabel, hasValidNutritionData, formatNutritionSummary } from '../utils/nutritionParser.js';
 import { calculateIngredientTotals } from '../utils/mealCalc.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
@@ -49,6 +49,15 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
   const [amountDraft, setAmountDraft] = useState(null);
   const toast = useToast();
 
+  // A scan or lookup outlives a click on Delete. Set in the effect's setup,
+  // not only initialised, because StrictMode runs setup, cleanup, setup in
+  // development and a ref left false by the first cleanup would hide every toast.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
   // Field ids must be unique per row, so labels bind to the right input.
   const fieldId = (name) => `ing-${ingredient.id}-${name}`;
 
@@ -81,10 +90,14 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
       if (nutritionData.density !== null && nutritionData.density !== undefined) updated.density = nutritionData.density;
       return updated;
     });
-    toast.success(`Filled in: ${formatNutritionSummary(nutritionData).replace(/\n/g, ' · ')}. Check the values.`);
+    // The row was deleted while the scan ran: the result went nowhere.
+    if (mountedRef.current) {
+      toast.success(`Filled in: ${formatNutritionSummary(nutritionData).replace(/\n/g, ' · ')}. Check the values.`);
+    }
     return true;
   };
 
+  // Returns false when the row is gone, so BarcodeLookup skips its success toast.
   const applyBarcodeResult = (found) => {
     // The current row, for the same reason as above.
     onUpdate(ingredient.id, (prev) => ({
@@ -100,6 +113,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
       // `?? null` so a row saved before densities existed never gets undefined.
       density: found.density ?? prev.density ?? null,
     }));
+    return mountedRef.current;
   };
 
   const processImage = async (file) => {
@@ -315,7 +329,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
         <div className="ingredient-details" id={`ing-details-${ingredient.id}`}>
           <div className="nutrition-label-upload">
             <div className="form-group-label">
-              <label id={fieldId('fill-heading')}>Fill in the nutrition facts</label>
+              <h4>Fill in the nutrition facts</h4>
               <span className="label-subtitle">Barcode is the most accurate. OCR is the least.</span>
             </div>
 
@@ -383,7 +397,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
           </div>
 
           <div className="form-group-label">
-            <label>Nutrition facts, per serving</label>
+            <h4>Nutrition facts, per serving</h4>
             <span className="label-subtitle">Copy these from the label as printed</span>
           </div>
 
@@ -454,7 +468,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
           </div>
 
           <div className="form-group-label">
-            <label>How much this recipe uses</label>
+            <h4>How much this recipe uses</h4>
           </div>
 
           <div className="form-row form-row-2">

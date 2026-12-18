@@ -13,9 +13,19 @@ import { spawn } from 'node:child_process';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import { isPortTaken } from './port.js';
 
 const PORT = Number(process.env.E2E_PORT) || 3210;
 const BASE_URL = `http://localhost:${PORT}`;
+
+// Checked before anything starts: otherwise the readiness loop below takes
+// another process's answer for this app's.
+if (await isPortTaken(PORT)) {
+  console.error(
+    `[serve] port ${PORT} is already in use. Stop the process listening on it, or set E2E_PORT to a free port.`
+  );
+  process.exit(1);
+}
 
 const mongo = await MongoMemoryServer.create();
 const env = {
@@ -35,7 +45,11 @@ const vite = spawn(
   { env, stdio: 'inherit' }
 );
 
+let stopping = false;
+
 async function stop(code) {
+  if (stopping) return; // the first caller decides the exit code
+  stopping = true;
   vite.kill();
   await mongo.stop().catch(() => {});
   process.exit(code);
@@ -44,11 +58,16 @@ async function stop(code) {
 vite.on('exit', (code) => stop(code ?? 0));
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stop(0));
 
-for (let i = 0; i < 300; i++) {
+let ready = false;
+for (let i = 0; i < 300 && !ready; i++) {
   try {
     const r = await fetch(BASE_URL, { signal: AbortSignal.timeout(2000) });
-    if (r.status < 500) break;
+    if (r.status < 500) ready = true;
   } catch {}
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  if (!ready) await new Promise((resolve) => setTimeout(resolve, 200));
+}
+if (!ready) {
+  console.error(`[serve] the app never answered successfully at ${BASE_URL}; stopping`);
+  await stop(1);
 }
 console.log(`[serve] the app is up at ${BASE_URL} (empty database; register any account)`);
