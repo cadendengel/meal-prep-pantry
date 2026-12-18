@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { parseNutritionLabel, hasValidNutritionData, formatNutritionSummary } from '../utils/nutritionParser.js';
 import { calculateIngredientTotals } from '../utils/mealCalc.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
+import {
+  INGREDIENT_NAME_MAX_LENGTH,
+  INGREDIENT_NOTES_MAX_LENGTH,
+  PRODUCT_URL_MAX_LENGTH,
+} from '../../lib/fieldLimits.js';
 import { fitWithin } from '../utils/imageSize.js';
 import {
   listUnits, knownUnit, isCountUnit, isValidDensity, convert, dimensionOf, MASS, VOLUME, ML_PER_CUP,
@@ -362,6 +367,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
           onChange={(e) => handleFieldChange('name', e.target.value)}
           placeholder="Ingredient name"
           className="ingredient-name-input"
+          maxLength={INGREDIENT_NAME_MAX_LENGTH}
         />
 
         {!isExpanded && (
@@ -598,6 +604,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
                 value={ingredient.productUrl || ''}
                 onChange={(e) => handleFieldChange('productUrl', e.target.value)}
                 placeholder="https://..."
+                maxLength={PRODUCT_URL_MAX_LENGTH}
               />
               {ingredient.productUrl && ingredient.productUrl.trim() && !isSafeHttpUrl(ingredient.productUrl.trim()) && (
                 <span className="field-hint field-hint-error">Use a full http:// or https:// address.</span>
@@ -613,6 +620,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
                 type="text"
                 value={ingredient.notes || ''}
                 onChange={(e) => handleFieldChange('notes', e.target.value)}
+                maxLength={INGREDIENT_NOTES_MAX_LENGTH}
               />
             </div>
           </div>
