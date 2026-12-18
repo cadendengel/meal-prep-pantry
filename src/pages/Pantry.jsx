@@ -7,6 +7,13 @@ import { useToast } from '../components/Toast.jsx';
 import { getPantry, createPantryIngredient, updatePantryIngredient, deletePantryIngredient } from '../utils/api.js';
 import { listUnits, knownUnit, ML_PER_CUP } from '../utils/units.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
+import {
+  INGREDIENT_NAME_MAX_LENGTH,
+  INGREDIENT_BRAND_MAX_LENGTH,
+  INGREDIENT_BARCODE_MAX_LENGTH,
+  INGREDIENT_NOTES_MAX_LENGTH,
+  PRODUCT_URL_MAX_LENGTH,
+} from '../../lib/fieldLimits.js';
 import { reportInvalidField } from '../utils/formValidation.js';
 import { sortByName } from '../utils/sortByName.js';
 
@@ -177,17 +184,18 @@ function Pantry({ user, onLogout }) {
             <div className="form-row form-row-3">
               <div className="form-group">
                 <label htmlFor="pantry-name">Name <span className="required">*</span></label>
-                <input id="pantry-name" type="text" value={form.name}
+                <input id="pantry-name" type="text" value={form.name} maxLength={INGREDIENT_NAME_MAX_LENGTH}
                   onChange={(e) => setField('name', e.target.value)} required />
               </div>
               <div className="form-group">
                 <label htmlFor="pantry-brand">Brand</label>
-                <input id="pantry-brand" type="text" value={form.brand}
+                <input id="pantry-brand" type="text" value={form.brand} maxLength={INGREDIENT_BRAND_MAX_LENGTH}
                   onChange={(e) => setField('brand', e.target.value)} />
               </div>
               <div className="form-group">
                 <label htmlFor="pantry-barcode">Barcode</label>
                 <input id="pantry-barcode" type="text" inputMode="numeric" value={form.barcode}
+                  maxLength={INGREDIENT_BARCODE_MAX_LENGTH}
                   onChange={(e) => setField('barcode', e.target.value.replace(/\D/g, ''))} />
               </div>
             </div>
@@ -237,7 +245,7 @@ function Pantry({ user, onLogout }) {
               </div>
               <div className="form-group">
                 <label htmlFor="pantry-productUrl">Product URL</label>
-                <input id="pantry-productUrl" type="url" value={form.productUrl}
+                <input id="pantry-productUrl" type="url" value={form.productUrl} maxLength={PRODUCT_URL_MAX_LENGTH}
                   onChange={(e) => setField('productUrl', e.target.value)} placeholder="https://..." />
                 {form.productUrl && form.productUrl.trim() && !isSafeHttpUrl(form.productUrl.trim()) && (
                   <span className="field-hint field-hint-error">Use a full http:// or https:// address.</span>
@@ -259,7 +267,7 @@ function Pantry({ user, onLogout }) {
             <div className="form-row form-row-1">
               <div className="form-group">
                 <label htmlFor="pantry-notes">Notes</label>
-                <input id="pantry-notes" type="text" value={form.notes}
+                <input id="pantry-notes" type="text" value={form.notes} maxLength={INGREDIENT_NOTES_MAX_LENGTH}
                   onChange={(e) => setField('notes', e.target.value)} />
               </div>
             </div>
