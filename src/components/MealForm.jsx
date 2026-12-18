@@ -7,6 +7,11 @@ import { calculateMealServingSize } from '../utils/mealCalc.js';
 import { formatQuantity } from '../utils/units.js';
 import { reportInvalidField } from '../utils/formValidation.js';
 import { blankIngredient, fromPantry } from '../utils/mealIngredient.js';
+import {
+  MEAL_NAME_MAX_LENGTH,
+  MEAL_NOTES_MAX_LENGTH,
+  MEAL_MAX_INGREDIENTS,
+} from '../../lib/fieldLimits.js';
 
 function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targets }) {
   const [formData, setFormData] = useState(meal);
@@ -27,6 +32,8 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
 
   const handleFieldChange = (field, value) => update((prev) => ({ ...prev, [field]: value }));
 
+  const atIngredientLimit = formData.ingredients.length >= MEAL_MAX_INGREDIENTS;
+
   const handleAddIngredient = () => {
     const created = blankIngredient();
     setAutoExpandIds((s) => new Set(s).add(created.id));
@@ -34,6 +41,11 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
   };
 
   const handleAddFromPantry = (items) => {
+    // Checked here, not inside the updater, which must stay pure.
+    if (formData.ingredients.length + items.length > MEAL_MAX_INGREDIENTS) {
+      toast.error(`A meal can have at most ${MEAL_MAX_INGREDIENTS} ingredients. Remove some before adding more.`);
+      return;
+    }
     const created = items.map(fromPantry);
     setAutoExpandIds((s) => {
       const next = new Set(s);
@@ -121,6 +133,7 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
               value={formData.name}
               onChange={(e) => handleFieldChange('name', e.target.value)}
               placeholder="e.g., Chicken & Rice Bowl"
+              maxLength={MEAL_NAME_MAX_LENGTH}
               required
             />
           </div>
@@ -134,6 +147,7 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
               value={formData.notes}
               onChange={(e) => handleFieldChange('notes', e.target.value)}
               placeholder="Any additional notes about this meal..."
+              maxLength={MEAL_NOTES_MAX_LENGTH}
               rows="3"
             />
           </div>
@@ -199,14 +213,27 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
         <div className="section-header">
           <h3>Ingredients ({formData.ingredients.length})</h3>
           <div className="section-actions">
-            <button type="button" onClick={() => setPickerOpen(true)} className="btn btn-secondary">
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className="btn btn-secondary"
+              disabled={atIngredientLimit}
+            >
               Add from pantry
             </button>
-            <button type="button" onClick={handleAddIngredient} className="btn btn-secondary">
+            <button
+              type="button"
+              onClick={handleAddIngredient}
+              className="btn btn-secondary"
+              disabled={atIngredientLimit}
+            >
               + Add Ingredient
             </button>
           </div>
         </div>
+        {atIngredientLimit && (
+          <p className="field-hint">A meal can have at most {MEAL_MAX_INGREDIENTS} ingredients.</p>
+        )}
 
         {formData.ingredients.length === 0 ? (
           <p className="empty-state">
