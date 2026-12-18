@@ -112,9 +112,10 @@ function Pantry({ user, onLogout }) {
     }
 
     const { cupWeight, ...fields } = form;
+    const grams = String(cupWeight).trim() === '' ? NaN : Number(cupWeight);
     const payload = {
       ...fields,
-      density: String(cupWeight).trim() === '' ? null : Number(cupWeight) / ML_PER_CUP,
+      density: Number.isFinite(grams) && grams > 0 ? grams / ML_PER_CUP : null,
     };
 
     setSaving(true);
@@ -302,7 +303,7 @@ function Pantry({ user, onLogout }) {
                     {item.caloriesPerServing ?? '–'} cal · {item.proteinPerServing ?? '–'}g P ·{' '}
                     {item.carbsPerServing ?? '–'}g C · {item.fatPerServing ?? '–'}g F
                   </span>
-                  {item.servingSizeQuantity && (
+                  {Number(item.servingSizeQuantity) > 0 && (
                     <span>per {item.servingSizeQuantity} {item.servingSizeUnit}</span>
                   )}
                   {item.price != null && <span>${Number(item.price).toFixed(2)} per container</span>}
