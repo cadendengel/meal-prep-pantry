@@ -1,4 +1,4 @@
-import { test, expect, seedMeal, fillAndSettle } from '../fixtures.js';
+import { test, expect, seedMeal, seedPantryItem, fillAndSettle } from '../fixtures.js';
 
 test.describe('settings', () => {
   test('saves macro targets and applies them elsewhere', async ({
@@ -141,7 +141,159 @@ test.describe('settings', () => {
 
   test('refuses to export when there is nothing to export', async ({ signedInPage: page }) => {
     await page.goto('/settings');
-    await page.getByRole('button', { name: 'Export CSV' }).click();
-    await expect(page.locator('.toast-error')).toContainText(/nothing to export/i);
+    let downloads = 0;
+    page.on('download', () => { downloads += 1; });
+    for (const name of ['Export CSV', 'Export JSON', 'Export pantry CSV']) {
+      await page.getByRole('button', { name }).click();
+      await expect(page.locator('.toast-error').last()).toContainText('There is nothing to export yet.');
+      await expect(page.getByRole('button', { name })).toBeEnabled();
+    }
+    expect(downloads).toBe(0);
+  });
+
+  test.describe('pantry export', () => {
+    const readDownload = (stream) =>
+      new Promise((resolve, reject) => {
+        let text = '';
+        stream.on('data', (c) => { text += c; });
+        stream.on('end', () => resolve(text));
+        stream.on('error', reject);
+      });
+
+    const download = async (page, name) => {
+      const pending = page.waitForEvent('download');
+      await page.getByRole('button', { name }).click();
+      const file = await pending;
+      return { file, text: await readDownload(await file.createReadStream()) };
+    };
+
+    test('exports a pantry-only account as JSON', async ({ signedInPage: page, api, account }) => {
+      await seedPantryItem(api, account.token, { name: 'Pantry Alpha', barcode: '1111111111111' });
+      await seedPantryItem(api, account.token, { name: 'Pantry Beta', barcode: '2222222222222' });
+      await page.goto('/settings');
+
+      const { file, text } = await download(page, 'Export JSON');
+      expect(file.suggestedFilename()).toMatch(/^meals-\d{4}-\d{2}-\d{2}\.json$/);
+      const parsed = JSON.parse(text);
+      expect(parsed.mealCount).toBe(0);
+      expect(parsed.meals).toEqual([]);
+      expect(parsed.pantryCount).toBe(2);
+      expect(parsed.pantry.map((p) => p.name).sort()).toEqual(['Pantry Alpha', 'Pantry Beta']);
+      for (const item of parsed.pantry) expect(item).not.toHaveProperty('userId');
+      await expect(page.locator('.toast-success')).toContainText('Exported 0 meals and 2 pantry items.');
+      await expect(page.locator('.toast-error')).toHaveCount(0);
+    });
+
+    test('exports meals and pantry together in the JSON', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedMeal(api, account.token, { name: 'Both One' });
+      await seedMeal(api, account.token, { name: 'Both Two' });
+      await seedPantryItem(api, account.token, { name: 'Both Pantry' });
+      await page.goto('/settings');
+
+      const { text } = await download(page, 'Export JSON');
+      const parsed = JSON.parse(text);
+      expect(parsed.mealCount).toBe(2);
+      expect(parsed.pantryCount).toBe(1);
+      await expect(page.locator('.toast-success')).toContainText('Exported 2 meals and 1 pantry item.');
+    });
+
+    test('exports the pantry as CSV', async ({ signedInPage: page, api, account }) => {
+      await seedPantryItem(api, account.token, { name: 'Export Oats, rolled', price: 4.99 });
+      await page.goto('/settings');
+
+      const { file, text } = await download(page, 'Export pantry CSV');
+      expect(file.suggestedFilename()).toMatch(/^pantry-\d{4}-\d{2}-\d{2}\.csv$/);
+      expect(text.split(/\r?\n/)[0]).toMatch(/^Name,Brand,Barcode/);
+      expect(text).toContain('"Export Oats, rolled"');
+      expect(text).toContain('4.99');
+      await expect(page.locator('.toast-success')).toContainText('Exported 1 pantry item.');
+    });
+
+    test('points a pantry-only account at the pantry button from Export CSV', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Lonely Pantry Item' });
+      await page.goto('/settings');
+      let downloads = 0;
+      page.on('download', () => { downloads += 1; });
+
+      await page.getByRole('button', { name: 'Export CSV' }).click();
+      await expect(page.locator('.toast-error')).toContainText(
+        'You have no meals to export yet. Use Export pantry CSV for your pantry.'
+      );
+      await expect(page.getByRole('button', { name: 'Export CSV' })).toBeEnabled();
+      expect(downloads).toBe(0);
+    });
+
+    test('an empty pantry refuses the pantry CSV but meals still export', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedMeal(api, account.token, { name: 'Meal Without Pantry' });
+      await page.goto('/settings');
+
+      await page.getByRole('button', { name: 'Export pantry CSV' }).click();
+      await expect(page.locator('.toast-error')).toContainText(
+        'Your pantry is empty, so there is nothing to export.'
+      );
+      await expect(page.getByRole('button', { name: 'Export pantry CSV' })).toBeEnabled();
+
+      const { text } = await download(page, 'Export CSV');
+      expect(text).toContain('Meal Without Pantry');
+    });
+
+    test('a failed pantry fetch exports nothing', async ({ signedInPage: page, api, account }) => {
+      await seedMeal(api, account.token, { name: 'Fetch Failure Meal' });
+      await page.route('**/api/ingredients', (route) =>
+        route.fulfill({ status: 500, json: { error: 'Internal server error' } })
+      );
+      await page.goto('/settings');
+      let downloads = 0;
+      page.on('download', () => { downloads += 1; });
+
+      await page.getByRole('button', { name: 'Export JSON' }).click();
+      await expect(page.locator('.toast-error')).toBeVisible();
+      for (const name of ['Export CSV', 'Export JSON', 'Export pantry CSV']) {
+        await expect(page.getByRole('button', { name })).toBeEnabled();
+      }
+      expect(downloads).toBe(0);
+    });
+
+    test('an old-shaped pantry item exports without null or undefined', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, {
+        name: 'Old Rice', servingSizeUnit: 'g', brand: undefined, barcode: undefined,
+        price: undefined, productUrl: undefined, notes: undefined,
+      });
+      await page.goto('/settings');
+
+      const { text } = await download(page, 'Export pantry CSV');
+      const lines = text.split(/\r?\n/).filter(Boolean);
+      expect(lines.some((line) => line.startsWith('Old Rice,'))).toBe(true);
+      expect(text).not.toContain('null');
+      expect(text).not.toContain('undefined');
+    });
+
+    test('shows the new intro and keeps three buttons inside a 390 px screen', async ({
+      signedInPage: page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/settings');
+
+      await expect(page.getByText(
+        'Download every meal and pantry item. CSV opens in a spreadsheet (one file for meals, one for the pantry). JSON keeps the full structure of both.',
+        { exact: true }
+      )).toBeVisible();
+      for (const name of ['Export CSV', 'Export JSON', 'Export pantry CSV']) {
+        const button = page.getByRole('button', { name });
+        await expect(button).toBeVisible();
+        const box = await button.boundingBox();
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(390);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    });
   });
 });
