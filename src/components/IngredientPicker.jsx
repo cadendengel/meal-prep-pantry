@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useModalFocus } from '../hooks/useModalFocus.js';
 import { getPantry } from '../utils/api.js';
 import { useToast } from './Toast.jsx';
 
@@ -14,6 +15,12 @@ function IngredientPicker({ open, onAdd, onClose }) {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState(() => new Set());
   const toast = useToast();
+  const modalRef = useRef(null);
+  const searchRef = useRef(null);
+
+  // Escape does what Cancel does. Focus starts in the search box and goes
+  // back to the opener on close, so the search box must not use autoFocus.
+  useModalFocus({ open, containerRef: modalRef, initialFocusRef: searchRef, onClose });
 
   useEffect(() => {
     if (!open) return;
@@ -67,18 +74,18 @@ function IngredientPicker({ open, onAdd, onClose }) {
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+      <div className="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="picker-title" ref={modalRef}>
         <h3 id="picker-title">Add from pantry</h3>
 
         <div className="form-group">
           <label htmlFor="pantry-search">Search</label>
           <input
             id="pantry-search"
+            ref={searchRef}
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name or brand"
-            autoFocus
           />
         </div>
 

@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
+import { useModalFocus } from '../hooks/useModalFocus.js';
 
 /**
  * A modal confirmation, replacing window.confirm.
@@ -17,44 +18,8 @@ function ConfirmDialog({
 }) {
   const dialogRef = useRef(null);
   const confirmRef = useRef(null);
-  const previouslyFocused = useRef(null);
 
-  useEffect(() => {
-    if (!open) return undefined;
-
-    previouslyFocused.current = document.activeElement;
-    confirmRef.current?.focus();
-
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onCancel();
-        return;
-      }
-
-      if (event.key !== 'Tab') return;
-
-      const focusable = dialogRef.current?.querySelectorAll('button, [href], input, select, textarea');
-      if (!focusable || focusable.length === 0) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      previouslyFocused.current?.focus?.();
-    };
-  }, [open, onCancel]);
+  useModalFocus({ open, containerRef: dialogRef, initialFocusRef: confirmRef, onClose: onCancel });
 
   if (!open) return null;
 
