@@ -295,3 +295,24 @@ describe('deleteAccount', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 });
+
+describe('getPantry', () => {
+  it('returns the list sorted by name, ignoring case, whatever order the API sends', async () => {
+    globalThis.fetch = vi.fn(async () =>
+      jsonResponse(200, {
+        ingredients: [{ id: '1', name: 'Zucchini' }, { id: '2', name: 'apple' }, { id: '3', name: 'Bread' }],
+      })
+    );
+
+    const items = await api.getPantry();
+    expect(items.map((i) => i.name)).toEqual(['apple', 'Bread', 'Zucchini']);
+  });
+
+  it('leaves findPantryByBarcode returning the first matching row', async () => {
+    globalThis.fetch = vi.fn(async () =>
+      jsonResponse(200, { ingredients: [{ id: '1', name: 'Zucchini' }, { id: '2', name: 'apple' }] })
+    );
+
+    await expect(api.findPantryByBarcode('123')).resolves.toMatchObject({ id: '1', name: 'Zucchini' });
+  });
+});
