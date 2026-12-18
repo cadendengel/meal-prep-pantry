@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
-  saveMealDraft, takeMealDraft, pendingMealDraftPath, clearMealDraft, EMPTY_MEAL,
+  saveMealDraft, takeMealDraft, peekMealDraft, pendingMealDraftPath, clearMealDraft, EMPTY_MEAL,
 } from '../mealDraft.js';
 
 function installStorage() {
@@ -108,6 +108,17 @@ describe('saveMealDraft / takeMealDraft', () => {
     expect(meal.ingredients).toEqual([]);
     expect(meal.notes).toBe('');
     expect(meal.name).toBe('');
+  });
+});
+
+describe('peekMealDraft', () => {
+  it('returns the matching draft without removing it', () => {
+    saveMealDraft('/meal/new', ADA, MEAL);
+    expect(peekMealDraft('/meal/new', ADA)).toEqual(MEAL);
+    expect(peekMealDraft('/meal/new', ADA)).toEqual(MEAL);
+    expect(peekMealDraft('/meal/new', BOB)).toBeNull();
+    expect(peekMealDraft('/meal/abc/edit', ADA)).toBeNull();
+    expect(store.has('pendingMealDraft')).toBe(true);
   });
 });
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import MealForm from '../components/MealForm.jsx';
 import AppNav from '../components/AppNav.jsx';
@@ -7,7 +7,9 @@ import { useToast } from '../components/Toast.jsx';
 import useUnsavedChanges from '../hooks/useUnsavedChanges.js';
 import { getMeal, createMeal, updateMeal } from '../utils/api.js';
 import { calculateMealServingSize } from '../utils/mealCalc.js';
-import { EMPTY_MEAL, saveMealDraft, clearMealDraft } from '../utils/mealDraft.js';
+import {
+  EMPTY_MEAL, saveMealDraft, peekMealDraft, takeMealDraft, clearMealDraft,
+} from '../utils/mealDraft.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
 
 function MealEdit({ user, onLogout, targets }) {
@@ -17,19 +19,39 @@ function MealEdit({ user, onLogout, targets }) {
   const toast = useToast();
   const isEditing = !!id;
 
-  const [meal, setMeal] = useState(EMPTY_MEAL);
-  const [loading, setLoading] = useState(isEditing);
+  // A meal whose save hit an expired session, kept for this path and user.
+  // Read in an initializer so it is in place before MealForm's first render,
+  // which copies its meal prop once. Only peeked here: StrictMode mounts the
+  // component twice and keeps the second render, so a take here would leave
+  // that render with nothing. The effect below removes it once committed.
+  const [restored] = useState(() => peekMealDraft(location.pathname, user));
+
+  const [meal, setMeal] = useState(restored || EMPTY_MEAL);
+  const [loading, setLoading] = useState(isEditing && !restored);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  // A restored meal is not saved yet, so the unsaved-changes guard is on.
+  const [dirty, setDirty] = useState(!!restored);
   const [logoutPending, setLogoutPending] = useState(false);
 
   // Any in-app navigation away while dirty (nav links, Back, Cancel) is
   // held by the blocker until the dialog below is answered.
   const blocker = useUnsavedChanges(dirty && !saving);
 
+  const restoredToastShown = useRef(false);
   useEffect(() => {
-    if (!isEditing) return;
+    if (!restored) return;
+    // A draft restores once: reopening the form later starts empty.
+    takeMealDraft(location.pathname, user);
+    if (restoredToastShown.current) return;
+    restoredToastShown.current = true;
+    toast.info('Restored the meal you were saving when your session expired. Save it to keep it.');
+    // Mount only: the draft belongs to the path and user this form opened with.
+  }, [restored]);
+
+  useEffect(() => {
+    // The restored draft wins over the server copy.
+    if (!isEditing || restored) return;
 
     let cancelled = false;
     (async () => {
@@ -45,7 +67,7 @@ function MealEdit({ user, onLogout, targets }) {
     })();
 
     return () => { cancelled = true; };
-  }, [id, isEditing]);
+  }, [id, isEditing, restored]);
 
   const handleDirtyChange = useCallback(() => setDirty(true), []);
 

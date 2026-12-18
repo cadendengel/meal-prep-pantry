@@ -98,14 +98,23 @@ export function saveMealDraft(path, user, meal) {
 }
 
 /**
+ * The draft for `path` and `user`, or null; storage is left as it is.
+ * For render code, which React may run more than once (StrictMode).
+ */
+export function peekMealDraft(path, user) {
+  const draft = readDraft();
+  if (!draft || draft.path !== path || !ownedBy(draft, user)) return null;
+  return normalize(draft.meal);
+}
+
+/**
  * The draft for `path` and `user`, removed from storage, or null (the
  * stored draft, if any, is left alone).
  */
 export function takeMealDraft(path, user) {
-  const draft = readDraft();
-  if (!draft || draft.path !== path || !ownedBy(draft, user)) return null;
-  removeKey();
-  return normalize(draft.meal);
+  const meal = peekMealDraft(path, user);
+  if (meal) removeKey();
+  return meal;
 }
 
 /**
