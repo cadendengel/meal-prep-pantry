@@ -5,9 +5,13 @@ import {
   getMealsCollection,
   getIngredientsCollection,
   getPasswordResetsCollection,
+  getRateLimitsCollection,
 } from '../../lib/mongodb.js';
 import { authenticateRequest, sendError, sendSuccess } from '../../lib/auth.js';
-import { consumeAttempt, resetAttempts } from '../../lib/rateLimit.js';
+import { consumeWindow, resetWindow } from '../../lib/rateLimitStore.js';
+
+const DELETE_ACCOUNT_MAX_ATTEMPTS = 10;
+const DELETE_ACCOUNT_WINDOW_MS = 15 * 60 * 1000;
 
 /**
  * Delete every record that belongs to one user.
@@ -60,11 +64,22 @@ export default async function handler(req, res) {
     }
 
     // Every attempt counts, as on login, so a correct guess cannot slip
-    // through once the limit is reached.
+    // through once the limit is reached. A limiter failure fails open: the
+    // password check below still applies.
     const rateKey = `delete-account:${userId}`;
-    const { limited, retryAfterSeconds } = consumeAttempt(rateKey);
-    if (limited) {
-      res.setHeader('Retry-After', String(retryAfterSeconds));
+    let rateLimits;
+    let limit = { limited: false, retryAfterSeconds: 0 };
+    try {
+      rateLimits = await getRateLimitsCollection();
+      limit = await consumeWindow(rateLimits, rateKey, {
+        max: DELETE_ACCOUNT_MAX_ATTEMPTS,
+        windowMs: DELETE_ACCOUNT_WINDOW_MS,
+      });
+    } catch (error) {
+      console.error('Delete account rate limit failed:', error);
+    }
+    if (limit.limited) {
+      res.setHeader('Retry-After', String(limit.retryAfterSeconds));
       return sendError(res, 429, 'Too many attempts. Please try again later.');
     }
 
@@ -77,7 +92,16 @@ export default async function handler(req, res) {
     }
 
     const deleted = await deleteAccountData(userId);
-    resetAttempts(rateKey);
+
+    // The account is gone: a failed clear must not turn that into a 500.
+    // Without a collection nothing was counted, so there is nothing to clear.
+    if (rateLimits) {
+      try {
+        await resetWindow(rateLimits, rateKey);
+      } catch (error) {
+        console.error('Delete account rate limit reset failed:', error);
+      }
+    }
 
     return sendSuccess(res, { deleted });
   } catch (error) {

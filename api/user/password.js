@@ -1,9 +1,16 @@
 import bcrypt from 'bcryptjs';
 import { ObjectId } from 'mongodb';
-import { getUsersCollection, getPasswordResetsCollection } from '../../lib/mongodb.js';
+import {
+  getUsersCollection,
+  getPasswordResetsCollection,
+  getRateLimitsCollection,
+} from '../../lib/mongodb.js';
 import { authenticateRequest, sendError, sendSuccess, generateToken } from '../../lib/auth.js';
-import { consumeAttempt, resetAttempts } from '../../lib/rateLimit.js';
+import { consumeWindow, resetWindow } from '../../lib/rateLimitStore.js';
 import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES } from '../../lib/passwordRules.js';
+
+const CHANGE_PASSWORD_MAX_ATTEMPTS = 10;
+const CHANGE_PASSWORD_WINDOW_MS = 15 * 60 * 1000;
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
@@ -51,11 +58,22 @@ export default async function handler(req, res) {
     }
 
     // Counted before the compare, as login does, so once the limit is hit a
-    // correct guess is refused too. A success clears the count.
+    // correct guess is refused too. A success clears the count. A limiter
+    // failure fails open: the password check below still applies.
     const attemptKey = `change-password:${userId}`;
-    const { limited, retryAfterSeconds } = consumeAttempt(attemptKey);
-    if (limited) {
-      res.setHeader('Retry-After', String(retryAfterSeconds));
+    let rateLimits;
+    let limit = { limited: false, retryAfterSeconds: 0 };
+    try {
+      rateLimits = await getRateLimitsCollection();
+      limit = await consumeWindow(rateLimits, attemptKey, {
+        max: CHANGE_PASSWORD_MAX_ATTEMPTS,
+        windowMs: CHANGE_PASSWORD_WINDOW_MS,
+      });
+    } catch (error) {
+      console.error('Change password rate limit failed:', error);
+    }
+    if (limit.limited) {
+      res.setHeader('Retry-After', String(limit.retryAfterSeconds));
       return sendError(res, 429, 'Too many attempts. Please try again later.');
     }
 
@@ -84,7 +102,15 @@ export default async function handler(req, res) {
     const resets = await getPasswordResetsCollection();
     await resets.deleteMany({ userId: updated._id.toString() });
 
-    resetAttempts(attemptKey);
+    // The password has changed: a failed clear must not turn that into a 500.
+    // Without a collection nothing was counted, so there is nothing to clear.
+    if (rateLimits) {
+      try {
+        await resetWindow(rateLimits, attemptKey);
+      } catch (error) {
+        console.error('Change password rate limit reset failed:', error);
+      }
+    }
 
     return sendSuccess(res, {
       token: generateToken(userId),
