@@ -37,3 +37,33 @@ The plan checker counts sentences by periods, so a quoted string that ends in a 
 The plan checker counts sentences by full stops, so a quoted message ending in a full stop inside a scenario (e.g. 'Please try again later.') counts as an extra sentence; keep quoted messages out of scenario and task fields.
 
 *2026-12-17, from FAC-30, approved in the Inbox.*
+
+## The factory's plan check rejects HTML tag names written in angle brackets in a plan fil...
+
+The factory's plan check rejects HTML tag names written in angle brackets in a plan file as placeholder text; write 'label element' or 'h4 element' in plain words instead.
+
+*2026-12-18, from FAC-309, approved in the Inbox.*
+
+## PM specs for meal-prep-pantry can name handler test files under api/**/__tests__/, but...
+
+PM specs for meal-prep-pantry can name handler test files under api/**/__tests__/, but FACTORY.md requires handler tests in lib/__tests__/ (never under api/, which Vercel deploys); plan against the existing lib/__tests__ file for that handler (e.g. changePassword.test.js, deleteAccount.test.js) and say so as an Assumption.
+
+*2026-12-18, from FAC-314, approved in the Inbox.*
+
+## The factory's plan check treats any angle-bracket token such as <IngredientPicker>, <fo...
+
+The factory's plan check treats any angle-bracket token such as <IngredientPicker>, <form> or /meal/<id> as a placeholder; in plan files, name elements in words and write route params as :id.
+
+*2026-12-18, from FAC-378, approved in the Inbox.*
+
+## The plan checker rejects any angle-bracket text such as '<id of Y>' or '<field>' as a p...
+
+The plan checker rejects any angle-bracket text such as '<id of Y>' or '<field>' as a placeholder, even inside quoted error-message templates; describe it in words instead (e.g. 'the field name followed by ...').
+
+*2026-12-18, from FAC-386, approved in the Inbox.*
+
+## React 18.3 StrictMode (main.jsx) renders a newly mounted component twice and keeps the...
+
+React 18.3 StrictMode (main.jsx) renders a newly mounted component twice and keeps the second render's hook state, so a useState initializer with a side effect (such as removing a storage key) runs twice and the kept render sees the effect already done. Read without side effects in the initializer, and do the removal in a useEffect that does nothing when run a second time.
+
+*2026-12-18, from FAC-414, approved in the Inbox.*

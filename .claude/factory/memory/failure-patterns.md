@@ -343,3 +343,141 @@ On Vite 6+/8 the dev server's cors middleware runs before plugin configureServer
 On Vite 8, Vite's CORS middleware runs before plugin configureServer middlewares and answers every OPTIONS request with an empty 204, so the e2e API emulator never sees OPTIONS (account-delete.spec.js Allow-header test fails); vite.config.e2e.js sets server.cors:false for this.
 
 *2026-12-17, from FAC-139, approved in the Inbox.*
+
+## Symptom: the factory's plan check rejects a PM plan with 'placeholder text' for a key p...
+
+Symptom: the factory's plan check rejects a PM plan with 'placeholder text' for a key pattern such as login:<ip>. Cause: any angle-bracketed word is read as an unfilled placeholder. Fix: write variable parts in plan files with braces, such as login:{ip}.
+
+*2026-12-18, from FAC-280, approved in the Inbox.*
+
+## Symptom: `npm run test:e2e` or serve:qa times out with 'Server did not respond ... (las...
+
+Symptom: `npm run test:e2e` or serve:qa times out with 'Server did not respond ... (last: fetch failed)' although Vite says it is ready. Cause: the run's FACTORY_PORT is on fetch's blocked-port list (seen with 4190), so Node's fetch refuses it. Fix: set E2E_PORT to another free port from FACTORY_PORT+1 to +9.
+
+*2026-12-18, from FAC-262, approved in the Inbox.*
+
+## npm run test:e2e exits 1 with 'Found another Vite dev process for this project' while n...
+
+npm run test:e2e exits 1 with 'Found another Vite dev process for this project' while npm run serve:qa is running from the same checkout, even on another E2E_PORT, because Vite 8 locks one dev server per project. Stop serve:qa before running the browser specs.
+
+*2026-12-18, from FAC-258, approved in the Inbox.*
+
+## Symptom: npm run test:e2e exits 1 at once with 'vite:command-lock: Found another Vite d...
+
+Symptom: npm run test:e2e exits 1 at once with 'vite:command-lock: Found another Vite dev process for this project' even on a different E2E_PORT. Cause: Vite 8 allows one dev server per checkout, so a running npm run serve:qa blocks the browser specs. Fix: run the browser specs before starting serve:qa, or stop serve:qa first (killing its vite process also stops its in-memory MongoDB, so seeded data is lost).
+
+*2026-12-18, from FAC-257, approved in the Inbox.*
+
+## Symptom: an overflow check in e2e/specs/mobile.spec.js passes although the page is too...
+
+Symptom: an overflow check in e2e/specs/mobile.spec.js passes although the page is too wide. Cause: the mobile Playwright project emulates a phone, where window.innerWidth grows with overflowing content (scrollWidth 666, innerWidth 666, clientWidth 390). Fix: compare scrollWidth with document.documentElement.clientWidth, and prove the check fails by temporarily adding a min-width: 600px rule.
+
+*2026-12-18, from FAC-311, approved in the Inbox.*
+
+## Symptom: npm run test:e2e fails before any test runs. Cause 1: serve:qa is running in t...
+
+Symptom: npm run test:e2e fails before any test runs. Cause 1: serve:qa is running in the same checkout and Vite's command-lock refuses a second dev server, even on another E2E_PORT; stop serve:qa first. Cause 2: 'GenericMMSError: Instance failed to start within 10000ms' when other runs saturate the CPU; wait for the load to drop and rerun.
+
+*2026-12-18, from FAC-259, approved in the Inbox.*
+
+## Symptom: npm run test:e2e exits 1 at once with 'Found another Vite dev process for this...
+
+Symptom: npm run test:e2e exits 1 at once with 'Found another Vite dev process for this project'. Cause: Vite allows one dev server per checkout, even on another port, so it cannot run while npm run serve:qa is up. Fix: stop serve:qa before running the browser tests.
+
+*2026-12-18, from FAC-256, approved in the Inbox.*
+
+## npm run test:e2e fails at startup with a 'vite:command-lock' error while npm run serve:...
+
+npm run test:e2e fails at startup with a 'vite:command-lock' error while npm run serve:qa is running from the same checkout, even on a different E2E_PORT: Vite allows one dev server per checkout. Stop serve:qa before running the browser suite, or run the suite first.
+
+*2026-12-18, from FAC-257, approved in the Inbox.*
+
+## npm run test:e2e fails while npm run serve:qa is running from the same checkout, even o...
+
+npm run test:e2e fails while npm run serve:qa is running from the same checkout, even on another E2E_PORT: Vite refuses with 'Found another Vite dev process for this project'. Stop serve:qa first. On Windows, stopping the background task leaves node e2e/serve.js, vite and mongod running: find them by command line and parent PID, confirm they belong to this checkout, then stop them.
+
+*2026-12-18, from FAC-308, approved in the Inbox.*
+
+## Symptom: an e2e test asserting a toast is absent with expect(locator).toHaveCount(0) pa...
+
+Symptom: an e2e test asserting a toast is absent with expect(locator).toHaveCount(0) passes even on the unfixed code. Cause: the assertion retries up to 5 s and the success toast closes after 5 s, and a slow poll for the result can use up that time first. Fix: poll for the result with intervals [50], wait about 1 s, then assert expect(await locator.count()).toBe(0) once; confirm the test fails with the src change reverted.
+
+*2026-12-18, from FAC-310, approved in the Inbox.*
+
+## Symptom: npm run test:e2e or a second serve:qa fails with 'Found another Vite dev proce...
+
+Symptom: npm run test:e2e or a second serve:qa fails with 'Found another Vite dev process for this project' even on a different free port. Cause: Vite 8.4's command lock allows one dev server per checkout. Fix: stop the running serve:qa before running test:e2e from the same checkout.
+
+*2026-12-18, from FAC-312, approved in the Inbox.*
+
+## npm run test:e2e exits 1 with 'Found another Vite dev process for this project' while n...
+
+npm run test:e2e exits 1 with 'Found another Vite dev process for this project' while npm run serve:qa is running from the same checkout, even on another E2E_PORT (Vite's command lock). Stop serve:qa before running the browser specs.
+
+*2026-12-18, from FAC-309, approved in the Inbox.*
+
+## npm run test:e2e fails with 'Found another Vite dev process for this project' while npm...
+
+npm run test:e2e fails with 'Found another Vite dev process for this project' while npm run serve:qa is running from the same checkout, even on a different E2E_PORT, because Vite locks per project. Stop serve:qa before running the browser suite, or run the suite first.
+
+*2026-12-18, from FAC-310, approved in the Inbox.*
+
+## Symptom: e2e/specs/error-boundary.spec.js fails now and then with 'apiResponse.json: Re...
+
+Symptom: e2e/specs/error-boundary.spec.js fails now and then with 'apiResponse.json: Response has been disposed', raised in its rewriteMeals route handler. It also happens on react-router 6.30.6 under load, so compare with the parent commit using --repeat-each before blaming a change.
+
+*2026-12-18, from FAC-300, approved in the Inbox.*
+
+## npm run test:e2e fails with 'Found another Vite dev process for this project' while npm...
+
+npm run test:e2e fails with 'Found another Vite dev process for this project' while npm run serve:qa is running from the same checkout, even on another port. Stop serve:qa first, or run the tests from a separate copy.
+
+*2026-12-18, from FAC-311, approved in the Inbox.*
+
+## To send a real Ctrl+C to serve:qa on this Windows host from the agent shell, the sender...
+
+To send a real Ctrl+C to serve:qa on this Windows host from the agent shell, the sender must first call SetConsoleCtrlHandler(None, False) to clear the inherited ignore-Ctrl+C flag. Then spawn it with CREATE_NEW_CONSOLE, AttachConsole and GenerateConsoleCtrlEvent(0, 0). Without that, node ignores the event and the run looks hung on every commit.
+
+*2026-12-18, from FAC-317, approved in the Inbox.*
+
+## Symptom: a scripted README.md edit leaves the file empty (0 bytes) and staged. Cause: P...
+
+Symptom: a scripted README.md edit leaves the file empty (0 bytes) and staged. Cause: Python open(p,'w') truncates the file and then fails with UnicodeEncodeError on the box-drawing character U+2502 under the Windows cp1252 default. Fix: pass encoding='utf-8' and newline='' to both open() calls, and restore a damaged conflicted file with git checkout --merge -- <file>.
+
+*2026-12-18, from FAC-313, approved in the Inbox.*
+
+## Running npm run test:e2e and npm run serve:qa from the same checkout at the same time f...
+
+Running npm run test:e2e and npm run serve:qa from the same checkout at the same time fails: Vite's command lock refuses the second server ('Found another Vite dev process for this project'), even on a different E2E_PORT. Run them one after the other.
+
+*2026-12-18, from FAC-381, approved in the Inbox.*
+
+## Editing e2e/specs/pantry.spec.js with Python: open(p,'w') truncates the file before enc...
+
+Editing e2e/specs/pantry.spec.js with Python: open(p,'w') truncates the file before encoding, so a non-ASCII character such as '≈' under the default cp1252 codec raises UnicodeEncodeError and leaves the file empty. Read and write with encoding='utf-8' and newline='', and restore with git checkout if it happens.
+
+*2026-12-18, from FAC-385, approved in the Inbox.*
+
+## autoqa's host_guard Bash hook rejects any command whose text contains a URL-like string...
+
+autoqa's host_guard Bash hook rejects any command whose text contains a URL-like string such as '=HYPERLINK("http://x")', even inside test data or JSON on stdin. Write probe scripts and matrix.py JSON payloads to files with the Write tool and pass them by path or with '<'.
+
+*2026-12-18, from FAC-383, approved in the Inbox.*
+
+## While npm run serve:qa is running from a checkout, npm run test:e2e in the same checkou...
+
+While npm run serve:qa is running from a checkout, npm run test:e2e in the same checkout (even on another E2E_PORT) refuses to start Vite ('vite:command-lock: Found another Vite dev process') but still exits 0 with no tests run; stop serve:qa before running e2e and check the log for 'N passed'.
+
+*2026-12-18, from FAC-384, approved in the Inbox.*
+
+## npm run test:e2e fails at once with 'vite:command-lock: Found another Vite dev process...
+
+npm run test:e2e fails at once with 'vite:command-lock: Found another Vite dev process for this project' while npm run serve:qa is running from the same checkout, even on another E2E_PORT; stop serve:qa before the browser suite (the npm wrapper still exits 0, so read e2e output for 'passed').
+
+*2026-12-18, from FAC-386, approved in the Inbox.*
+
+## In autoqa runs, Bash commands whose text contains a third-party hostname (even world.op...
+
+In autoqa runs, Bash commands whose text contains a third-party hostname (even world.openfoodfacts.org inside JSON criteria, or a literal 'https://' grep pattern) are denied by host_guard.py; write matrix init/set-many/note JSON with the Write tool and pass it via '< file' on stdin.
+
+*2026-12-18, from FAC-387, approved in the Inbox.*
