@@ -141,6 +141,84 @@ test.describe('meal serving size with densities', () => {
       .toHaveText('Serving Size: 218.29 g (converted using density)');
   });
 
+  test.describe('mixed units that convert into each other', () => {
+    const gramsAndOunce = () => [
+      ingredient({ name: 'Rice', servingSizeQuantity: 100, servingSizeUnit: 'g', servingsUsed: 1 }),
+      ingredient({ name: 'Cheese', servingSizeQuantity: 1, servingSizeUnit: 'oz', servingsUsed: 1 }),
+    ];
+
+    test('the form combines g and oz into one amount', async ({
+      signedInPage: page, api, account,
+    }) => {
+      const meal = await seedMeal(api, account.token, {
+        name: 'Mixed Mass', servingsPerMeal: 1, ingredients: gramsAndOunce(),
+      });
+
+      await page.goto(`/meal/${meal.id}/edit`);
+      const perServing = page.locator('.meal-size-calculation');
+      await expect(perServing.locator('.serving-breakdown')).toHaveText('128.35 g');
+      await expect(perServing).not.toContainText('cannot convert');
+      await expect(perServing).not.toContainText('converted using density');
+    });
+
+    test('saving stores the combined serving size and the view shows it', async ({
+      signedInPage: page, api, account,
+    }) => {
+      const meal = await seedMeal(api, account.token, {
+        name: 'Mixed Mass', servingsPerMeal: 1, ingredients: gramsAndOunce(),
+      });
+
+      await saveEdit(page, meal.id);
+
+      const { meals } = await (await api.get('/api/meals', auth(account.token))).json();
+      const saved = meals.find((m) => m.id === meal.id);
+      expect(saved.servingSize).toBe(128.35);
+      expect(saved.servingUnit).toBe('g');
+      expect(saved.servingSizeUsesDensity).toBe(false);
+
+      await page.goto(`/meal/${meal.id}`);
+      await expect(page.locator('.info-item', { hasText: 'Serving Size:' }))
+        .toHaveText('Serving Size: 128.35 g');
+    });
+
+    test('a meal saved with the old first-unit value still shows it', async ({
+      signedInPage: page, api, account,
+    }) => {
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error));
+      const meal = await seedMeal(api, account.token, {
+        name: 'Old Mixed Mass', servingsPerMeal: 1, servingSize: 100, servingUnit: 'g',
+        ingredients: gramsAndOunce(),
+      });
+
+      await page.goto(`/meal/${meal.id}`);
+      await expect(page.locator('.info-item', { hasText: 'Serving Size:' }))
+        .toHaveText('Serving Size: 100 g');
+      expect(errors).toEqual([]);
+    });
+
+    test('cups and tablespoons save in ml', async ({
+      signedInPage: page, api, account,
+    }) => {
+      const meal = await seedMeal(api, account.token, {
+        name: 'Mixed Volume', servingsPerMeal: 2,
+        ingredients: [
+          ingredient({ name: 'Milk', servingSizeQuantity: 1, servingSizeUnit: 'cup' }),
+          ingredient({ name: 'Cream', servingSizeQuantity: 2, servingSizeUnit: 'tbsp' }),
+        ],
+      });
+
+      await page.goto(`/meal/${meal.id}/edit`);
+      await expect(page.locator('.meal-size-calculation .serving-breakdown')).toHaveText('133.08 ml');
+      await saveEdit(page, meal.id);
+
+      const { meals } = await (await api.get('/api/meals', auth(account.token))).json();
+      const saved = meals.find((m) => m.id === meal.id);
+      expect(saved.servingSize).toBe(133.08);
+      expect(saved.servingUnit).toBe('ml');
+    });
+  });
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
