@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MEAL_INGREDIENT_DEFAULTS, blankIngredient, fromPantry } from '../mealIngredient.js';
+import { MEAL_INGREDIENT_DEFAULTS, blankIngredient, fromPantry, findPantryMatch } from '../mealIngredient.js';
 import { buildIngredientFields, buildMealIngredient } from '../../../lib/validation.js';
 
 // Stored on a pantry item and deliberately not copied into a meal.
@@ -150,5 +150,63 @@ describe('field list', () => {
 
   it('gives a blank row the fields the API stores for a meal ingredient', () => {
     expect(Object.keys(blankIngredient()).sort()).toEqual(Object.keys(buildMealIngredient({})).sort());
+  });
+});
+
+describe('findPantryMatch', () => {
+  const peanut = { id: 'p1', name: 'Peanut Butter', barcode: '9999999999999', brand: 'Testbrand' };
+  const oats = { id: 'p2', name: 'Oats', barcode: ' 1234567890123 ' };
+  const noBarcode = { id: 'p3', name: 'Salt' };
+  const pantry = [noBarcode, peanut, oats];
+
+  it('returns the item named by sourceIngredientId', () => {
+    expect(findPantryMatch({ sourceIngredientId: 'p2', barcode: '' }, pantry)).toBe(oats);
+  });
+
+  it('prefers the sourceIngredientId over another item with the same barcode', () => {
+    expect(findPantryMatch({ sourceIngredientId: 'p2', barcode: '9999999999999' }, pantry)).toBe(oats);
+  });
+
+  it('matches by trimmed barcode when sourceIngredientId is missing', () => {
+    expect(findPantryMatch({ barcode: '1234567890123  ' }, pantry)).toBe(oats);
+    expect(findPantryMatch({ barcode: '9999999999999' }, pantry)).toBe(peanut);
+  });
+
+  it('matches by barcode when sourceIngredientId points to no item', () => {
+    expect(findPantryMatch({ sourceIngredientId: 'deleted', barcode: '9999999999999' }, pantry)).toBe(peanut);
+  });
+
+  it('returns the first item with the barcode', () => {
+    const twin = { id: 'p4', barcode: '9999999999999' };
+    expect(findPantryMatch({ barcode: '9999999999999' }, [peanut, twin])).toBe(peanut);
+  });
+
+  it('returns null for an empty or whitespace barcode', () => {
+    expect(findPantryMatch({ barcode: '' }, pantry)).toBeNull();
+    expect(findPantryMatch({ barcode: '   ' }, [...pantry, { id: 'p5', barcode: '' }, { id: 'p6', barcode: '  ' }])).toBeNull();
+  });
+
+  it('returns null for a row with no barcode or sourceIngredientId fields', () => {
+    expect(findPantryMatch({ name: 'Peanut Butter' }, pantry)).toBeNull();
+  });
+
+  it('returns null for sourceIngredientId null or not a string', () => {
+    expect(findPantryMatch({ sourceIngredientId: null, barcode: null }, pantry)).toBeNull();
+    expect(findPantryMatch({ sourceIngredientId: 1, barcode: 9999999999999 }, [{ id: 1, barcode: 9999999999999 }])).toBeNull();
+    expect(findPantryMatch({ sourceIngredientId: '' }, [{ id: '' }])).toBeNull();
+  });
+
+  it('returns null when sourceIngredientId points to no item and there is no barcode', () => {
+    expect(findPantryMatch({ sourceIngredientId: 'deleted', barcode: '' }, pantry)).toBeNull();
+  });
+
+  it('returns null for an empty or missing pantry', () => {
+    expect(findPantryMatch({ sourceIngredientId: 'p1', barcode: '9999999999999' }, [])).toBeNull();
+    expect(findPantryMatch({ sourceIngredientId: 'p1', barcode: '9999999999999' }, undefined)).toBeNull();
+    expect(findPantryMatch(undefined, pantry)).toBeNull();
+  });
+
+  it('never matches items without a barcode field', () => {
+    expect(findPantryMatch({ barcode: 'undefined' }, [noBarcode])).toBeNull();
   });
 });
