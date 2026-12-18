@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { parseNutritionLabel, hasValidNutritionData, formatNutritionSummary } from '../utils/nutritionParser.js';
 import { calculateIngredientTotals } from '../utils/mealCalc.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
@@ -6,9 +6,11 @@ import { fitWithin } from '../utils/imageSize.js';
 import {
   listUnits, knownUnit, isCountUnit, isValidDensity, convert, dimensionOf, MASS, VOLUME, ML_PER_CUP,
 } from '../utils/units.js';
-import { createPantryIngredient } from '../utils/api.js';
+import { createPantryIngredient, getPantry, updatePantryIngredient } from '../utils/api.js';
+import { MEAL_INGREDIENT_DEFAULTS, findPantryMatch } from '../utils/mealIngredient.js';
 import { useToast } from './Toast.jsx';
 import BarcodeLookup from './BarcodeLookup.jsx';
+import ConfirmDialog from './ConfirmDialog.jsx';
 
 // tesseract.js is loaded only when a label is scanned, and its worker, cores
 // and English data come from /tesseract/ on this site (copied there by
@@ -39,6 +41,8 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
   const [isDragging, setIsDragging] = useState(false);
   const [macroTextInput, setMacroTextInput] = useState('');
   const [savingToPantry, setSavingToPantry] = useState(false);
+  // The pantry item 'Save to pantry' found for this row, while the dialog asks.
+  const [pantryMatch, setPantryMatch] = useState(null);
   // Display only: servingsUsed stays the one stored quantity.
   const [amountUnitChoice, setAmountUnitChoice] = useState(null);
   // What the user is typing into 'Amount used', with the servings and unit
@@ -221,11 +225,61 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
     }
     setSavingToPantry(true);
     try {
+      // The row may already be in the pantry: the item it was added from, or
+      // one with its barcode. Updating that item keeps the pantry free of copies.
+      let pantryItems;
+      try {
+        pantryItems = await getPantry();
+      } catch (error) {
+        toast.error(error.message || 'Could not save to the pantry.');
+        return;
+      }
+      if (!mountedRef.current) return;
+
+      const match = findPantryMatch(ingredient, pantryItems);
+      if (match) {
+        setPantryMatch(match);
+        return;
+      }
+
       // A meal saved by an older version can hold a unit the pantry refuses.
-      await createPantryIngredient({ ...ingredient, servingSizeUnit: knownUnit(ingredient.servingSizeUnit) });
+      const created = await createPantryIngredient({ ...ingredient, servingSizeUnit: knownUnit(ingredient.servingSizeUnit) });
       toast.success(`Saved ${ingredient.name} to your pantry.`);
+      // Recorded so the next click finds this item instead of adding another.
+      if (created?.id) onUpdate(ingredient.id, (prev) => ({ ...prev, sourceIngredientId: created.id }));
     } catch (error) {
       toast.error(error.message || 'Could not save to the pantry.');
+    } finally {
+      setSavingToPantry(false);
+    }
+  };
+
+  // Stable, because ConfirmDialog re-runs its focus effect when onCancel changes.
+  const cancelPantryUpdate = useCallback(() => setPantryMatch(null), []);
+
+  const confirmPantryUpdate = async () => {
+    const match = pantryMatch;
+    if (!match) return;
+    setPantryMatch(null);
+    setSavingToPantry(true);
+    // PUT replaces every field, so the row's values go over the item's own:
+    // pantry-only fields such as brand are kept. A field missing from a row
+    // saved by an older version keeps the item's value.
+    const rowFields = Object.fromEntries(
+      Object.keys(MEAL_INGREDIENT_DEFAULTS)
+        .filter((field) => ingredient[field] !== undefined)
+        .map((field) => [field, ingredient[field]])
+    );
+    try {
+      await updatePantryIngredient(match.id, {
+        ...match,
+        ...rowFields,
+        servingSizeUnit: knownUnit(ingredient.servingSizeUnit),
+      });
+      toast.success(`Updated ${ingredient.name} in your pantry.`);
+      onUpdate(ingredient.id, (prev) => ({ ...prev, sourceIngredientId: match.id }));
+    } catch (error) {
+      toast.error(error.message || 'Could not update the pantry item.');
     } finally {
       setSavingToPantry(false);
     }
@@ -580,6 +634,17 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pantryMatch !== null}
+        title="Update pantry item"
+        message={`Update "${pantryMatch?.name ?? ''}" in your pantry with this row's values?`}
+        confirmLabel="Update"
+        cancelLabel="Cancel"
+        tone="primary"
+        onConfirm={confirmPantryUpdate}
+        onCancel={cancelPantryUpdate}
+      />
     </div>
   );
 }
