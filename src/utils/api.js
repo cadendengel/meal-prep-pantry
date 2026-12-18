@@ -100,7 +100,11 @@ async function apiRequest(endpoint, options = {}) {
     if (response.status === 401 && token) {
       logout();
       notifySessionExpired();
-      throw new Error('Your session has expired. Please log in again.');
+      // Marked so callers can tell an expiry from an ordinary failure
+      // (MealEdit keeps the meal being saved for after the next login).
+      const expired = new Error('Your session has expired. Please log in again.');
+      expired.sessionExpired = true;
+      throw expired;
     }
 
     if (data?.error) {
