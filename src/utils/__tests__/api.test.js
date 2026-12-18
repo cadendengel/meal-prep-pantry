@@ -166,6 +166,30 @@ describe('401 session expiry', () => {
     expect(api.isAuthenticated()).toBe(false);
   });
 
+  it('marks the thrown error as a session expiry', async () => {
+    store.set('token', 'expired-token');
+    api.saveCurrentUser({ id: '1', name: 'Ada', email: 'a@b.co' });
+    globalThis.fetch = vi.fn(async () => jsonResponse(401, { error: 'Unauthorized' }));
+
+    const err = await api.createMeal({ name: 'x' }).catch((e) => e);
+
+    expect(err).toBeInstanceOf(Error);
+    expect(err.sessionExpired).toBe(true);
+    expect(err.message).toBe('Your session has expired. Please log in again.');
+    expect(store.has('token')).toBe(false);
+    expect(store.has('user')).toBe(false);
+  });
+
+  it('does not mark other errors as a session expiry', async () => {
+    store.set('token', 'good-token');
+    globalThis.fetch = vi.fn(async () => jsonResponse(400, { error: 'Bad meal' }));
+
+    const err = await api.createMeal({ name: 'x' }).catch((e) => e);
+
+    expect(err.message).toBe('Bad meal');
+    expect(err.sessionExpired).toBeUndefined();
+  });
+
   it('does not fire for a 401 when no token was sent', async () => {
     const listener = vi.fn();
     api.onSessionExpired(listener);
