@@ -5,6 +5,7 @@
  */
 
 import { calculateIngredientTotals } from './mealCalc.js';
+import { ML_PER_CUP } from './units.js';
 
 function escapeCsvCell(value) {
   if (value === null || value === undefined) return '';
@@ -66,18 +67,68 @@ export function mealsToCsv(meals) {
   return rows.map((row) => row.map(escapeCsvCell).join(',')).join('\n');
 }
 
+/** Grams in 1 cup for a stored density, to 1 decimal, or '' when there is none. */
+function cupWeightCell(density) {
+  if (density === null || density === undefined || density === '') return '';
+  const value = Number(density);
+  if (!Number.isFinite(value) || value <= 0) return '';
+  return Math.round(value * ML_PER_CUP * 10) / 10;
+}
+
 /**
- * Serialize meals as readable JSON.
+ * Build a CSV with one row per pantry item.
+ *
+ * @param {Array} items - Pantry items to export (a non-array is treated as empty)
+ * @returns {string} CSV text with a header row
+ */
+export function pantryToCsv(items) {
+  const header = [
+    'Name', 'Brand', 'Barcode', 'Serving Size', 'Serving Unit',
+    'Servings Per Container', 'Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)',
+    'Price', 'Cup Weight (g)', 'Store URL', 'Notes',
+  ];
+
+  const rows = [header];
+
+  for (const item of Array.isArray(items) ? items : []) {
+    if (!item || typeof item !== 'object') continue;
+    rows.push([
+      item.name,
+      item.brand,
+      item.barcode,
+      item.servingSizeQuantity,
+      item.servingSizeUnit,
+      item.servingsPerContainer,
+      item.caloriesPerServing,
+      item.proteinPerServing,
+      item.carbsPerServing,
+      item.fatPerServing,
+      item.price,
+      cupWeightCell(item.density),
+      item.productUrl,
+      item.notes,
+    ].map((value) => (typeof value === 'number' && !Number.isFinite(value) ? '' : value)));
+  }
+
+  return rows.map((row) => row.map(escapeCsvCell).join(',')).join('\n');
+}
+
+/**
+ * Serialize meals and pantry items as readable JSON.
  *
  * @param {Array} meals - Meals to export
+ * @param {Array} [pantry] - Pantry items to export (a non-array is treated as empty)
  * @returns {string} JSON text
  */
-export function mealsToJson(meals) {
+export function mealsToJson(meals, pantry = []) {
+  const items = Array.isArray(pantry) ? pantry : [];
   return JSON.stringify(
     {
       exportedAt: new Date().toISOString(),
       mealCount: meals.length,
       meals: meals.map(({ userId, ...meal }) => meal),
+      pantryCount: items.length,
+      pantry: items.map(({ userId, ...item }) => item),
     },
     null,
     2
