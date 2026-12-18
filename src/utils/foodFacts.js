@@ -10,12 +10,12 @@
  * the rest of the app works in servings.
  */
 
-import { densityFromServing, servingAmounts, isPlausibleDensity, parseServingSize } from './units.js';
+import { densityFromServing, servingAmounts, isPlausibleDensity, parseServingSize, dimensionOf, isCountUnit } from './units.js';
 
 export { parseServingSize };
 
 const ENDPOINT = 'https://world.openfoodfacts.org/api/v2/product';
-export const FIELDS = 'product_name,brands,serving_size,serving_quantity,quantity,nutriments,code,serving_quantity_unit';
+export const FIELDS = 'product_name,brands,serving_size,serving_quantity,quantity,nutriments,code,serving_quantity_unit,nutrition_data_per';
 
 /**
  * Report whether a string looks like a product barcode.
@@ -60,6 +60,43 @@ function productDensity(product) {
   return density === null ? null : Math.round(density * 1e4) / 1e4;
 }
 
+// A volume in the package text: "1 L", "500 mL", "75 cl", "1,5 l".
+const VOLUME_QUANTITY = /\b\d+(?:[.,]\d+)?\s*(?:ml|cl|l)\b/i;
+
+function cleanText(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
+
+/**
+ * Pick g or ml for a product whose values are per 100. The unit field
+ * comes first, then nutrition_data_per, then the package text; g otherwise.
+ *
+ * @param {object} product - Product node from the API
+ * @returns {'g' | 'ml'} Unit of the 100
+ */
+function per100Unit(product) {
+  const unit = cleanText(product?.serving_quantity_unit);
+  if (unit === 'ml' || unit === 'g') return unit;
+  if (cleanText(product?.nutrition_data_per) === '100ml') return 'ml';
+  if (typeof product?.quantity === 'string' && VOLUME_QUANTITY.test(product.quantity)) return 'ml';
+  return 'g';
+}
+
+/**
+ * Pick quantity and unit for a per-serving product. The serving_size text
+ * comes first; serving_quantity with its unit is the fallback.
+ *
+ * @param {object} product - Product node from the API
+ * @param {{quantity: number | null, unit: string | null}} serving - Parsed serving_size
+ * @returns {{quantity: number | null, unit: string}} Serving amount and unit
+ */
+function perServingSize(product, serving) {
+  if (serving.quantity != null) return { quantity: serving.quantity, unit: serving.unit || 'serving' };
+  const unit = cleanText(product?.serving_quantity_unit);
+  const known = dimensionOf(unit) !== null && !isCountUnit(unit);
+  return { quantity: firstNumber(product?.serving_quantity), unit: known ? unit : 'serving' };
+}
+
 /**
  * Convert an Open Food Facts product into the app's ingredient shape.
  *
@@ -80,18 +117,17 @@ export function toIngredient(product) {
     return Number.isFinite(numeric) ? Math.round(numeric * 10) / 10 : null;
   };
 
-  const servingSizeQuantity = hasServingValues
-    ? (serving.quantity ?? Number(product?.serving_quantity) ?? null)
-    : 100;
-  const servingSizeUnit = hasServingValues
-    ? (serving.unit || 'serving')
-    : (n.energy_unit === 'ml' || /ml|l\b/.test(product?.quantity || '') ? 'ml' : 'g');
+  const size = hasServingValues
+    ? perServingSize(product, serving)
+    : { quantity: 100, unit: per100Unit(product) };
+  const servingSizeQuantity = size.quantity;
+  const servingSizeUnit = size.unit;
 
   return {
     name: (product?.product_name || '').trim(),
     brand: (product?.brands || '').split(',')[0].trim(),
     barcode: product?.code || '',
-    servingSizeQuantity: Number.isFinite(Number(servingSizeQuantity)) ? Number(servingSizeQuantity) : null,
+    servingSizeQuantity: Number.isFinite(servingSizeQuantity) ? servingSizeQuantity : null,
     servingSizeUnit,
     caloriesPerServing: pick('energy-kcal_serving', 'energy-kcal_100g'),
     proteinPerServing: pick('proteins_serving', 'proteins_100g'),
