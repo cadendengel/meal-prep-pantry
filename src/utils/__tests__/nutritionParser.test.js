@@ -178,6 +178,56 @@ describe('parseNutritionLabel serving size', () => {
   });
 });
 
+describe('parseNutritionLabel servings per container', () => {
+  const MODERN_LABEL =
+    '8 servings per container\nServing size 2/3 cup (55g)\nCalories 230\nTotal Fat 8g\nTotal Carbohydrate 37g\nProtein 3g';
+
+  it('reads a full modern FDA label and leaves the other fields as they were', () => {
+    const result = parseNutritionLabel(MODERN_LABEL);
+    expect(result.servingsPerContainer).toBe(8);
+    expect(result.calories).toBe(230);
+    expect(result.fat).toBe(8);
+    expect(result.carbs).toBe(37);
+    expect(result.protein).toBe(3);
+    expect(result.servingSizeQuantity).toBeCloseTo(0.667, 3);
+    expect(result.servingSizeUnit).toBe('cup');
+  });
+
+  it.each([
+    ['8 servings per container', 8],
+    ['8 SERVINGS PER CONTAINER', 8],
+    ['8servings per container', 8],
+    ['8   servings\n\nper   container', 8],
+    ['about 8 servings per container', 8],
+    ['About 2.5 servings per container', 2.5],
+    ['Calories 230\n8 servings\nper container', 8],
+    ['Servings Per Container about 8', 8],
+    ['Servings Per Container 4', 4],
+    ['Servings per container: 12', 12],
+    ['about 3.5 servings per container', 3.5],
+  ])('reads %j as %d', (text, expected) => {
+    expect(parseNutritionLabel(text).servingsPerContainer).toBe(expected);
+  });
+
+  it('takes the number directly in front of the phrase, not an earlier one', () => {
+    expect(parseNutritionLabel('Serving size 2/3 cup (55g)\n8 servings per container').servingsPerContainer).toBe(8);
+    expect(parseNutritionLabel('Calories 230\n6 servings per container').servingsPerContainer).toBe(6);
+    expect(parseNutritionLabel('Serving size 1 cup (240g)\nabout 10 servings per container').servingsPerContainer).toBe(10);
+  });
+
+  it('keeps reading the old label', () => {
+    expect(parseNutritionLabel(FULL_LABEL).servingsPerContainer).toBe(4);
+  });
+
+  it.each([
+    'Ingredients: water, salt, natural flavor.',
+    'Serving size 1 cup (240g)\nCalories 150',
+    'Servings per container',
+  ])('is null when %j has no servings-per-container count', (text) => {
+    expect(parseNutritionLabel(text).servingsPerContainer).toBeNull();
+  });
+});
+
 describe('hasValidNutritionData', () => {
   it('is true when one macro is present', () => {
     expect(hasValidNutritionData(parseNutritionLabel('Calories 100'))).toBe(true);

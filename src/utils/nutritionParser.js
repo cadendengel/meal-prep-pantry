@@ -126,7 +126,10 @@ export function parseNutritionLabel(text) {
 
   // Extract servings per container
   const servingsPerContainerPatterns = [
-    /servings per container[:\s]+(\d+\.?\d*)/i,
+    /servings per container[:\s]+(?:about\s+)?(\d+\.?\d*)/i,
+    // Current FDA label: the number comes first ("8 servings per container",
+    // "about 8 servings per container"; OCR may drop the space: "8servings").
+    /(\d+\.?\d*)\s*servings per container/i,
     /about\s+(\d+\.?\d*)\s+servings/i,
   ];
 
