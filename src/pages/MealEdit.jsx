@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import MealForm from '../components/MealForm.jsx';
 import AppNav from '../components/AppNav.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
@@ -7,20 +7,13 @@ import { useToast } from '../components/Toast.jsx';
 import useUnsavedChanges from '../hooks/useUnsavedChanges.js';
 import { getMeal, createMeal, updateMeal } from '../utils/api.js';
 import { calculateMealServingSize } from '../utils/mealCalc.js';
+import { EMPTY_MEAL, saveMealDraft, clearMealDraft } from '../utils/mealDraft.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
-
-const EMPTY_MEAL = {
-  name: '',
-  notes: '',
-  servingSize: null,
-  servingUnit: 'g',
-  servingsPerMeal: null,
-  ingredients: [],
-};
 
 function MealEdit({ user, onLogout, targets }) {
   const navigate = useNavigate();
   const { id } = useParams();
+  const location = useLocation();
   const toast = useToast();
   const isEditing = !!id;
 
@@ -123,6 +116,10 @@ function MealEdit({ user, onLogout, targets }) {
     try {
       setSaving(true);
       setDirty(false);
+      // Kept until the request settles: if the session expired, the app
+      // logs out and this form unmounts, and the draft is what restores it
+      // after the next login.
+      saveMealDraft(location.pathname, user, updatedMeal);
       const payload = { ...updatedMeal, servingSize, servingUnit, servingSizeUsesDensity };
       if (isEditing) {
         await updateMeal(id, payload);
@@ -131,8 +128,10 @@ function MealEdit({ user, onLogout, targets }) {
         await createMeal(payload);
         toast.success(`Created ${payload.name}.`);
       }
+      clearMealDraft();
       navigate('/dashboard');
     } catch (err) {
+      if (!err?.sessionExpired) clearMealDraft();
       setDirty(true);
       toast.error(err.message || 'Failed to save meal.');
       setSaving(false);
