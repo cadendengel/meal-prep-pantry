@@ -144,14 +144,98 @@ describe('calculateMealServingSize', () => {
       expect('usesDensity' in result).toBe(false);
     });
 
-    it('puts converted volume into g, leaving another mass unit separate', () => {
+    it('combines converted volume with another mass unit in g', () => {
       const result = calculateMealServingSize(
         [{ servingSizeQuantity: 2, servingSizeUnit: 'oz', servingsUsed: 1 }, { ...milk, density: 1 }],
         1
       );
-      expect(Object.keys(result.totals)).toEqual(['oz', 'g']);
-      expect(result.totals.g).toBeCloseTo(236.59, 2);
+      expect(Object.keys(result.totals)).toEqual(['g']);
+      expect(result.totals.g).toBeCloseTo(293.29, 2);
       expect(result.usesDensity).toBe(true);
+      expect(result.hasMultipleUnits).toBe(false);
+    });
+
+    it('combines lb and a cup with a density in g', () => {
+      const result = calculateMealServingSize(
+        [{ servingSizeQuantity: 1, servingSizeUnit: 'lb', servingsUsed: 1 }, { ...milk, density: 1 }],
+        1
+      );
+      expect(Object.keys(result.perServing)).toEqual(['g']);
+      expect(result.perServing.g).toBeCloseTo(690.18, 2);
+      expect(result.hasMultipleUnits).toBe(false);
+      expect(result.usesDensity).toBe(true);
+    });
+  });
+
+  describe('combining convertible units', () => {
+    const amount = (servingSizeQuantity, servingSizeUnit, servingsUsed = 1) => ({
+      servingSizeQuantity, servingSizeUnit, servingsUsed,
+    });
+
+    it('sums g and oz in g', () => {
+      const result = calculateMealServingSize([amount(100, 'g'), amount(1, 'oz')], 1);
+      expect(Object.keys(result.perServing)).toEqual(['g']);
+      expect(result.perServing.g).toBeCloseTo(128.35, 2);
+      expect(result.hasMultipleUnits).toBe(false);
+      expect('usesDensity' in result).toBe(false);
+    });
+
+    it('sums cup and tbsp in ml', () => {
+      const result = calculateMealServingSize([amount(1, 'cup'), amount(2, 'tbsp')], 2);
+      expect(Object.keys(result.perServing)).toEqual(['ml']);
+      expect(result.perServing.ml).toBeCloseTo(133.08, 2);
+      expect(result.hasMultipleUnits).toBe(false);
+    });
+
+    it('keeps an all-oz meal in oz', () => {
+      const result = calculateMealServingSize([amount(1, 'oz'), amount(1, 'oz')], 1);
+      expect(result).toEqual({ totals: { oz: 2 }, perServing: { oz: 2 }, hasMultipleUnits: false });
+    });
+
+    it('keeps an all-g meal exactly as before', () => {
+      const result = calculateMealServingSize([amount(100, 'g', 4)], 4);
+      expect(result).toEqual({ totals: { g: 400 }, perServing: { g: 100 }, hasMultipleUnits: false });
+    });
+
+    it('keeps an all-cup meal in cups', () => {
+      const result = calculateMealServingSize([amount(1, 'cup'), amount(0.5, 'cup')], 1);
+      expect(result).toEqual({ totals: { cup: 1.5 }, perServing: { cup: 1.5 }, hasMultipleUnits: false });
+    });
+
+    it('keeps g and cup separate without a density', () => {
+      const result = calculateMealServingSize([amount(100, 'g', 2), amount(1, 'cup')], 2);
+      expect(result).toEqual({
+        totals: { g: 200, cup: 1 },
+        perServing: { g: 100, cup: 0.5 },
+        hasMultipleUnits: true,
+      });
+    });
+
+    it('orders groups by their first ingredient', () => {
+      const result = calculateMealServingSize(
+        [amount(1, 'tbsp'), amount(1, 'oz'), amount(1, 'cup'), amount(10, 'g')],
+        1
+      );
+      expect(Object.keys(result.perServing)).toEqual(['ml', 'g']);
+      expect(result.hasMultipleUnits).toBe(true);
+    });
+
+    it('never merges count units with each other or with mass', () => {
+      const result = calculateMealServingSize(
+        [amount(1, 'slice'), amount(2, 'piece'), amount(1, 'item'), amount(1, undefined), amount(100, 'g'), amount(1, 'oz')],
+        1
+      );
+      expect(Object.keys(result.totals)).toEqual(['slice', 'piece', 'item', 'serving', 'g']);
+      expect(result.totals.serving).toBe(1);
+      expect(result.totals.g).toBeCloseTo(128.35, 2);
+      expect(result.hasMultipleUnits).toBe(true);
+    });
+
+    it('keeps an unknown stored unit in its own group', () => {
+      const result = calculateMealServingSize([amount(1, 'cups'), amount(1, 'cup'), amount(2, 'tbsp')], 1);
+      expect(Object.keys(result.totals)).toEqual(['cups', 'ml']);
+      expect(result.totals.cups).toBe(1);
+      expect(result.totals.ml).toBeCloseTo(266.16, 2);
       expect(result.hasMultipleUnits).toBe(true);
     });
   });
