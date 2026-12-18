@@ -77,6 +77,33 @@ test.describe('pantry', () => {
     await expect(page.getByText('275 cal', { exact: false })).toBeVisible();
   });
 
+  test('keeps the saved list in name order after load, add, rename and reload', async ({
+    signedInPage: page, api, account,
+  }) => {
+    for (const name of ['Zucchini', 'apple', 'Bread']) {
+      await seedPantryItem(api, account.token, { name });
+    }
+    const order = () => page.locator('.meal-card h3').allTextContents();
+
+    await page.goto('/pantry');
+    await expect(page.getByRole('heading', { name: /Saved ingredients \(3\)/ })).toBeVisible();
+    await expect.poll(order).toEqual(['apple', 'Bread', 'Zucchini']);
+
+    // Renaming moves the card to its sorted place without a reload.
+    await page.locator('.meal-card').filter({
+      has: page.getByRole('heading', { name: 'Zucchini', exact: true }),
+    }).getByRole('button', { name: 'Edit' }).click();
+    await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'avocado');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText(/Updated avocado/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Add an ingredient' })).toBeVisible();
+    await expect.poll(order).toEqual(['apple', 'avocado', 'Bread']);
+
+    await page.reload();
+    await expect(page.getByRole('heading', { name: /Saved ingredients \(3\)/ })).toBeVisible();
+    await expect.poll(order).toEqual(['apple', 'avocado', 'Bread']);
+  });
+
   test('deletes only after the confirmation is accepted', async ({
     signedInPage: page, api, account,
   }) => {

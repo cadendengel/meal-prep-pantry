@@ -8,6 +8,7 @@ import { getPantry, createPantryIngredient, updatePantryIngredient, deletePantry
 import { listUnits, knownUnit, ML_PER_CUP } from '../utils/units.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
 import { reportInvalidField } from '../utils/formValidation.js';
+import { sortByName } from '../utils/sortByName.js';
 
 const EMPTY = {
   name: '', brand: '', barcode: '',
@@ -122,11 +123,11 @@ function Pantry({ user, onLogout }) {
     try {
       if (editingId) {
         const updated = await updatePantryIngredient(editingId, payload);
-        setItems((current) => current.map((i) => (i.id === editingId ? updated : i)));
+        setItems((current) => sortByName(current.map((i) => (i.id === editingId ? updated : i))));
         toast.success(`Updated ${updated.name}.`);
       } else {
         const created = await createPantryIngredient(payload);
-        setItems((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
+        setItems((current) => sortByName([...current, created]));
         toast.success(`Saved ${created.name} to the pantry.`);
       }
       resetForm();

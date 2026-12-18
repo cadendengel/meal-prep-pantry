@@ -4,6 +4,8 @@
  * Handles all API requests to the backend with authentication
  */
 
+import { sortByName } from './sortByName.js';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 const TOKEN_KEY = 'token';
@@ -307,7 +309,7 @@ export async function deleteMeal(id) {
  */
 export async function getPantry() {
   const data = await apiRequest('/ingredients', { method: 'GET' });
-  return data.ingredients;
+  return sortByName(data.ingredients);
 }
 
 /**
