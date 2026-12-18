@@ -313,3 +313,135 @@ Playwright MCP screenshots may only be written under the checkout's gitignored .
 To QA a bundler change in meal-prep-pantry, remember that serve:qa and the e2e suite run the Vite dev server, never dist/. Serve the built dist/ filesystem-first with an index.html fallback and the vercel.json headers, and proxy /api to a running serve:qa. That exercises the real production bundle, including the lazily loaded OCR chunk under the production CSP.
 
 *2026-12-17, from FAC-139, approved in the Inbox.*
+
+## The meal API no longer stores the ingredients array as sent: buildMealIngredient in lib...
+
+The meal API no longer stores the ingredients array as sent: buildMealIngredient in lib/validation.js keeps only listed fields, so a new ingredient field must be added there (and in buildIngredientFields for pantry items) as well as in the front end, or it is dropped on save.
+
+*2026-12-18, from FAC-258, approved in the Inbox.*
+
+## Since FAC-258, fields copied from a pantry item into a meal live in INGREDIENT_DEFAULTS...
+
+Since FAC-258, fields copied from a pantry item into a meal live in INGREDIENT_DEFAULTS in src/utils/mealIngredient.js, not in MealForm.jsx. A new ingredient field goes there, in lib/validation.js (buildMealIngredient and buildIngredientFields) and in the expected values of src/utils/__tests__/mealIngredient.test.js.
+
+*2026-12-18, from FAC-258, approved in the Inbox.*
+
+## Since FAC-257, fromPantry lives in src/utils/mealIngredient.js, not MealForm.jsx: add a...
+
+Since FAC-257, fromPantry lives in src/utils/mealIngredient.js, not MealForm.jsx: add a new ingredient field to MEAL_INGREDIENT_DEFAULTS there, and to buildIngredientFields and buildMealIngredient in lib/validation.js. This replaces the older note that says to add it to fromPantry in MealForm.jsx.
+
+*2026-12-18, from FAC-257, approved in the Inbox.*
+
+## vitest excludes e2e/**, but a script under e2e/ can still be tested from scripts/__test...
+
+vitest excludes e2e/**, but a script under e2e/ can still be tested from scripts/__tests__/ by spawning it with node (see serve-port.test.js).
+
+*2026-12-18, from FAC-312, approved in the Inbox.*
+
+## After a react-router 7 upgrade, a spec that clicks a link and then fills a field labell...
+
+After a react-router 7 upgrade, a spec that clicks a link and then fills a field labelled the same on both screens (Email on Landing and ForgotPassword) can type into the old screen, because v7 renders route changes as a transition and the URL changes first. Wait for the next screen's heading, not only toHaveURL, before filling.
+
+*2026-12-18, from FAC-300, approved in the Inbox.*
+
+## npm run test:e2e fails with a vite:command-lock error while npm run serve:qa is running...
+
+npm run test:e2e fails with a vite:command-lock error while npm run serve:qa is running from the same checkout, even on a different port. Stop serve:qa first, or run the suite from a separate copy.
+
+*2026-12-18, from FAC-300, approved in the Inbox.*
+
+## Vitest in meal-prep-pantry only collects **/__tests__/**/*.test.js with no jsdom or Rea...
+
+Vitest in meal-prep-pantry only collects **/__tests__/**/*.test.js with no jsdom or React Testing Library, so React component behaviour (including dev-mode console warnings) can only be tested with a Playwright spec; npm run test:e2e serves with NODE_ENV=development so React warnings reach page.on('console').
+
+*2026-12-18, from FAC-322, approved in the Inbox.*
+
+## README.md is stored LF in git (git ls-files --eol shows i/lf w/crlf); a CRLF claim abou...
+
+README.md is stored LF in git (git ls-files --eol shows i/lf w/crlf); a CRLF claim about it describes only the Windows working copy. The QA browser guard denies github.com, so for README cards fetch GitHub's rendering with `gh api repos/<owner>/<repo>/contents/README.md?ref=<sha> -H 'Accept: application/vnd.github.html'` and view it locally, decoding it as UTF-8.
+
+*2026-12-18, from FAC-326, approved in the Inbox.*
+
+## Vite's command lock allows one dev server per checkout: npm run test:e2e fails with 'Fo...
+
+Vite's command lock allows one dev server per checkout: npm run test:e2e fails with 'Found another Vite dev process for this project' while npm run serve:qa is running from the same checkout, even on a different E2E_PORT. Stop serve:qa first (its node/vite child can outlive the npm process, so check the port and kill the vite.js PID).
+
+*2026-12-18, from FAC-322, approved in the Inbox.*
+
+## AC-6's verify path api/auth/__tests__/forgot-password.test.js no longer exists; the coo...
+
+AC-6's verify path api/auth/__tests__/forgot-password.test.js no longer exists; the cooldown tests live in lib/__tests__/forgotPasswordCooldown.test.js (handler tests go in lib/__tests__/).
+
+*2026-12-18, from FAC-313, approved in the Inbox.*
+
+## vitest here only picks up files matching **/__tests__/**/*.test.js, so put a throwaway...
+
+vitest here only picks up files matching **/__tests__/**/*.test.js, so put a throwaway probe test in a __tests__ folder; serve:qa takes its port from E2E_PORT, not PORT.
+
+*2026-12-18, from FAC-313, approved in the Inbox.*
+
+## Vite refuses a second dev server in the same checkout (vite:command-lock), so stop npm...
+
+Vite refuses a second dev server in the same checkout (vite:command-lock), so stop npm run serve:qa before npm run test:e2e. Stopping the background npm task can leave vite.js (--config vite.config.e2e.js) still listening; find it by port (Get-NetTCPConnection) and stop it. vercelHeaders.test.js skips one test until npm run build has made dist/, so the Vitest total depends on whether the build ran first.
+
+*2026-12-18, from FAC-327, approved in the Inbox.*
+
+## To test 'holds across serverless instances' for real, run a second Node process that im...
+
+To test 'holds across serverless instances' for real, run a second Node process that imports the api/ handler with MONGODB_URI pointed at the serve:qa in-memory mongod (find its port from the mongod process command line; serve.js does not print it) and JWT_SECRET=qa-only-secret-not-used-anywhere-else. Also: serve:qa and test:e2e in the same checkout cannot run at once (vite:command-lock), so run them one after the other.
+
+*2026-12-18, from FAC-314, approved in the Inbox.*
+
+## creds.py has no saved credential for meal-prep-pantry, and serve:qa starts with an empt...
+
+creds.py has no saved credential for meal-prep-pantry, and serve:qa starts with an empty in-memory database, so QA signs in by registering a throwaway .invalid account as QA.md says.
+
+*2026-12-18, from FAC-382, approved in the Inbox.*
+
+## React applies autoFocus during commit, before useEffect runs, so a modal that saves doc...
+
+React applies autoFocus during commit, before useEffect runs, so a modal that saves document.activeElement in an effect to restore focus later saves its own autofocused input instead of the trigger; give the input focus from the effect (an initialFocusRef) instead of autoFocus.
+
+*2026-12-18, from FAC-389, approved in the Inbox.*
+
+## serve:qa doesn't print its in-memory MongoDB URI. To write a legacy-shaped record, find...
+
+serve:qa doesn't print its in-memory MongoDB URI. To write a legacy-shaped record, find the mongod port from the process command line (Get-CimInstance Win32_Process, name like mongo*). Then pick the instance whose 'mealprep' database holds your QA user, since other runs' mongod instances may be running too.
+
+*2026-12-18, from FAC-385, approved in the Inbox.*
+
+## src/main.jsx renders <App/> inside React.StrictMode (React 18), so effects run twice on...
+
+src/main.jsx renders <App/> inside React.StrictMode (React 18), so effects run twice on mount in dev and in serve:qa/e2e: a one-shot read-and-remove (sessionStorage, a toast) belongs in a useState initializer (first result kept) or behind a useRef guard, not in a plain useEffect.
+
+*2026-12-18, from FAC-414, approved in the Inbox.*
+
+## Vite's command lock allows one dev server per checkout: npm run serve:qa and npm run te...
+
+Vite's command lock allows one dev server per checkout: npm run serve:qa and npm run test:e2e cannot run at the same time even on different ports ('Found another Vite dev process'); stop serve:qa before running the e2e specs.
+
+*2026-12-18, from FAC-389, approved in the Inbox.*
+
+## The pure utilities in src/utils/ can be exercised against real API data in a running se...
+
+The pure utilities in src/utils/ can be exercised against real API data in a running serve:qa app from the browser: await import('/src/utils/api.js') and import('/src/utils/exportData.js') in page.evaluate, then call getPantry()/getMeals() with the signed-in session. This is useful when no screen calls the code yet.
+
+*2026-12-18, from FAC-416, approved in the Inbox.*
+
+## Vite's command lock allows only one dev server per checkout: npm run serve:qa fails wit...
+
+Vite's command lock allows only one dev server per checkout: npm run serve:qa fails with 'Found another Vite dev process' while npm run test:e2e is running from the same checkout, so run them one after the other.
+
+*2026-12-18, from FAC-414, approved in the Inbox.*
+
+## serve:qa does not print its MongoMemoryServer URI. To write an older-shaped record, lis...
+
+serve:qa does not print its MongoMemoryServer URI. To write an older-shaped record, list mongod processes (Get-CimInstance Win32_Process, name mongod*) for their --port, then find the one whose 'mealprep' database holds your .invalid user. Meals store userId as a string. The Playwright MCP may only write screenshots inside the checkout (.playwright-mcp/, which git ignores), so move them to the run folder afterwards.
+
+*2026-12-18, from FAC-418, approved in the Inbox.*
+
+## npm run serve:qa and npm run test:e2e cannot run at the same time from one checkout: Vi...
+
+npm run serve:qa and npm run test:e2e cannot run at the same time from one checkout: Vite's command lock refuses a second dev server ('Found another Vite dev process'), even on a different E2E_PORT. Run the e2e suite first, then start serve:qa.
+
+*2026-12-18, from FAC-427, approved in the Inbox.*
