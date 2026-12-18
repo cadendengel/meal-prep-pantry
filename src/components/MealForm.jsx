@@ -107,6 +107,7 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
   );
 
   return (
+    <>
     <form onSubmit={handleSubmit} onInvalidCapture={reportInvalidField(toast)} className="meal-form">
       <div className="form-section">
         <h3>Meal Details</h3>
@@ -238,12 +239,15 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
         </button>
       </div>
 
-      <IngredientPicker
-        open={pickerOpen}
-        onAdd={handleAddFromPantry}
-        onClose={() => setPickerOpen(false)}
-      />
     </form>
+
+    {/* Outside the form on purpose: Enter in its inputs must not submit the meal. */}
+    <IngredientPicker
+      open={pickerOpen}
+      onAdd={handleAddFromPantry}
+      onClose={() => setPickerOpen(false)}
+    />
+    </>
   );
 }
 

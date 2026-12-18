@@ -216,4 +216,93 @@ test.describe('saving a meal', () => {
     await expect(page).toHaveURL(new RegExp(`/meal/${meal.id}/edit$`));
     expect(puts, 'an unsafe product URL must not be sent').toHaveLength(0);
   });
+
+  test('Enter in the pantry picker search does not save a new meal', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedPantryItem(api, account.token);
+
+    const posts = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/api/meals') && r.method() === 'POST') posts.push(r);
+    });
+
+    await page.goto('/meal/new');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Picker Enter test');
+    await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
+    await page.getByRole('button', { name: 'Add from pantry' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add from pantry' });
+    const search = page.locator('#pantry-search');
+    await expect(dialog).toBeVisible();
+
+    // With text, then with the box empty.
+    await search.fill('peanut');
+    await search.press('Enter');
+    await search.fill('');
+    await search.press('Enter');
+    await search.fill('peanut');
+    await search.press('Enter');
+
+    // Enter on a checkbox must not submit either.
+    const checkbox = page.getByRole('checkbox').first();
+    await checkbox.focus();
+    await checkbox.press('Enter');
+
+    await expect(page).toHaveURL(/\/meal\/new$/);
+    await expect(dialog).toBeVisible();
+    await expect(search).toHaveValue('peanut');
+    expect(posts, 'Enter in the picker must not post the meal').toHaveLength(0);
+
+    const list = await api.get('/api/meals', {
+      headers: { authorization: `Bearer ${account.token}` },
+    });
+    expect((await list.json()).meals).toEqual([]);
+
+    // The picker still works and the meal still saves.
+    await checkbox.check();
+    await page.getByRole('button', { name: /Add 1 to meal/ }).click();
+    await expect(page.getByRole('heading', { name: 'Ingredients (1)' })).toBeVisible();
+
+    const saveRequest = page.waitForResponse(
+      (r) => r.url().includes('/api/meals') && r.request().method() === 'POST'
+    );
+    await page.getByRole('button', { name: 'Save Meal' }).click();
+    expect((await saveRequest).status()).toBe(201);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole('heading', { name: 'Picker Enter test' })).toBeVisible();
+  });
+
+  test('Enter in the pantry picker search does not save an edited meal', async ({
+    signedInPage: page, api, account,
+  }) => {
+    const { seedMeal } = await import('../fixtures.js');
+    await seedPantryItem(api, account.token);
+    const meal = await seedMeal(api, account.token, { name: 'Picker Enter Edit' });
+
+    const puts = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/api/meal?') && r.method() === 'PUT') puts.push(r);
+    });
+
+    await page.goto(`/meal/${meal.id}/edit`);
+    await expect(page.getByLabel('Meal Name')).toHaveValue('Picker Enter Edit');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Changed But Unsaved');
+    await page.getByRole('button', { name: 'Add from pantry' }).click();
+
+    const search = page.locator('#pantry-search');
+    await search.fill('peanut');
+    await search.press('Enter');
+
+    await expect(page).toHaveURL(new RegExp(`/meal/${meal.id}/edit$`));
+    await expect(page.getByRole('dialog', { name: 'Add from pantry' })).toBeVisible();
+    await expect(search).toHaveValue('peanut');
+    expect(puts, 'Enter in the picker must not save the edit').toHaveLength(0);
+
+    const stored = await api.get('/api/meals', {
+      headers: { authorization: `Bearer ${account.token}` },
+    });
+    const { meals } = await stored.json();
+    expect(meals.map((m) => m.name)).toEqual(['Picker Enter Edit']);
+  });
 });
