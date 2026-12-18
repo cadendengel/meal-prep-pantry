@@ -183,6 +183,48 @@ test.describe('accessibility', () => {
     await expect(trigger).toBeFocused();
   });
 
+  test('the pantry picker traps focus, closes on Escape and returns focus', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedPantryItem(api, account.token);
+    await page.goto('/meal/new');
+    const mealName = page.locator('#meal-name');
+    await mealName.fill('Picker Focus Test');
+
+    const trigger = page.getByRole('button', { name: 'Add from pantry' });
+    await trigger.click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    // Wait for the pantry to load so the checkbox is part of the Tab cycle.
+    await expect(dialog.getByRole('checkbox')).toBeVisible();
+    const search = dialog.getByLabel('Search', { exact: true });
+    await expect(search).toBeFocused();
+
+    // Tab past the last control: focus stays inside the dialog and never
+    // sits on the disabled Add button.
+    for (let i = 0; i < 6; i += 1) {
+      await page.keyboard.press('Tab');
+      const where = await page.evaluate(() => ({
+        inDialog: !!document.activeElement?.closest('[role="dialog"]'),
+        disabled: !!document.activeElement?.disabled,
+      }));
+      expect(where).toEqual({ inDialog: true, disabled: false });
+    }
+
+    // Shift+Tab from the first control wraps to the last one.
+    await search.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    // Escape closed only the picker: the meal form is untouched and unsaved.
+    await expect(page).toHaveURL(/\/meal\/new$/);
+    await expect(mealName).toHaveValue('Picker Focus Test');
+  });
+
   test('each page has exactly one h1 and a document title', async ({ signedInPage: page }) => {
     for (const route of ['/dashboard', '/pantry', '/shopping-list', '/settings']) {
       await page.goto(route);
