@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { mealsToCsv, mealsToJson, datedFilename } from '../exportData.js';
+import { mealsToCsv, mealsToJson, pantryToCsv, datedFilename } from '../exportData.js';
+import { ML_PER_CUP } from '../units.js';
 
 const meal = {
   name: 'Bowl, Big',
@@ -110,6 +111,129 @@ describe('mealsToJson', () => {
     const parsed = JSON.parse(mealsToJson([meal]));
     expect(parsed.meals[0]).not.toHaveProperty('userId');
     expect(parsed.meals[0].name).toBe('Bowl, Big');
+  });
+});
+
+const pantryItem = {
+  id: 'p1',
+  userId: 'owner-1',
+  name: 'Oats, rolled',
+  brand: 'Acme',
+  barcode: '012345',
+  servingSizeQuantity: 40,
+  servingSizeUnit: 'g',
+  servingsPerContainer: 12,
+  caloriesPerServing: 150,
+  proteinPerServing: 5,
+  carbsPerServing: 27,
+  fatPerServing: 3,
+  price: 4.99,
+  density: 0.36,
+  productUrl: 'https://heb.com/o',
+  notes: 'say "hi"',
+};
+
+describe('pantryToCsv', () => {
+  const HEADER = 'Name,Brand,Barcode,Serving Size,Serving Unit,Servings Per Container,'
+    + 'Calories,Protein (g),Carbs (g),Fat (g),Price,Cup Weight (g),Store URL,Notes';
+
+  it('writes only the header row for an empty list', () => {
+    expect(pantryToCsv([])).toBe(HEADER);
+  });
+
+  it('treats a non-array as an empty list', () => {
+    for (const bad of [undefined, null, 'x', {}, 5]) {
+      expect(pantryToCsv(bad)).toBe(HEADER);
+    }
+  });
+
+  it('writes a full item as one row of typed values', () => {
+    const lines = pantryToCsv([pantryItem]).split('\n');
+    expect(lines).toHaveLength(2);
+    const cupWeight = Math.round(0.36 * ML_PER_CUP * 10) / 10;
+    expect(lines[1]).toBe(
+      `"Oats, rolled",Acme,012345,40,g,12,150,5,27,3,4.99,${cupWeight},https://heb.com/o,"say ""hi"""`
+    );
+  });
+
+  it('writes stored per-serving macros without multiplying', () => {
+    const row = pantryToCsv([{ ...pantryItem, servingsPerContainer: 4 }]).split('\n')[1];
+    expect(row).toContain(',150,5,27,3,');
+  });
+
+  it('exports an old-shaped item with blank cells', () => {
+    const csv = pantryToCsv([{ name: 'Rice', servingSizeUnit: 'g' }]);
+    expect(csv.split('\n')[1]).toBe('Rice,,,,g,,,,,,,,,');
+    expect(csv).not.toMatch(/null|undefined|NaN/);
+  });
+
+  it('exports an item whose optional fields are all null with blank cells', () => {
+    const csv = pantryToCsv([{
+      name: 'Rice', brand: null, barcode: null, servingSizeQuantity: null, servingSizeUnit: null,
+      servingsPerContainer: null, caloriesPerServing: null, proteinPerServing: null,
+      carbsPerServing: null, fatPerServing: null, price: null, density: null,
+      productUrl: null, notes: null,
+    }]);
+    expect(csv.split('\n')[1]).toBe('Rice,,,,,,,,,,,,,');
+    expect(csv).not.toMatch(/null|undefined|NaN/);
+  });
+
+  it('writes NaN numbers as blank cells', () => {
+    const row = pantryToCsv([{ name: 'X', price: NaN, caloriesPerServing: NaN }]).split('\n')[1];
+    expect(row).toBe('X,,,,,,,,,,,,,');
+  });
+
+  it('leaves the cup weight blank without a usable density', () => {
+    for (const density of [undefined, null, 0, -1, 'abc', '', NaN]) {
+      const cells = pantryToCsv([{ name: 'X', density }]).split('\n')[1].split(',');
+      expect(cells[11]).toBe('');
+    }
+  });
+
+  it('rounds the cup weight to one decimal', () => {
+    const cells = pantryToCsv([{ name: 'X', density: 0.5 }]).split('\n')[1].split(',');
+    expect(cells[11]).toBe(String(Math.round(0.5 * ML_PER_CUP * 10) / 10));
+  });
+
+  it('skips entries that are not objects', () => {
+    expect(pantryToCsv([null, 'x', { name: 'A' }]).split('\n')).toHaveLength(2);
+  });
+
+  it('applies the same formula prefix as mealsToCsv', () => {
+    expect(pantryToCsv([{ name: '=1+1' }]).split('\n')[1].startsWith("'=1+1,")).toBe(true);
+  });
+});
+
+describe('mealsToJson with pantry', () => {
+  it('carries the pantry without owner ids and keeps id', () => {
+    const parsed = JSON.parse(mealsToJson([meal], [pantryItem]));
+    expect(parsed.mealCount).toBe(1);
+    expect(parsed.pantryCount).toBe(1);
+    expect(parsed.pantry[0].name).toBe('Oats, rolled');
+    expect(parsed.pantry[0].id).toBe('p1');
+    expect(parsed.pantry[0].density).toBe(0.36);
+    expect(parsed.pantry[0]).not.toHaveProperty('userId');
+    expect(parsed.meals[0]).not.toHaveProperty('userId');
+  });
+
+  it('keeps an old-shaped pantry item as stored', () => {
+    const parsed = JSON.parse(mealsToJson([], [{ name: 'Rice', servingSizeUnit: 'g' }]));
+    expect(parsed.pantry).toEqual([{ name: 'Rice', servingSizeUnit: 'g' }]);
+  });
+
+  it('works with one argument', () => {
+    const parsed = JSON.parse(mealsToJson([meal]));
+    expect(parsed.mealCount).toBe(1);
+    expect(parsed.pantryCount).toBe(0);
+    expect(parsed.pantry).toEqual([]);
+  });
+
+  it('treats an undefined, null or non-array pantry as empty', () => {
+    for (const bad of [undefined, null, 'x', {}]) {
+      const parsed = JSON.parse(mealsToJson([meal], bad));
+      expect(parsed.pantryCount).toBe(0);
+      expect(parsed.pantry).toEqual([]);
+    }
   });
 });
 
