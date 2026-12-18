@@ -8,7 +8,12 @@ import { calculateIngredientTotals } from './mealCalc.js';
 
 function escapeCsvCell(value) {
   if (value === null || value === undefined) return '';
-  const text = String(value);
+  let text = String(value);
+  // A cell starting with =, +, -, @, tab or CR would run as a formula in a
+  // spreadsheet, so a leading ' makes it text. Plain numbers stay numbers.
+  if (/^[=+\-@\t\r]/.test(text) && !/^[+-]?\d+(\.\d+)?$/.test(text)) {
+    text = `'${text}`;
+  }
   // A cell containing a comma, a quote or a newline must be quoted, and
   // inner quotes must be doubled.
   if (/[",\n\r]/.test(text)) {
