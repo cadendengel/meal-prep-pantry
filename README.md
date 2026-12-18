@@ -258,6 +258,8 @@ meal-prep-pantry/
 │   ├── meals/
 │   │   └── index.js          # GET list, POST create
 │   ├── user/
+│   │   ├── index.js          # DELETE, deletes the account with its meals, pantry items and reset tokens (deleteAccountData)
+│   │   ├── password.js       # POST, changes the password given the current one
 │   │   └── profile.js        # GET, PUT name and daily targets
 │   ├── ingredient.js         # GET, PUT, DELETE one pantry item by ?id=
 │   └── meal.js               # GET, PUT, DELETE one meal by ?id=
@@ -265,7 +267,9 @@ meal-prep-pantry/
 │   ├── auth.js               # JWT sign, verify, response helpers
 │   ├── mailer.js             # Gmail SMTP mail, logs instead when unset
 │   ├── mongodb.js            # Connection and index creation
+│   ├── passwordRules.js      # Password length limits shared by the API and the front end (MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES)
 │   ├── rateLimit.js          # Best-effort login and password-reset throttling
+│   ├── rateLimitStore.js     # Fixed-window rate limiter with counters in MongoDB, so limits hold across serverless instances (consumeWindow)
 │   ├── urlSafety.js          # Which product URLs are safe, shared with the front end
 │   ├── validation.js         # Payload validation
 │   └── __tests__/
