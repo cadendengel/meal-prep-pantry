@@ -204,6 +204,35 @@ test.describe('pantry', () => {
       expect(await pantryList(api, account.token)).toEqual([]);
     });
 
+    test('saves a cup weight of 0 as no density', async ({ signedInPage: page, api, account }) => {
+      await page.goto('/pantry');
+      await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Zero Cup');
+      await fillAndSettle(page.getByLabel('Weight of 1 cup (g)'), '0');
+      const save = page.waitForResponse((r) => r.url().includes('/api/ingredient') && r.request().method() === 'POST');
+      await page.getByRole('button', { name: 'Add to pantry' }).click();
+      expect((await save).status()).toBe(201);
+      await expect(page.getByText('Saved Zero Cup to the pantry.')).toBeVisible();
+      await expect(card(page, 'Zero Cup')).toBeVisible();
+      await expect(card(page, 'Zero Cup')).not.toContainText('1 cup ≈');
+      const saved = (await pantryList(api, account.token)).find((i) => i.name === 'Zero Cup');
+      expect(saved.density).toBeNull();
+    });
+
+    test('shows no stray 0 on the card of an item with serving size 0', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Zero Serving', servingSizeQuantity: 0, price: null });
+      await seedPantryItem(api, account.token, { name: 'Real Serving', servingSizeQuantity: 32 });
+      await page.goto('/pantry');
+      const meta = card(page, 'Zero Serving').locator('.meal-meta');
+      await expect(meta).toContainText('g F');
+      const text = (await meta.innerText()).trim();
+      expect(text).not.toMatch(/0$/);
+      expect(text).not.toContain('g F0');
+      expect(text).not.toContain('per 0');
+      await expect(card(page, 'Real Serving').locator('.meal-meta')).toContainText('per 32 g');
+    });
+
     test('fills the cup weight from the barcode lookup', async ({ signedInPage: page }) => {
       await page.route('**/world.openfoodfacts.org/**', (route) => route.fulfill({
         json: {
