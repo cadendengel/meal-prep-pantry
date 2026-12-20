@@ -342,3 +342,115 @@ These are named only so nobody adds them later. None is recommended.
   and undocumented URL patterns like `affil.walmart.com/cart/addToCart`.
 - **Paid third-party cart services** (cart-sharing and order-placing services): not free, and not
   the store's own route.
+
+## What the app can send
+
+From `MEAL_INGREDIENT_DEFAULTS` in `src/utils/mealIngredient.js`, each meal ingredient carries:
+
+| Field | What it holds | Notes |
+|---|---|---|
+| `name` | Free text, e.g. "Greek yogurt" | Always present on new records, may be blank |
+| `productUrl` | A pasted product page URL | Optional. The store is derived from the host for display only |
+| `barcode` | UPC/EAN text as typed or read from Open Food Facts | Optional, free text. The app treats 8 to 14 digits as plausible (`isPlausibleBarcode` in `src/utils/foodFacts.js`). It includes the check digit |
+| `servingsUsed` | Servings of this item the whole meal batch uses | May be null |
+| `servingsPerContainer` | Servings in one package | May be null, and is missing on old records |
+
+The meal also stores `servingsPerMeal` (how many servings the batch makes). The ingredient also
+has `price`, `servingSizeQuantity` and `servingSizeUnit`, which no cart route needs.
+
+**Packages to buy** is not stored anywhere. For one batch it would be
+`ceil(servingsUsed / servingsPerContainer)`, times the number of batches the user wants. It needs a
+fallback (for example 1 package) when `servingsPerContainer` is null or 0, the same way
+`ingredientCost` in `src/utils/mealCalc.js` falls back when it is missing.
+
+**Not stored anywhere:**
+
+- a store product id (Kroger `productId`/`upc` in Kroger's 13-digit form, ASIN, Instacart
+  `product_ids`, Walmart item id)
+- a store or location (Kroger `locationId`)
+- any per-user store token
+
+`productUrl` sometimes contains a store id (a Kroger URL ends in the 13-digit product id, as
+in [K3]'s example), but reading ids out of URLs is a heuristic, not an official route. Use it at
+most as a hint the user confirms.
+
+| Route | Needs | App has | Missing |
+|---|---|---|---|
+| Kroger Cart API | A Kroger `upc` (13 digits, per [K8]) and a quantity per item; a signed-in user's OAuth token | `barcode` (with check digit; conversion to Kroger's form unverified), `servingsUsed`, `servingsPerContainer` | Per-user Kroger tokens; a product lookup step (Products API by `filter.productId` or `filter.term`) to get Kroger's `upc`; packages to buy; optionally a chosen `locationId` |
+| Instacart shopping list link | `name` per line item (required); optional `upcs` or `product_ids`; quantity and unit in `line_item_measurements` | `name`, `barcode` (as `upcs`), `servingsUsed` × `servingSizeQuantity`/`servingSizeUnit`, or packages | Nothing required. Packages to buy, or a measurement, gives a better quantity. Instacart `product_ids` are not available and not needed |
+| Amazon cart-add form | ASIN (or OfferListingId) and quantity per item; Associates tag | — | ASIN for every item (no documented UPC route); an Associates account; packages to buy |
+| Walmart, Target, H-E-B, Costco, Sam's Club, Albertsons, Aldi, Publix (own routes) | — | — | No official route exists to send to |
+
+## Recommendation
+
+**Build first: the Instacart Developer Platform shopping list link.**
+
+- **Why it goes first:**
+  - It needs one app-level API key, with no per-user OAuth, no tokens to store and no new
+    high-risk auth code.
+  - The app can send what it already has (`name`, `barcode` as a UPC, a quantity).
+  - One integration reaches Costco, Aldi, Publix, Safeway, Vons, Sam's Club, Wegmans and Sprouts
+    (US and Canada) [I2][I8]–[I13].
+- **What it costs:**
+  - A production key review (a demo) [I19][I20].
+  - The user picks the store on Instacart and checks out there [I2][I3].
+  - The app cannot fill a specific store's cart directly or read prices.
+
+**Suggested order for the rest:**
+
+1. **Instacart shopping list link** (above).
+2. **Kroger Public Cart API**, for Kroger-banner shoppers. It puts exact UPC matches straight into
+   their Kroger cart [K2][K8]. It comes second because it needs:
+   - a Kroger OAuth sign-in per user, with an encrypted refresh token stored on the user record
+     (a high-risk area under FACTORY.md)
+   - a Products API lookup to get Kroger's UPC form
+   - care with the shared 5,000-calls-a-day limit [K2][K7]
+   - the "no storing data derived from cart adds" rule [K5]
+3. **Amazon cart-add form**, only if Amazon confirms it is still supported under the Creators API
+   [A1][A3]. Each item would also need an ASIN, which the app does not store.
+4. **Walmart**: revisit only if a Walmart page documents a cart URL (check walmart.io signed in).
+   Today there is none [W1]–[W5].
+5. **Target, H-E-B, Whole Foods**: no official route. Recheck when FAC-497 updates
+   docs/STORES.md. Target may be reachable through Instacart (unverified [I15]).
+
+**Proof of concept for the Instacart link (behind a flag; not built in this pull request):**
+
+- **Accounts and keys a person must create:**
+  - An Instacart Developer Platform account and dashboard access (dashboard.instacart.com).
+  - A Development API key for `connect.dev.instacart.tools` [I1][I4].
+  - Later, a Production API key, which needs the demo and approval [I19][I20].
+  - Optionally, an Impact account for the Instacart affiliate program [I7].
+  - Caden creates these. No session can.
+- **Redirect URLs:**
+  - None for OAuth: there is no per-user sign-in.
+  - Optionally, a `partner_linkback_url` (for example `https://{prod-domain}/meals/{id}`) so
+    Instacart's page links back to the meal [I1]. Vercel preview deployments can use the
+    development key with their own preview URL.
+- **Configuration:**
+  - `INSTACART_API_KEY` and `INSTACART_API_BASE` (development or production host) as server-side
+    env vars, listed in `.env.example`, never sent to the browser.
+  - A feature flag (for example `FEATURE_INSTACART_LINK`) so the button shows only when it is set.
+- **Server side:**
+  - One API route that takes a meal id, loads the meal for the authenticated `userId` (as
+    FACTORY.md requires), and maps ingredients to `line_items`: `name`, `upcs: [barcode]` when the
+    barcode looks plausible, and `line_item_measurements` from packages or servings.
+  - The route calls `products_link` and returns `products_link_url`.
+  - Payload validation in `lib/validation.js`, and a handler test with the fakes in
+    `lib/__tests__/`.
+- **Stored per user:** nothing new is required. Optionally, cache the generated URL on the meal with
+  its expiry (`expires_in`) and the ingredient list it was built from, so an unchanged meal reuses
+  it, as Instacart recommends [I1].
+- **Front end:** a "Shop on Instacart" button on the meal view (the call-to-action wording Instacart
+  requires [I20]). It opens the returned URL. Add an e2e spec with the API mocked.
+- **Follow-up cards to file after review:**
+  1. Instacart shopping list link: proof of concept behind the flag (above).
+  2. "Packages to buy" calculation in `src/utils/mealCalc.js`, with unit tests (needed by every
+     route).
+  3. Per-item store product id and store choice, tied to FAC-496 (items as their own records, with
+     a primary item and backups per store).
+  4. Terms review by Caden: Instacart developer terms and branding (no multi-retailer price
+     screens, CTA wording), and whether to join the Impact affiliate program.
+  5. Production key request: record the demo and submit after the proof of concept works on a
+     preview deployment.
+  6. Later: Kroger Cart API proof of concept (Kroger developer account, client id and secret,
+     registered redirect URLs for production and preview, encrypted refresh token per user).
