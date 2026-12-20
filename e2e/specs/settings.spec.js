@@ -49,6 +49,61 @@ test.describe('settings', () => {
       .toContainText('50% of protein goal');
   });
 
+  test('a late first profile answer does not overwrite a typed target', async ({
+    signedInPage: page,
+  }) => {
+    // React.StrictMode mounts Settings twice in dev, so two profile GETs run.
+    // Hold the first one until after the user typed, then answer it with a
+    // different protein target.
+    let getCount = 0;
+    let releaseFirst;
+    const firstHeld = new Promise((resolve) => { releaseFirst = resolve; });
+    let firstAnswered;
+    const firstDone = new Promise((resolve) => { firstAnswered = resolve; });
+    const putBodies = [];
+
+    await page.route('**/api/user/profile', async (route) => {
+      const request = route.request();
+      if (request.method() === 'PUT') {
+        putBodies.push(JSON.parse(request.postData()));
+        return route.continue();
+      }
+      getCount += 1;
+      if (getCount > 1) return route.continue();
+      const response = await route.fetch();
+      const body = await response.json();
+      await firstHeld;
+      await route.fulfill({
+        response,
+        json: { ...body, user: { ...body.user, targets: { ...body.user.targets, protein: 999 } } },
+      });
+      firstAnswered();
+    });
+
+    await page.goto('/settings');
+    // The form appears once the latest (second) load has answered.
+    await expect(page.getByLabel('Display name')).toHaveValue('E2E User');
+    await fillAndSettle(page.getByLabel('Daily protein (g)'), '100');
+    await expect(page.getByLabel('Daily protein (g)')).toHaveValue('100');
+
+    // Now let the stale answer (protein 999) arrive, and give React time to
+    // apply it if it were going to.
+    releaseFirst();
+    await firstDone;
+    await page.evaluate(() => new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 200)));
+    }));
+    await expect(page.getByLabel('Daily protein (g)')).toHaveValue('100');
+
+    const save = page.waitForResponse(
+      (r) => r.url().includes('/api/user/profile') && r.request().method() === 'PUT'
+    );
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    expect((await save).status()).toBe(200);
+    expect(putBodies).toHaveLength(1);
+    expect(Number(putBodies[0].targets.protein), 'the typed target must reach the server').toBe(100);
+  });
+
   test('rejects a target that is not a number', async ({ signedInPage: page }) => {
     await page.goto('/settings');
     // The field is type=number, so the browser refuses letters outright.
@@ -137,6 +192,51 @@ test.describe('settings', () => {
     await page.unroute('**/api/user/profile');
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByLabel('Daily protein (g)')).toHaveValue('180');
+  });
+
+  const targetLabels = ['Daily calories', 'Daily protein (g)', 'Daily carbs (g)', 'Daily fat (g)'];
+
+  test('loads a fresh account with no targets as empty fields, also at 390 px', async ({
+    signedInPage: page,
+  }) => {
+    for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/settings');
+      await expect(page.getByLabel('Display name')).toHaveValue('E2E User');
+      for (const label of targetLabels) {
+        await expect(page.getByLabel(label, { exact: true })).toHaveValue('');
+        await page.getByLabel(label, { exact: true }).scrollIntoViewIfNeeded();
+        await expect(page.getByLabel(label, { exact: true })).toBeInViewport({ ratio: 1 });
+      }
+      await expect(page.getByText('Loading settings...')).toHaveCount(0);
+      await expect(page.locator('.toast-error')).toHaveCount(0);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect(overflow, `the form must fit ${viewport.width} px without sideways scrolling`).toBe(0);
+    }
+  });
+
+  test('loads a profile answer with no targets object as empty fields', async ({
+    signedInPage: page,
+  }) => {
+    // Records saved by older versions may come back without targets at all.
+    await page.route('**/api/user/profile', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      const body = await response.json();
+      const { targets, ...user } = body.user;
+      expect(targets, 'the stub must remove a real targets object').toBeTruthy();
+      return route.fulfill({ response, json: { ...body, user } });
+    });
+
+    await page.goto('/settings');
+    await expect(page.getByLabel('Display name')).toHaveValue('E2E User');
+    for (const label of targetLabels) {
+      await expect(page.getByLabel(label, { exact: true })).toHaveValue('');
+    }
+    await expect(page.locator('.error-message')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save settings' })).toBeVisible();
   });
 
   test('refuses to export when there is nothing to export', async ({ signedInPage: page }) => {
