@@ -75,7 +75,7 @@ test.describe('settings', () => {
       await firstHeld;
       await route.fulfill({
         response,
-        json: { ...body, targets: { ...body.targets, protein: 999 } },
+        json: { ...body, user: { ...body.user, targets: { ...body.user.targets, protein: 999 } } },
       });
       firstAnswered();
     });
