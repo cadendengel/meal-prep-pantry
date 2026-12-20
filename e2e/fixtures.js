@@ -266,4 +266,27 @@ export async function fillAndSettle(locator, value) {
   await expect(locator).toHaveValue(value);
 }
 
+/**
+ * The "Check the product" dialog a barcode lookup opens.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @returns {import('@playwright/test').Locator}
+ */
+export function productDialog(page) {
+  return page.getByRole('dialog', { name: 'Check the product' });
+}
+
+/**
+ * Wait for the product dialog after a barcode lookup and accept its values.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @returns {Promise<void>} Resolves once the dialog has closed
+ */
+export async function confirmProduct(page) {
+  const dialog = productDialog(page);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Use these values' }).click();
+  await expect(dialog).toBeHidden();
+}
+
 export { expect };

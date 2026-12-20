@@ -1,5 +1,6 @@
 import {
   test, expect, seedMeal, setOcrResult, uploadLabelImage, fillAndSettle, OFF_PRODUCT,
+  confirmProduct,
 } from '../fixtures.js';
 
 /**
@@ -62,6 +63,7 @@ test.describe('filling the density', () => {
     await addIngredientRow(page);
     await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
     await page.getByRole('button', { name: 'Look up' }).click();
+    await confirmProduct(page);
 
     await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('240');
   });
@@ -72,6 +74,7 @@ test.describe('filling the density', () => {
     // The fixture's stub product has a "40 g" serving: no density.
     await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
     await page.getByRole('button', { name: 'Look up' }).click();
+    await confirmProduct(page);
 
     await expect(page.getByLabel('Calories')).toHaveValue('150');
     await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('118.3');
@@ -96,6 +99,7 @@ test.describe('filling the serving size', () => {
     await addIngredientRow(page);
     await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
     await page.getByRole('button', { name: 'Look up' }).click();
+    await confirmProduct(page);
 
     await expect(page.getByLabel('Calories')).toHaveValue('150');
     await expect(page.getByLabel('Serving size', { exact: true })).toHaveValue('0.5');
