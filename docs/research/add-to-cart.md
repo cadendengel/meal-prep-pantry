@@ -454,3 +454,175 @@ most as a hint the user confirms.
      preview deployment.
   6. Later: Kroger Cart API proof of concept (Kroger developer account, client id and secret,
      registered redirect URLs for production and preview, encrypted refresh token per user).
+
+## Sources
+
+All read on 2026-12-20. "Read" means the page text was fetched. "Found by search" means the URL
+and a summary came from a web search but the page text was not fetched. Kroger's portal renders its
+documents with JavaScript, so [K1]–[K12] were read from the same documents as served to the portal
+by `https://developer.kroger.com/api/v1/developer/content/{page id}.json`. The URL below is the
+portal page that shows each one.
+
+**Kroger (developer.kroger.com)**
+
+- [K1] Public APIs Quick Start: self-service account, app registration, client id and secret.
+  https://developer.kroger.com/documentation/public/getting-started/quick-start (read 2026-12-20)
+- [K2] Cart API Overview: add to an authenticated customer's cart, `PUT`, 5,000 calls a day.
+  https://developer.kroger.com/documentation/api-products/public/cart/overview (read 2026-12-20)
+- [K3] Products API Overview: 10,000 calls a day, `filter.locationId` for price, fulfillment and
+  stock, `productPageURI` example with a 13-digit id.
+  https://developer.kroger.com/documentation/api-products/public/products/overview (read 2026-12-20)
+- [K4] Understanding OAuth2: Authorization Code grant for acting on a customer's behalf, token
+  lifetimes (30 minutes and six months), scopes assigned at registration.
+  https://developer.kroger.com/documentation/public/security/guides-oauth (read 2026-12-20)
+- [K5] Acceptable Use of Public APIs: Cart, Products, Locations and Identity rules.
+  https://developer.kroger.com/documentation/public/getting-started/acceptable-use (read 2026-12-20)
+- [K6] Customer Authentication and Auth Code Tutorial: authorize URL, `redirect_uri`, PKCE, scope
+  example `cart.basic:rw`.
+  https://developer.kroger.com/documentation/public/security/customer and
+  https://developer.kroger.com/documentation/public/security/auth-tutorial (read 2026-12-20)
+- [K7] API Basics: production and certification environments, no user accounts in certification,
+  rate limits applied equally across all clients, none on Partner APIs.
+  https://developer.kroger.com/documentation/public/getting-started/apis (read 2026-12-20)
+- [K8] Partner Cart Tutorial: adding items needs a UPC from a product request; example items with
+  13-digit `upc` and `modality: PICKUP`.
+  https://developer.kroger.com/documentation/api-products/partner/carts/tutorial (read 2026-12-20)
+- [K9] Partner Carts API Overview: list, create, read, update and delete operations.
+  https://developer.kroger.com/documentation/api-products/partner/carts/overview (read 2026-12-20)
+- [K10] Partner API Basics: Partner APIs need a contractual agreement, not self-service.
+  https://developer.kroger.com/documentation/partner (read 2026-12-20)
+- [K11] Locations API Overview: 1,600 calls a day per endpoint; locations and chains owned by The
+  Kroger Co.
+  https://developer.kroger.com/documentation/api-products/public/locations/overview (read 2026-12-20)
+- [K12] Branding Guidelines (mostly embedded images; no usable text extracted).
+  https://developer.kroger.com/documentation/public/getting-started/branding (read 2026-12-20)
+- Not readable: the Cart API reference (request schema and exact scope),
+  https://developer.kroger.com/api-products/api/cart-api-public, which needs a portal login
+  (2026-12-20).
+
+**Instacart (docs.instacart.com, instacart.com)**
+
+- [I1] Create shopping list page: endpoint, hosts, body fields, `upcs`/`product_ids`, UPC
+  priority, `line_item_measurements`, `brand_filters`, `partner_linkback_url`, caching tip.
+  https://docs.instacart.com/developer_platform_api/api/products/create_shopping_list_page (read 2026-12-20)
+- [I2] Shopping list concept: user selects preferred store, signs in or creates an account, North
+  America.
+  https://docs.instacart.com/developer_platform_api/guide/concepts/shopping_list (read 2026-12-20)
+- [I3] FAQ: no directing to a specific merchant, last selected retailer, name only "for now", no
+  SKUs, app deep link on iOS and Android, one endpoint per initial key.
+  https://docs.instacart.com/developer_platform_api/faq (read 2026-12-20)
+- [I4] API keys: Development or Production keys from the dashboard.
+  https://docs.instacart.com/developer_platform_api/get_started/api-keys (read 2026-12-20)
+- [I5] Developer terms: sections 3.5, 4.2, 5.1(b), 5.6, 16.9 (terms dated July 3, 2024).
+  https://docs.instacart.com/developer_platform_api/guide/terms_and_policies/developer_terms (read 2026-12-20)
+- [I6] Same as [I3] (app or web behaviour of the returned link).
+- [I7] Conversions and payments: Impact affiliate program, commissions for attributed orders.
+  https://docs.instacart.com/developer_platform_api/guide/concepts/launch_activities/conversions_and_payments (read 2026-12-20)
+- [I8] Publix store page. https://www.instacart.com/store/publix (read 2026-12-20)
+- [I9] Aldi store page. https://www.instacart.com/store/aldi (read 2026-12-20)
+- [I10] Costco store page. https://www.instacart.com/store/costco (read 2026-12-20)
+- [I11] Sam's Club store page. https://www.instacart.com/store/sams-club (read 2026-12-20)
+- [I12] Safeway store page. https://www.instacart.com/store/safeway (read 2026-12-20)
+- [I13] Vons store page. https://www.instacart.com/store/vons (read 2026-12-20)
+- [I14] H-E-B: https://www.instacart.com/store/heb returned 404 (2026-12-20)
+- [I15] Target: https://www.instacart.com/store/target returned only a title, no storefront
+  content (2026-12-20)
+- [I16] Whole Foods: https://www.instacart.com/store/whole-foods returned 404 (2026-12-20)
+- [I17] Albertsons: https://www.instacart.com/store/albertsons returned only a title (2026-12-20)
+- [I18] Get nearby retailers: `GET /idp/v1/retailers`, `postal_code`, `country_code` US or CA.
+  https://docs.instacart.com/developer_platform_api/api/retailers/get_nearby_retailers (read 2026-12-20)
+- [I19] Approval process: production key pending until approved; compliance with terms.
+  https://docs.instacart.com/developer_platform_api/guide/concepts/launch_activities/approval_process (read 2026-12-20)
+- [I20] Pre-launch checklist: screen recording, demo request within 5 business days, CTA wording,
+  no "partnership" or "Free Delivery".
+  https://docs.instacart.com/developer_platform_api/guide/concepts/launch_activities/pre-launch_checklist (read 2026-12-20)
+- [I21] Wegmans store page. https://www.instacart.com/store/wegmans (read 2026-12-20)
+- [I22] Sprouts store page. https://www.instacart.com/store/sprouts (read 2026-12-20)
+- [I23] Meijer: https://www.instacart.com/store/meijer returned only a title (2026-12-20)
+
+**Amazon (webservices.amazon.com, affiliate-program.amazon.com)**
+
+- [A1] PA-API 5 deprecation notice. The add-to-cart form page,
+  https://webservices.amazon.com/paapi5/documentation/add-to-cart-form.html, redirects (302)
+  here. https://affiliate-program.amazon.com/creatorsapi/docs/en-us/paapiv5-deprecation (read 2026-12-20)
+- [A2] Add-to-cart form, legacy Associates developer guide (2009-10-01): `gp/aws/cart/add.html`,
+  `ASIN.n`, `OfferListingId.n`, `Quantity.n`, `AssociateTag`, `AWSAccessKeyId`.
+  https://images-na.ssl-images-amazon.com/images/G/09/associates/paapi/dg/AddToCartForm.html (read 2026-12-20)
+- [A3] Migrating to Creators API from PA-API (no add-to-cart form mentioned).
+  https://affiliate-program.amazon.com/creatorsapi/docs/en-us/migrating-to-creatorsapi-from-paapi (read 2026-12-20)
+- [A4] Associates Program Policies (updated April 14, 2026): Special Links and Associates ID,
+  client-side apps, prices and availability, Creators API/PA-API approval.
+  https://affiliate-program.amazon.com/help/operating/policies (read 2026-12-20)
+- [A5] Commission rates: Amazon Fresh and Grocery 1.00%.
+  https://affiliate-program.amazon.com/help/node/topic/GRXPHT8U84RAYDXZ (read 2026-12-20)
+- [A6] Creators API onboarding: becoming an Associate is "free to join".
+  https://affiliate-program.amazon.com/creatorsapi/docs/en-us/onboarding (read 2026-12-20)
+- [A7] Associates Program Operating Agreement (updated October 15, 2025): required disclosure.
+  https://affiliate-program.amazon.com/help/operating/agreement (read 2026-12-20)
+- Not readable: https://webservices.amazon.co.jp/paapi5/documentation/add-to-cart-form.html
+  returned 403 (2026-12-20).
+
+**Walmart**
+
+- [W1] Walmart affiliates home: approval within a day, commission tables; no cart link.
+  https://affiliates.walmart.com (read 2026-12-20)
+- [W2] Walmart affiliates FAQs: Impact Radius, approval at Walmart's discretion, free, up to 4%.
+  https://affiliates.walmart.com/faqs (read 2026-12-20)
+- [W3] https://affiliates.walmart.com/apidocs returned 404 (2026-12-20)
+- [W4] Walmart Developer portal: Marketplace, 1P Suppliers, Carriers, Advertising programs; no cart
+  API. https://developer.walmart.com (read 2026-12-20)
+- [W5] https://walmart.io and https://walmart.io/docs/affiliates/v1/introduction rendered only a
+  JavaScript shell (2026-12-20)
+- [W6] Walmart developer terms, section 4.4.
+  https://developer.walmart.com/us-marketplace/page/terms-and-conditions (read 2026-12-20)
+- [W7] https://www.walmart.com/help returned a bot challenge (2026-12-20)
+
+**Other stores**
+
+- [T1] https://developer.target.com returned an empty page (2026-12-20)
+- [T2] Target Partners FAQs: Impact, free to join, banners, widgets and links.
+  https://partners.target.com/faqs (found by search 2026-12-20; https://partners.target.com itself
+  returned only a JavaScript shell)
+- [T3] Target home page: "Shop Same Day Delivery", "Drive up & Delivery". https://www.target.com (read 2026-12-20)
+- [H1] H-E-B home page: curbside pickup and delivery, Favor Delivery; no Instacart.
+  https://www.heb.com (read 2026-12-20)
+- [C1] https://www.costco.com/affiliate returned 404 (2026-12-20)
+- [C2] Costco Same-Day "Powered by Instacart": https://www.costco.com/same-day-delivery.html
+  redirects to https://sameday.costco.com (read 2026-12-20)
+- [S1] https://www.samsclub.com returned a bot challenge (2026-12-20)
+- [B1] Albertsons Companies site: investor relations, no developer or partner API.
+  https://www.albertsonscompanies.com (read 2026-12-20)
+- [B2] Instacart and Albertsons Companies expand partnership nationwide (Instacart press release).
+  https://investors.instacart.com/news-releases/news-release-details/instacart-and-albertsons-companies-expand-partnership-nationwide
+  (found by search 2026-12-20)
+- [D1] Aldi Instacart FAQs. https://www.aldi.us/en/about-aldi/faqs/instacart-faqs (found by search 2026-12-20)
+- [D2] https://www.aldi.us and https://www.aldi.us/en/grocery-delivery returned only page titles (2026-12-20)
+- [P1] Publix home page, "Grocery Delivery" link leaves for Instacart. https://www.publix.com (read 2026-12-20)
+
+## Add to cart column for docs/STORES.md
+
+docs/STORES.md did not exist on dev when this was written (FAC-497 creates it). Copy these cells
+into its Add to cart column, set its Last updated line, and point to this file. Legend as in the
+matrix: ✅ in the app · 🟡 planned (a card exists) · ❓ exists, not yet verified · ❌ no free,
+official route known.
+
+- Kroger family: ❓ Kroger Public Cart API (OAuth sign-in per user, add only, by UPC, 5,000 calls/day shared; see docs/research/add-to-cart.md)
+- Walmart: ❌ no documented cart URL or API (affiliate add-to-cart URL not on any Walmart page read; see docs/research/add-to-cart.md)
+- Target: ❌ none found; Instacart coverage unverified (see docs/research/add-to-cart.md)
+- H-E-B: ❌ none found; not on Instacart (see docs/research/add-to-cart.md)
+- Costco: ❓ via Instacart shopping list link only (see docs/research/add-to-cart.md)
+- Sam's Club: ❓ via Instacart shopping list link only (see docs/research/add-to-cart.md)
+- Amazon / Amazon Fresh: ❓ legacy cart-add form by ASIN; current docs gone after PA-API 5 deprecation (see docs/research/add-to-cart.md)
+- Whole Foods: ❌ none found (Amazon cart-add coverage unverified; not on Instacart) (see docs/research/add-to-cart.md)
+- Albertsons family: ❓ via Instacart shopping list link only (see docs/research/add-to-cart.md)
+- Aldi: ❓ via Instacart shopping list link only (see docs/research/add-to-cart.md)
+- Publix: ❓ via Instacart shopping list link only (see docs/research/add-to-cart.md)
+- Trader Joe's: ❌ no online ordering (not rechecked)
+- Sprouts: ❓ via Instacart shopping list link only (see docs/research/add-to-cart.md)
+- Wegmans: ❓ via Instacart shopping list link only (see docs/research/add-to-cart.md)
+- Piggly Wiggly: ❌ not checked
+- Meijer: ❌ none found; Instacart coverage unverified (see docs/research/add-to-cart.md)
+- Instacart (many stores): ❓ Developer Platform shopping list link: user picks the store, production key needs review; recommended first route (see docs/research/add-to-cart.md)
+- DoorDash: ❌ not checked
+
+Last updated line to use: `Last updated: 2026-12-20 (Add to cart column from docs/research/add-to-cart.md, FAC-498).`
