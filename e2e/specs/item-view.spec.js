@@ -254,14 +254,22 @@ test.describe('item view', () => {
         },
       });
       expect(put.status()).toBe(200);
+      // The longest meal name the API accepts, with nothing to break at.
+      await seedMeal(api, account.token, { name: 'M'.repeat(200), ingredients: [row(oats)] });
       await page.goto(`/items/${oats.id}`);
-      await expect(page.getByRole('heading', { name: 'Used in 2 meals' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Used in 3 meals' })).toBeVisible();
 
-      const widths = await page.evaluate(() => ({
+      const widths = () => page.evaluate(() => ({
         scroll: document.documentElement.scrollWidth,
         client: document.documentElement.clientWidth,
       }));
-      expect(widths.scroll).toBe(widths.client);
+      let w = await widths();
+      expect(w.scroll).toBe(w.client);
+
+      await page.getByRole('button', { name: 'Delete' }).click();
+      await expect(page.getByRole('alertdialog', { name: 'Delete item' })).toContainText('Used in 3 meals');
+      w = await widths();
+      expect(w.scroll).toBe(w.client);
     });
   });
 });

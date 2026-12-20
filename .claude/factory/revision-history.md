@@ -1,5 +1,10 @@
 # Revision history
 
+## 2026-12-20 · FAC-508 · round 1
+**Found:** /items/{id} was 2909 px wide at 390 px when a meal using the item had a 200-character name with no spaces (the API accepts that length).
+**Root cause:** overflow-wrap was added to the item's own fields and title but not to the used-in list, and the AC-9 test only made the item's own text long, not the meal names it shows.
+**Fix:** .item-uses li gets min-width: 0 and overflow-wrap: anywhere; the 390 px test now seeds a meal named 'M'.repeat(200) and checks the view and the delete dialog.
+
 ## 2026-12-16 · FAC-28 · round 3
 **Found:** a 100-character name containing U+20BB7, and a 51-emoji name, got 400 "Name must be 100 characters or fewer" from POST /api/auth/register.
 **Root cause:** the limit checked trimmed.length, which counts UTF-16 units, so every character above U+FFFF counted twice.

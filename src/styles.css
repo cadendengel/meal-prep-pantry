@@ -286,6 +286,12 @@ body {
   line-height: 1.8;
 }
 
+/* Meal names can be 200 characters with no spaces. */
+.item-uses li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .meal-info {
   background: white;
   border-radius: 8px;
