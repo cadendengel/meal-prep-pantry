@@ -36,6 +36,32 @@ describe('getStoreFromUrl', () => {
     expect(getStoreFromUrl('https://evil-amazon.com.attacker.net/x')).not.toBe('Amazon');
   });
 
+  it.each([
+    ['traderjoes.com', "Trader Joe's"],
+    ['wholefoodsmarket.com', 'Whole Foods'],
+    ['pigglywiggly.com', 'Piggly Wiggly'],
+    ['aldi.us', 'Aldi'],
+    ['fredmeyer.com', 'Fred Meyer'],
+    ['kingsoopers.com', 'King Soopers'],
+    ['frysfood.com', "Fry's"],
+    ['smithsfoodanddrug.com', "Smith's"],
+    ['qfc.com', 'QFC'],
+    ['harristeeter.com', 'Harris Teeter'],
+    ['dillons.com', 'Dillons'],
+    ['marianos.com', "Mariano's"],
+    ['meijer.com', 'Meijer'],
+  ])('names %s as %s with and without www.', (domain, name) => {
+    expect(getStoreFromUrl(`https://www.${domain}/p/eggs/0001111060903`)).toBe(name);
+    expect(getStoreFromUrl(`https://${domain}/p/eggs/0001111060903`)).toBe(name);
+  });
+
+  it('still names a store from an older, wrong domain saved by earlier versions', () => {
+    expect(getStoreFromUrl('https://www.trader-joes.com/x')).toBe("Trader Joe's");
+    expect(getStoreFromUrl('https://aldi.com/x')).toBe('Aldi');
+    expect(getStoreFromUrl('https://www.whole-foods-market.com/x')).toBe('Whole Foods');
+    expect(getStoreFromUrl('https://piggly-wiggly.com/x')).toBe('Piggly Wiggly');
+  });
+
   it('rejects a javascript: URL instead of naming a store', () => {
     expect(getStoreFromUrl('javascript:alert(1)')).toBeNull();
   });
