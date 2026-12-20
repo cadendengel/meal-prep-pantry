@@ -23,7 +23,7 @@ test.describe('Disabled buttons', () => {
   test.beforeEach(async ({ signedInPage: page, api, account }) => {
     await seedPantryItem(api, account.token);
     await page.goto('/meal/new');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     // The dialog is centred and grows when the pantry list arrives, which
     // moves its buttons. Hovering before that leaves the mouse off the button.

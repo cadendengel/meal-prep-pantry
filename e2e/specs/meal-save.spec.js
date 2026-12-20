@@ -20,7 +20,7 @@ test.describe('saving a meal', () => {
     await fillAndSettle(page.getByLabel('Meal Name'), 'Grams Entry Meal');
     await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
 
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     await page.getByRole('checkbox').first().check();
     await page.getByRole('button', { name: /Add 1 to meal/ }).click();
 
@@ -46,7 +46,7 @@ test.describe('saving a meal', () => {
     await page.goto('/meal/new');
     await fillAndSettle(page.getByLabel('Meal Name'), 'Validity Meal');
     await fillAndSettle(page.getByLabel('Servings Per Meal'), '3');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     await page.getByRole('checkbox').first().check();
     await page.getByRole('button', { name: /Add 1 to meal/ }).click();
     await fillAndSettle(page.getByLabel('Amount used (g)'), '47');
@@ -67,7 +67,7 @@ test.describe('saving a meal', () => {
     await page.goto('/meal/new');
     await fillAndSettle(page.getByLabel('Meal Name'), 'Scaled Meal');
     await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     await page.getByRole('checkbox').first().check();
     await page.getByRole('button', { name: /Add 1 to meal/ }).click();
     // 50 g of a 32 g serving is 1.5625 servings, deliberately not a round
@@ -147,10 +147,8 @@ test.describe('saving a meal', () => {
   });
 
   test('refuses to save an unsafe product URL on a new meal, then saves an https one', async ({
-    signedInPage: page, api, account,
+    signedInPage: page,
   }) => {
-    await seedPantryItem(api, account.token);
-
     const posts = [];
     page.on('request', (r) => {
       if (r.url().includes('/api/meals') && r.method() === 'POST') posts.push(r);
@@ -159,12 +157,12 @@ test.describe('saving a meal', () => {
     await page.goto('/meal/new');
     await fillAndSettle(page.getByLabel('Meal Name'), 'Unsafe Url Meal');
     await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
-    await page.getByRole('checkbox').first().check();
-    await page.getByRole('button', { name: /Add 1 to meal/ }).click();
+    // A typed-in row: a row added from items is read-only and has no Product URL input.
+    await page.getByRole('button', { name: '+ Add Ingredient' }).click();
 
     // The new row opens by itself.
     const row = page.locator('.ingredient-row');
+    await fillAndSettle(page.getByLabel('Ingredient 1 name'), 'Typed Row');
     await fillAndSettle(page.getByLabel('Product URL'), 'javascript:alert(1)');
     await expect(row.locator('.field-hint-error')).toHaveText(
       'Use a full http:// or https:// address.'
@@ -230,9 +228,9 @@ test.describe('saving a meal', () => {
     await page.goto('/meal/new');
     await fillAndSettle(page.getByLabel('Meal Name'), 'Picker Enter test');
     await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
 
-    const dialog = page.getByRole('dialog', { name: 'Add from pantry' });
+    const dialog = page.getByRole('dialog', { name: 'Add items' });
     const search = page.locator('#pantry-search');
     await expect(dialog).toBeVisible();
 
@@ -288,14 +286,14 @@ test.describe('saving a meal', () => {
     await page.goto(`/meal/${meal.id}/edit`);
     await expect(page.getByLabel('Meal Name')).toHaveValue('Picker Enter Edit');
     await fillAndSettle(page.getByLabel('Meal Name'), 'Changed But Unsaved');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
 
     const search = page.locator('#pantry-search');
     await search.fill('peanut');
     await search.press('Enter');
 
     await expect(page).toHaveURL(new RegExp(`/meal/${meal.id}/edit$`));
-    await expect(page.getByRole('dialog', { name: 'Add from pantry' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Add items' })).toBeVisible();
     await expect(search).toHaveValue('peanut');
     expect(puts, 'Enter in the picker must not save the edit').toHaveLength(0);
 

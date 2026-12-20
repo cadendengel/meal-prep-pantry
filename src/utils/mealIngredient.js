@@ -1,5 +1,5 @@
 /**
- * The rows of a meal's ingredient list: a blank one, or a copy of a pantry item.
+ * The rows of a meal's ingredient list: a blank one, or a row linked to an item.
  */
 
 import { generateId } from './mealCalc.js';
@@ -39,13 +39,14 @@ export function blankIngredient() {
 }
 
 /**
- * Copy a pantry item into a meal ingredient.
+ * Make a meal ingredient linked to an item.
  *
- * The values are copied, not linked. A later edit to the pantry item does
- * not change this meal.
+ * The row records the item in itemId, and the meals API returns the item's
+ * current values for it, so a later edit to the item reaches this meal. The
+ * copied fields are the snapshot the meal keeps if the item is deleted.
  *
- * @param {object} item - Pantry item, possibly saved by an older version
- * @returns {object} A new ingredient that records the item it came from
+ * @param {object} item - Item, possibly saved by an older version
+ * @returns {object} A new ingredient linked to the item it came from
  */
 export function fromPantry(item) {
   const copied = Object.fromEntries(
@@ -60,6 +61,7 @@ export function fromPantry(item) {
     ...copied,
     id: generateId(),
     sourceIngredientId: item.id,
+    itemId: item.id,
     // Not the blank value: a stored unit that is missing or unknown is a count.
     servingSizeUnit: knownUnit(item.servingSizeUnit),
     servingsUsed: null,

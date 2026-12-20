@@ -69,6 +69,25 @@ describe('toIngredient', () => {
     expect(result.caloriesPerServing).toBe(389);
   });
 
+  it('gives a product with no nutriments no serving size and no source', () => {
+    for (const product of [{ product_name: 'Mystery', nutriments: {} }, { product_name: 'Mystery' }, { nutriments: { 'energy-kcal_100g': 'x' } }]) {
+      const result = toIngredient(product);
+      expect(result.perServingSource).toBeNull();
+      expect(result.servingSizeQuantity).toBeNull();
+      expect(result.caloriesPerServing).toBeNull();
+    }
+    expect(toIngredient({ quantity: '1 L', nutriments: {} }).servingSizeUnit).toBe('ml');
+  });
+
+  it.each([{ fat_100g: 0 }, { fat_100g: '0' }, { 'energy-kcal_100g': 0, proteins_100g: 0 }, { proteins_100g: 3 }])(
+    'still reads per 100 when a per-100 value is known, even a zero: %j',
+    (nutriments) => {
+      const result = toIngredient({ nutriments });
+      expect(result.perServingSource).toBe('100g');
+      expect(result.servingSizeQuantity).toBe(100);
+    },
+  );
+
   it('keeps only the first brand', () => {
     expect(toIngredient({ product_name: 'X', brands: 'Alpha, Beta', nutriments: {} }).brand).toBe('Alpha');
   });

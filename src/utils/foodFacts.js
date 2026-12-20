@@ -141,9 +141,15 @@ export function toIngredient(product) {
     return Number.isFinite(numeric) ? Math.round(numeric * 10) / 10 : null;
   };
 
-  const size = hasServingValues
-    ? perServingSize(product, serving)
-    : { quantity: 100, unit: per100Unit(product) };
+  // A product with no nutriments at all gets no serving size and no source:
+  // there are no values for a "per 100" to describe.
+  // A zero counts (water is 0 everywhere): only a missing or non-numeric value does not.
+  const hasHundredValues = [n['energy-kcal_100g'], n.proteins_100g, n.carbohydrates_100g, n.fat_100g]
+    .some((value) => value != null && value !== '' && Number.isFinite(Number(value)));
+
+  let size = { quantity: null, unit: per100Unit(product) };
+  if (hasServingValues) size = perServingSize(product, serving);
+  else if (hasHundredValues) size = { quantity: 100, unit: per100Unit(product) };
   const servingSizeQuantity = size.quantity;
   const servingSizeUnit = size.unit;
 
@@ -157,7 +163,7 @@ export function toIngredient(product) {
     proteinPerServing: pick('proteins_serving', 'proteins_100g'),
     carbsPerServing: pick('carbohydrates_serving', 'carbohydrates_100g'),
     fatPerServing: pick('fat_serving', 'fat_100g'),
-    perServingSource: hasServingValues ? 'serving' : '100g',
+    perServingSource: hasServingValues ? 'serving' : (hasHundredValues ? '100g' : null),
     density: productDensity(product),
   };
 }

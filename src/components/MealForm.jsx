@@ -53,7 +53,7 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
       return next;
     });
     update((prev) => ({ ...prev, ingredients: [...prev.ingredients, ...created] }));
-    toast.success(`Added ${created.length} ingredient${created.length === 1 ? '' : 's'}. Set how much each recipe uses.`);
+    toast.success(`Added ${created.length} item${created.length === 1 ? '' : 's'}. Set how much each recipe uses.`);
   };
 
   // `updated` is the new row, or a function of the current row. A scan or
@@ -219,7 +219,7 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
               className="btn btn-secondary"
               disabled={atIngredientLimit}
             >
-              Add from pantry
+              Add items
             </button>
             <button
               type="button"
@@ -237,7 +237,7 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
 
         {formData.ingredients.length === 0 ? (
           <p className="empty-state">
-            No ingredients yet. Add one from your pantry, or create a new one.
+            No ingredients yet. Add your items, or create a new ingredient.
           </p>
         ) : (
           <div className="ingredients-list">

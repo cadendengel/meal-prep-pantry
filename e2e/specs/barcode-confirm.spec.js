@@ -24,6 +24,12 @@ const PER_100G_PRODUCT = {
   },
 };
 
+/** A product with a name and no nutriments at all. */
+const NO_NUTRITION_PRODUCT = {
+  status: 1,
+  product: { code: '5555555555550', product_name: 'E2E Bare Product', nutriments: {} },
+};
+
 async function lookUpInPantry(page, barcode) {
   await page.goto('/items');
   await fillAndSettle(page.getByLabel('Barcode').first(), barcode);
@@ -125,6 +131,23 @@ test.describe('barcode lookup confirm dialog', () => {
     await expect(dialog.getByLabel('Serving size')).toHaveValue('100');
     await expect(dialog.getByLabel('Unit')).toHaveValue('g');
     await expect(dialog.getByLabel('Calories')).toHaveValue('375');
+  });
+
+  test('a product with no nutrition sets no serving size and does not claim per 100 g', async ({ signedInPage: page, api }) => {
+    const code = uniqueGtin();
+    await stubProduct(api, 'off', code, { body: { ...NO_NUTRITION_PRODUCT, product: { ...NO_NUTRITION_PRODUCT.product, code } } });
+    const dialog = await lookUpInPantry(page, code);
+
+    await expect(dialog.getByText('The product lists no nutrition values.')).toBeVisible();
+    await expect(dialog.getByText(/per 100/)).toHaveCount(0);
+    await expect(dialog.getByLabel('Serving size')).toHaveValue('');
+    await expect(dialog.getByLabel('Calories')).toHaveValue('');
+
+    await dialog.getByRole('button', { name: 'Use these values' }).click();
+    const toast = page.locator('.toast-success');
+    await expect(toast).toContainText('Found E2E Bare Product in Open Food Facts. Check the numbers before saving.');
+    await expect(toast).not.toContainText('per 100');
+    await expect(page.locator('#pantry-servingSizeQuantity')).toHaveValue('');
   });
 
   test('fills a meal ingredient row after confirming', async ({ signedInPage: page, api }) => {

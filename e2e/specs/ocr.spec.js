@@ -466,7 +466,7 @@ test.describe('editing the row while a result is on its way', () => {
     await expect(page.getByText(/Reading label/)).toBeVisible();
 
     await page.getByRole('button', { name: 'Delete ingredient 1' }).click();
-    const empty = page.getByText('No ingredients yet. Add one from your pantry, or create a new one.');
+    const empty = page.getByText('No ingredients yet. Add your items, or create a new ingredient.');
     await expect(empty).toBeVisible();
     // The scan is still running: it has not reached the end of its work.
     expect((await getOcrCalls(page)).map((c) => c.type)).not.toContain('terminate');
