@@ -19,6 +19,10 @@ export default defineConfig({
       ? { 'tesseract.js': fileURLToPath(new URL('./e2e/stubs/tesseract.js', import.meta.url)) }
       : {},
   },
+  // The barcode reader is imported only when a photo is decoded. Pre-bundling
+  // it up front stops the dev server re-optimizing on that first import and
+  // reloading the page.
+  optimizeDeps: { include: ['zxing-wasm/reader'] },
   server: {
     port: Number(process.env.E2E_PORT) || 3210,
     strictPort: true,
