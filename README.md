@@ -243,6 +243,7 @@ All data lives in MongoDB Atlas, in the `mealprep` database unless `MONGODB_DB` 
 - `ingredients` — the pantry. Values are **copied** into a meal when added, so editing
   a pantry item never rewrites a meal you already saved
 - `passwordResets` — hashed, single-use reset tokens that expire after 30 minutes
+- `products` — a cache of public product data shared by all users (no user ids), one document per barcode with `_id` = the GTIN-14: `product` (or null when no source has it), `source`, `reason` and `fetchedAt`. A product is reused for 30 days and a not-found for 1 day; failed lookups are never stored, and when a refresh fails the old product is served marked `stale`. Nothing else reads it, so it can be dropped at any time
 - `rateLimits` — short-lived counters: login, sign-up and password-reset attempts per IP, change-password and delete-account attempts per account, and the one-minute wait between reset emails to one address
 
 The browser stores only the JWT and a cached copy of your name and email, both in `localStorage`. Clearing browser data logs you out. It does not delete your meals.
@@ -266,11 +267,13 @@ meal-prep-pantry/
 │   │   ├── password.js       # POST, changes the password given the current one
 │   │   └── profile.js        # GET, PUT name and daily targets
 │   ├── ingredient.js         # GET, PUT, DELETE one pantry item by ?id=
-│   └── meal.js               # GET, PUT, DELETE one meal by ?id=
+│   ├── meal.js               # GET, PUT, DELETE one meal by ?id=
+│   └── product.js            # GET one product by ?gtin= from the shared products cache or Open Food Facts (signed-in users; the 12th function, Vercel Hobby's limit)
 ├── lib/                      # Server-side shared code
 │   ├── auth.js               # JWT sign, verify, response helpers
 │   ├── mailer.js             # Gmail SMTP mail, logs instead when unset
 │   ├── mongodb.js            # Connection and index creation
+│   ├── productLookup.js      # Product lookup by GTIN-14: the ordered sources (Open Food Facts), the Product shape, and the products cache rules (getProduct)
 │   ├── passwordRules.js      # Password length limits shared by the API and the front end (MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES)
 │   ├── rateLimit.js          # Client IP lookup (getClientKey) for the per-IP limits
 │   ├── rateLimitStore.js     # Fixed-window rate limiter with counters in MongoDB (consumeWindow, resetWindow), so login, sign-up, password-reset, change-password and delete-account limits hold across serverless instances
@@ -286,7 +289,7 @@ meal-prep-pantry/
 │   │   ├── Dashboard.jsx
 │   │   ├── MealEdit.jsx
 │   │   ├── MealView.jsx
-│   │   ├── Pantry.jsx          # Saved ingredients
+│   │   ├── Items.jsx           # Saved items
 │   │   ├── ShoppingList.jsx    # Combined list for chosen meals, by store
 │   │   ├── Settings.jsx        # Name, daily targets and export
 │   │   ├── ForgotPassword.jsx  # Request a reset link

@@ -44,8 +44,8 @@ test.describe('content security policy', () => {
       expect(violations).toEqual([]);
     });
 
-    await test.step('look up a barcode in the pantry', async () => {
-      await page.goto('/pantry');
+    await test.step('look up a barcode on the Items page', async () => {
+      await page.goto('/items');
       await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
       await page.getByRole('button', { name: 'Look up' }).click();
       await confirmProduct(page);

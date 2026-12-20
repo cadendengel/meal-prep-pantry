@@ -4,6 +4,10 @@
 **Found:** A clear UPC-E barcode photo showed 'No barcode found' on every browser using the ZXing reader (iPhone Safari, Firefox, Chrome on Windows/Linux).
 **Root cause:** zxing-wasm 3.1.9 returns a UPC-E already expanded as 13 digits ('0042100005264'), but barcodeScan.js passed it to expandUpcE, which takes only the 8 printed digits, so the read was dropped; the unit test mocked an assumed 8-digit shape instead of the real reader's output.
 **Fix:** A UPC-E result is turned into its 12-digit UPC-A from 8, 12 or 13 digits; a unit test runs the real reader on a new e2e/fixtures/barcode-upce.png and barcode-scan.spec.js checks the photo fills 042100005264 and opens the lookup.
+## 2026-12-20 · FAC-507 · round 1
+**Found:** at 390 px, /items with an item named 'Rindfleischetikettierungsüberwachung' (one 36-character word) scrolled sideways (scrollWidth 501 against clientWidth 390).
+**Root cause:** nothing in src/styles.css let long words break, so an unbreakable name set the card's min-content width and widened the grid track past the screen; older than the card, and the mobile spec only seeded short names.
+**Fix:** .meal-card gets overflow-wrap: anywhere; mobile.spec.js adds a test with that 36-character name, which failed before the CSS change and passes after it.
 
 ## 2026-12-16 · FAC-28 · round 3
 **Found:** a 100-character name containing U+20BB7, and a 51-emoji name, got 400 "Name must be 100 characters or fewer" from POST /api/auth/register.

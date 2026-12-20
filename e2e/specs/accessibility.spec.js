@@ -13,7 +13,7 @@ test.describe('accessibility', () => {
   }) => {
     await seedPantryItem(api, account.token);
 
-    for (const route of ['/pantry', '/settings', '/meal/new']) {
+    for (const route of ['/items', '/settings', '/meal/new']) {
       await page.goto(route);
       await page.waitForLoadState('networkidle');
 
@@ -226,7 +226,7 @@ test.describe('accessibility', () => {
   });
 
   test('each page has exactly one h1 and a document title', async ({ signedInPage: page }) => {
-    for (const route of ['/dashboard', '/pantry', '/shopping-list', '/settings']) {
+    for (const route of ['/dashboard', '/items', '/shopping-list', '/settings']) {
       await page.goto(route);
       await expect(page.locator('h1')).toHaveCount(1);
       await expect(page).toHaveTitle(/Meal Prep Pantry/);
