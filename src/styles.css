@@ -1109,6 +1109,42 @@ body {
   flex-wrap: wrap;
 }
 
+/* Product check after a barcode lookup */
+.product-confirm-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 1rem;
+}
+
+.product-confirm-grid > .form-group {
+  min-width: 0;
+}
+
+.product-confirm-image {
+  display: block;
+  max-width: 100%;
+  max-height: 10rem;
+  object-fit: contain;
+  margin: 0 auto 0.75rem;
+}
+
+.product-confirm-meta {
+  margin: 0 0 0.5rem;
+  color: #555;
+}
+
+.product-confirm-warning {
+  color: #c0392b;
+  font-weight: 600;
+  margin: 0;
+}
+
+@media (max-width: 599px) {
+  .product-confirm-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ==========================================================================
    Pickers and lists
    ========================================================================== */

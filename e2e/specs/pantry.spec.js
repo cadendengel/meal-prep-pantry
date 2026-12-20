@@ -1,5 +1,6 @@
 import {
   test, expect, seedPantryItem, seedMeal, PANTRY_ITEM, OFF_PRODUCT, fillAndSettle, uniqueClientIp,
+  confirmProduct,
 } from '../fixtures.js';
 
 test.describe('pantry', () => {
@@ -25,6 +26,7 @@ test.describe('pantry', () => {
 
     await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
     await page.getByRole('button', { name: 'Look up' }).click();
+    await confirmProduct(page);
 
     await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
     await expect(page.getByLabel('Name', { exact: false }).first()).toHaveValue('E2E Stub Oats');
@@ -304,6 +306,7 @@ test.describe('pantry', () => {
       await page.goto('/pantry');
       await fillAndSettle(page.getByLabel('Barcode').first(), '8888888888888');
       await page.getByRole('button', { name: 'Look up' }).click();
+      await confirmProduct(page);
       await expect(page.getByText(/Found E2E Stub Milk/)).toBeVisible();
       await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('224.8');
     });
@@ -312,6 +315,7 @@ test.describe('pantry', () => {
       await page.goto('/pantry');
       await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
       await page.getByRole('button', { name: 'Look up' }).click();
+      await confirmProduct(page);
       await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
       await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('');
     });
