@@ -1385,3 +1385,34 @@ body {
   .meal-view-actions { flex-wrap: wrap; }
   .toast-stack { left: 1rem; right: 1rem; max-width: none; }
 }
+
+/* Scan groceries */
+.scan-session-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.scan-session-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.scan-session-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.scan-session-size {
+  color: #666;
+}
