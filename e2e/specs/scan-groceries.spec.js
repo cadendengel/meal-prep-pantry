@@ -43,11 +43,11 @@ const SOUP_PRODUCT = {
   },
 };
 
-/** Program the server's Open Food Facts stub (each code always gets the same answer). */
+/** Program the server's product stub: the lookup runs on the server, not in the browser. */
 async function stubProducts(api) {
+  await stubProduct(api, 'off', OATS, { body: OFF_PRODUCT });
   await stubProduct(api, 'off', MUESLI, { body: MUESLI_PRODUCT });
   await stubProduct(api, 'off', SOUP_EAN, { body: SOUP_PRODUCT });
-  await stubProduct(api, 'off', OATS, { body: OFF_PRODUCT });
 }
 
 async function lookUp(page, code) {
@@ -76,7 +76,7 @@ async function seedSoup(api, token) {
 }
 
 test.describe('Scan groceries', () => {
-  test.beforeEach(async ({ signedInPage: _page, api }) => {
+  test.beforeEach(async ({ api }) => {
     await stubProducts(api);
   });
 

@@ -293,7 +293,7 @@ export async function getOcrCalls(page) {
  * @returns {Promise<void>} Resolves once the file is set
  */
 export async function uploadLabelImage(page, file = {}) {
-  await page.locator('input[type="file"]').first().setInputFiles({
+  await page.locator('.upload-section input[type="file"]').first().setInputFiles({
     name: file.name ?? 'label.png',
     mimeType: file.mimeType ?? 'image/png',
     buffer: file.buffer ?? TINY_PNG,

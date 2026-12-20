@@ -60,6 +60,21 @@ export function getStoreFromUrl(url) {
     'vons.com': 'Vons',
     'piggly-wiggly.com': "Piggly Wiggly",
     'whole-foods.com': 'Whole Foods',
+    // Real domains and further Kroger banners; the older entries above stay so
+    // URLs saved by earlier versions still name their store.
+    'traderjoes.com': "Trader Joe's",
+    'wholefoodsmarket.com': 'Whole Foods',
+    'pigglywiggly.com': 'Piggly Wiggly',
+    'aldi.us': 'Aldi',
+    'fredmeyer.com': 'Fred Meyer',
+    'kingsoopers.com': 'King Soopers',
+    'frysfood.com': "Fry's",
+    'smithsfoodanddrug.com': "Smith's",
+    'qfc.com': 'QFC',
+    'harristeeter.com': 'Harris Teeter',
+    'dillons.com': 'Dillons',
+    'marianos.com': "Mariano's",
+    'meijer.com': 'Meijer',
   };
 
   // Remove 'www.' prefix for lookup

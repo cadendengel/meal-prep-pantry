@@ -216,6 +216,10 @@ On the landing page, choose "Create one", then enter a name, an email address an
 
 Macro totals update as you type.
 
+### Scan a barcode photo
+
+Next to the Barcode field on the pantry page and in each ingredient row, "Scan a barcode photo" takes a photo (or picks one) and reads a UPC-A, UPC-E, EAN-13, EAN-8 or ITF-14 barcode from it in the browser. The code goes into the Barcode field and is looked up as if you had typed it; a UPC-E is expanded to its 12-digit UPC-A first. Chrome on Android and macOS use the browser's own BarcodeDetector; other browsers, iPhone Safari included, load a ZXing WebAssembly reader from this site the first time a photo is read. Nothing is uploaded. If no barcode is found, take a sharper, closer photo or type the number.
+
 ### Scan a nutrition label
 
 1. Expand the ingredient row.
@@ -246,7 +250,7 @@ On Items, choose "Scan groceries" (or open `/pantry/scan`). Type or scan a barco
 
 ### Product links
 
-Enter a full `http://` or `https://` product URL. The app derives the store name from the host and shows an "Open" link on the meal view. Other URL schemes are rejected. Adding items to a cart is manual.
+Enter a full `http://` or `https://` product URL. The app derives the store name from the host and shows an "Open" link on the meal view. Other URL schemes are rejected. Adding items to a cart is manual. [docs/STORES.md](docs/STORES.md) lists the supported stores and input methods and is updated by every store or input-method change.
 
 ## Data storage
 
@@ -341,6 +345,9 @@ meal-prep-pantry/
 │   ├── fixtures.js           # Per-test accounts and seeding helpers
 │   ├── stubs/                # tesseract.js stand-in, for deterministic OCR
 │   └── specs/
+├── docs/
+│   ├── STORES.md             # Supported stores and input methods (updated by every store or input-method change)
+│   └── research/             # Research notes, such as add-to-cart.md
 ├── public/                   # PWA manifest and icon
 ├── .env.example              # Template for .env.local
 ├── index.html
