@@ -154,7 +154,7 @@ test.describe('items list', () => {
 
     await card.getByRole('button', { name: 'Delete' }).click();
     const dialog = page.getByRole('alertdialog');
-    await expect(dialog).toContainText('Remove "Kiwi" from your items?');
+    await expect(dialog).toContainText('Delete "Kiwi"?');
     await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(page.getByText('Nothing saved yet. Add your first item above.')).toBeVisible();
   });

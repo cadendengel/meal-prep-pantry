@@ -191,6 +191,16 @@ body {
   font-size: 1.3rem;
 }
 
+.meal-card h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.meal-card h3 a:hover,
+.meal-card h3 a:focus-visible {
+  text-decoration: underline;
+}
+
 .meal-notes {
   color: #666;
   font-size: 0.9rem;

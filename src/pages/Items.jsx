@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
 import BarcodeLookup from '../components/BarcodeLookup.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { getPantry, createPantryIngredient, updatePantryIngredient, deletePantryIngredient } from '../utils/api.js';
+import { getPantry, createPantryIngredient, updatePantryIngredient } from '../utils/api.js';
+import { useItemDelete } from '../hooks/useItemDelete.js';
 import {
   listUnits, knownUnit, ML_PER_CUP, hasDensity, cupWeightFromDensity,
 } from '../utils/units.js';
@@ -46,14 +47,21 @@ function Items({ user, onLogout }) {
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => { load(); }, []);
 
   const load = async () => {
     try {
       setLoading(true);
-      setItems(await getPantry());
+      const loaded = await getPantry();
+      setItems(loaded);
+      // /items?edit={id} opens that item's edit form; an unknown id is ignored.
+      // Applied here once, not in an effect on items, so a later save never
+      // overwrites what the user is typing.
+      const editId = searchParams.get('edit');
+      const found = editId ? loaded.find((i) => i?.id === editId) : null;
+      if (found) startEdit(found);
     } catch (error) {
       toast.error(error.message || 'Could not load your items.');
     } finally {
@@ -101,7 +109,17 @@ function Items({ user, onLogout }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const resetForm = () => { setEditingId(null); setForm(EMPTY); };
+  const resetForm = () => {
+    setEditingId(null);
+    setForm(EMPTY);
+    if (searchParams.has('edit')) {
+      setSearchParams((params) => {
+        const next = new URLSearchParams(params);
+        next.delete('edit');
+        return next;
+      }, { replace: true });
+    }
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -141,18 +159,12 @@ function Items({ user, onLogout }) {
     }
   };
 
-  const confirmDelete = async () => {
-    const item = pendingDelete;
-    setPendingDelete(null);
-    try {
-      await deletePantryIngredient(item.id);
+  const { requestDelete, dialogProps } = useItemDelete({
+    onDeleted: (item) => {
       setItems((current) => current.filter((i) => i.id !== item.id));
       if (editingId === item.id) resetForm();
-      toast.success(`Removed ${item.name}.`);
-    } catch (error) {
-      toast.error(error.message || 'Could not delete the item.');
-    }
-  };
+    },
+  });
 
   return (
     <div className="page-container">
@@ -167,8 +179,7 @@ function Items({ user, onLogout }) {
         </div>
 
         <p className="page-intro">
-          Save an ingredient once, then add it to any meal. Values are copied into the meal
-          when you add it, so editing a pantry item never changes a meal you already saved.
+          Save an item once and use it in any meal. Editing an item updates every meal that uses it.
         </p>
 
         <form onSubmit={handleSubmit} onInvalidCapture={reportInvalidField(toast)} className="meal-form">
@@ -310,7 +321,7 @@ function Items({ user, onLogout }) {
           <div className="meals-grid">
             {visible.map((item) => (
               <div key={item.id} className="meal-card">
-                <h3>{item.name}</h3>
+                <h3><Link to={`/items/${encodeURIComponent(item.id)}`}>{item.name}</Link></h3>
                 {item.brand && <p className="meal-notes">{item.brand}</p>}
                 <div className="meal-meta">
                   <span>
@@ -324,8 +335,11 @@ function Items({ user, onLogout }) {
                   {hasDensity(item.density) && <span>1 cup ≈ {cupWeightFromDensity(item.density)} g</span>}
                 </div>
                 <div className="meal-actions">
+                  <button onClick={() => navigate(`/items/${encodeURIComponent(item.id)}`)} className="btn btn-secondary">
+                    View
+                  </button>
                   <button onClick={() => startEdit(item)} className="btn btn-secondary">Edit</button>
-                  <button onClick={() => setPendingDelete(item)} className="btn btn-danger">Delete</button>
+                  <button onClick={() => requestDelete(item)} className="btn btn-danger">Delete</button>
                 </div>
               </div>
             ))}
@@ -333,14 +347,7 @@ function Items({ user, onLogout }) {
         )}
       </main>
 
-      <ConfirmDialog
-        open={pendingDelete !== null}
-        title="Delete item"
-        message={`Remove "${pendingDelete?.name}" from your items? Meals that already use it keep their own copy.`}
-        confirmLabel="Delete"
-        onConfirm={confirmDelete}
-        onCancel={() => setPendingDelete(null)}
-      />
+      <ConfirmDialog {...dialogProps} />
     </div>
   );
 }
