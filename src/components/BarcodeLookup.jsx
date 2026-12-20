@@ -1,5 +1,6 @@
 import React, { useId, useState } from 'react';
-import { lookupBarcode, isPlausibleBarcode } from '../utils/foodFacts.js';
+import { lookupBarcode, isPlausibleBarcode, barcodeProblem } from '../utils/foodFacts.js';
+import { normalizeGtin, lookupCode } from '../../lib/gtin.js';
 import { useToast } from './Toast.jsx';
 
 /**
@@ -24,10 +25,16 @@ function BarcodeLookup({ onFound, disabled = false }) {
       toast.error('Enter a barcode of 8 to 14 digits.');
       return;
     }
+    // A wrong length or check digit is caught here, before any request.
+    const problem = barcodeProblem(trimmed);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
 
     setBusy(true);
     try {
-      const found = await lookupBarcode(trimmed);
+      const found = await lookupBarcode(lookupCode(normalizeGtin(trimmed)));
       if (!found) {
         toast.error(`No product found for ${trimmed}. Enter the values by hand, or scan the label.`);
         return;
