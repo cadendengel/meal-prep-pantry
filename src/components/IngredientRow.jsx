@@ -123,7 +123,8 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
     // The current row, for the same reason as above.
     onUpdate(ingredient.id, (prev) => ({
       ...prev,
-      name: prev.name || found.name,
+      // The user just confirmed this name in the product dialog.
+      name: found.name || prev.name,
       servingSizeQuantity: found.servingSizeQuantity ?? prev.servingSizeQuantity,
       servingSizeUnit: found.servingSizeUnit || prev.servingSizeUnit,
       caloriesPerServing: found.caloriesPerServing ?? prev.caloriesPerServing,
