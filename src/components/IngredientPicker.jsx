@@ -8,8 +8,21 @@ import { useToast } from './Toast.jsx';
  *
  * Each chosen item becomes a row linked to it (fromPantry sets itemId), so
  * a later edit to the item reaches the meal.
+ *
+ * The meal form also uses it to choose backup items for one row: excludeIds
+ * hides items (the row's primary and current backups), and keepPickOrder
+ * returns the chosen items in the order they were checked instead of the
+ * list's order. title and actionLabel name the dialog and its button.
  */
-function IngredientPicker({ open, onAdd, onClose }) {
+function IngredientPicker({
+  open,
+  onAdd,
+  onClose,
+  title = 'Add items',
+  actionLabel = 'to meal',
+  excludeIds = [],
+  keepPickOrder = false,
+}) {
   const [pantry, setPantry] = useState([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -41,13 +54,20 @@ function IngredientPicker({ open, onAdd, onClose }) {
     return () => { cancelled = true; };
   }, [open, toast]);
 
+  const excludeKey = excludeIds.join('|');
+  const available = useMemo(() => {
+    if (excludeKey === '') return pantry;
+    const excluded = new Set(excludeKey.split('|'));
+    return pantry.filter((item) => !excluded.has(item.id));
+  }, [pantry, excludeKey]);
+
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return pantry;
-    return pantry.filter((item) =>
+    if (!term) return available;
+    return available.filter((item) =>
       item.name.toLowerCase().includes(term) || (item.brand || '').toLowerCase().includes(term)
     );
-  }, [pantry, search]);
+  }, [available, search]);
 
   if (!open) return null;
 
@@ -61,7 +81,11 @@ function IngredientPicker({ open, onAdd, onClose }) {
   };
 
   const handleAdd = () => {
-    const chosen = pantry.filter((item) => selected.has(item.id));
+    // A Set keeps insertion order, so [...selected] is the order of checking.
+    const byId = new Map(available.map((item) => [item.id, item]));
+    const chosen = keepPickOrder
+      ? [...selected].map((id) => byId.get(id)).filter(Boolean)
+      : available.filter((item) => selected.has(item.id));
     if (chosen.length === 0) {
       toast.error('Select at least one item.');
       return;
@@ -75,7 +99,7 @@ function IngredientPicker({ open, onAdd, onClose }) {
   return (
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="picker-title" ref={modalRef}>
-        <h3 id="picker-title">Add items</h3>
+        <h3 id="picker-title">{title}</h3>
 
         <div className="form-group">
           <label htmlFor="pantry-search">Search</label>
@@ -95,7 +119,9 @@ function IngredientPicker({ open, onAdd, onClose }) {
           <p className="empty-state">
             {pantry.length === 0
               ? 'You have no items yet. Save one from the Pantry page first.'
-              : 'No item matches that search.'}
+              : available.length === 0
+                ? 'No other items to choose.'
+                : 'No item matches that search.'}
           </p>
         ) : (
           <ul className="picker-list">
@@ -123,7 +149,7 @@ function IngredientPicker({ open, onAdd, onClose }) {
 
         <div className="modal-actions">
           <button type="button" className="btn btn-primary" onClick={handleAdd} disabled={selected.size === 0}>
-            Add {selected.size > 0 ? `${selected.size} ` : ''}to meal
+            Add {selected.size > 0 ? `${selected.size} ` : ''}{actionLabel}
           </button>
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Cancel

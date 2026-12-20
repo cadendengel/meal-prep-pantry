@@ -551,6 +551,53 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* A linked row's ordered backup items in the meal form. */
+.backup-list {
+  margin: 0 0 0.5rem;
+  padding-left: 1.5rem;
+}
+
+.backup-list li {
+  margin-bottom: 0.4rem;
+}
+
+.backup-list li > * {
+  vertical-align: middle;
+}
+
+.backup-name {
+  display: inline-block;
+  max-width: 100%;
+  margin-right: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.backup-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  max-width: 100%;
+}
+
+/* An ingredient's backups on the meal page. */
+.ingredient-backups {
+  font-size: 0.85rem;
+  font-weight: normal;
+  color: #555;
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.ingredient-backups ol {
+  margin: 0.15rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.backup-note {
+  color: #b45309;
+  font-style: italic;
+}
+
 .ingredient-details {
   margin-top: 1rem;
   padding-top: 1rem;
