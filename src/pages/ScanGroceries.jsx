@@ -1,12 +1,13 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
 import BarcodeLookup from '../components/BarcodeLookup.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ProductConfirmDialog from '../components/ProductConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { createPantryIngredient } from '../utils/api.js';
+import { getPantry, createPantryIngredient, updatePantryIngredient } from '../utils/api.js';
 import { knownUnit, isValidDensity } from '../utils/units.js';
-import { normalizeGtin } from '../../lib/gtin.js';
+import { normalizeGtin, sameBarcode } from '../../lib/gtin.js';
 
 /** The product "Add by hand" opens: every value empty, the barcode filled. */
 function emptyProduct(barcode) {
@@ -48,22 +49,80 @@ function ingredientFields(edited) {
 }
 
 /**
+ * What "Update {name}" sends: the saved item's fields overlaid by the edited
+ * ones. PUT rewrites every field, so price, notes and productUrl must travel
+ * with it or they are blanked. A blank name keeps the saved one.
+ */
+function updatePayload(target, edited) {
+  const { id, _id, userId, createdAt, updatedAt, ...saved } = target;
+  const fields = ingredientFields(edited);
+  return {
+    ...saved,
+    ...fields,
+    name: typeof fields.name === 'string' && fields.name.trim() ? fields.name : target.name,
+    density: isValidDensity(edited.density) ? edited.density : (saved.density ?? null),
+  };
+}
+
+/** "Name (package size)" for the duplicate prompt; old records may hold anything. */
+function describeItem(item) {
+  const name = typeof item?.name === 'string' && item.name ? item.name : 'This item';
+  const size = typeof item?.packageSize === 'string' && item.packageSize.trim()
+    ? ` (${item.packageSize.trim()})` : '';
+  return `"${name}"${size}`;
+}
+
+/**
  * Scan groceries: look up, check and save one item after another. The
- * barcode field is ready for the next item after each save.
+ * barcode field is ready for the next item after each save. A code already
+ * on a saved item asks first: update that item, add a new size, or cancel.
  */
 function ScanGroceries({ user, onLogout }) {
   const navigate = useNavigate();
   const toast = useToast();
   const inputRef = useRef(null);
   const nextKey = useRef(0);
+  const [pantry, setPantry] = useState([]);
   const [added, setAdded] = useState([]);
   const [pending, setPending] = useState(null);
+  const [duplicate, setDuplicate] = useState(null);
   const [notFoundCode, setNotFoundCode] = useState(null);
   const [saving, setSaving] = useState(false);
 
+  const loadPantry = async () => {
+    const items = await getPantry();
+    setPantry(Array.isArray(items) ? items : []);
+  };
+
+  useEffect(() => {
+    loadPantry().catch((error) => toast.error(error.message || 'Could not load your items.'));
+  }, []);
+
   const startProduct = (product) => {
     setNotFoundCode(null);
+    const match = pantry.find((item) => sameBarcode(item?.barcode, product?.barcode));
+    if (match) {
+      setDuplicate({ product, match });
+    } else {
+      setPending({ product, mode: 'create' });
+    }
+  };
+
+  const chooseUpdate = () => {
+    const { product, match } = duplicate;
+    setDuplicate(null);
+    setPending({ product, mode: 'update', target: match });
+  };
+
+  const chooseNewSize = () => {
+    const { product } = duplicate;
+    setDuplicate(null);
     setPending({ product, mode: 'create' });
+  };
+
+  const cancelDuplicate = () => {
+    setDuplicate(null);
+    focusBarcode();
   };
 
   const focusBarcode = () => {
@@ -73,24 +132,34 @@ function ScanGroceries({ user, onLogout }) {
 
   const handleConfirm = async (edited) => {
     if (saving || !pending) return;
-    if (typeof edited.name !== 'string' || !edited.name.trim()) {
+    const isUpdate = pending.mode === 'update';
+    if (!isUpdate && (typeof edited.name !== 'string' || !edited.name.trim())) {
       toast.error('Item name is required.');
       return;
     }
 
-    const fields = ingredientFields(edited);
     setSaving(true);
     try {
-      const saved = await createPantryIngredient({
-        ...fields,
-        density: isValidDensity(edited.density) ? edited.density : null,
-      });
+      const saved = isUpdate
+        ? await updatePantryIngredient(pending.target.id, updatePayload(pending.target, edited))
+        : await createPantryIngredient({
+          ...ingredientFields(edited),
+          density: isValidDensity(edited.density) ? edited.density : null,
+        });
       setPending(null);
       nextKey.current += 1;
       const key = nextKey.current;
       setAdded((current) => [{ key, item: saved }, ...current]);
       toast.success(`Saved ${saved.name}.`);
       focusBarcode();
+      try {
+        await loadPantry();
+      } catch {
+        // Keep matching against what we know: merge the saved item in.
+        setPantry((current) => (isUpdate
+          ? current.map((item) => (item?.id === saved.id ? saved : item))
+          : [...current, saved]));
+      }
     } catch (error) {
       toast.error(error.message || 'Could not save the item.');
     } finally {
@@ -158,6 +227,18 @@ function ScanGroceries({ user, onLogout }) {
           )}
         </section>
       </main>
+
+      <ConfirmDialog
+        open={duplicate !== null}
+        title="Already in your pantry"
+        message={duplicate ? `${describeItem(duplicate.match)} is already saved with this barcode.` : ''}
+        confirmLabel={`Update ${duplicate?.match?.name ?? 'item'}`}
+        tone="primary"
+        secondaryLabel="Add as a new size"
+        onSecondary={chooseNewSize}
+        onConfirm={chooseUpdate}
+        onCancel={cancelDuplicate}
+      />
 
       <ProductConfirmDialog
         open={pending !== null}
