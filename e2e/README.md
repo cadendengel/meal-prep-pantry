@@ -94,6 +94,7 @@ is exercised here too. The handlers are the real ones, not stubs.
 | `auth.spec.js` | Register, login, logout, route guards, expired token recovery, corrupt storage, reset entry points |
 | `pantry.spec.js` | Ingredient CRUD, barcode fill, search, URL validation, cross-account isolation |
 | `barcode-confirm.spec.js` | The "Check the product" dialog after a barcode lookup: edits, calorie warning, Cancel, per-100 g, meal rows, 390 px |
+| `scan-groceries.spec.js` | /pantry/scan: two saves in a row, the 'Already in your pantry' prompt (Update keeps price, Add as a new size), Add by hand, old barcodes, signed out, 390 px |
 | `shopping-list.spec.js` | Store grouping, combining across meals, unit conversion, prorated cost, link safety |
 | `dashboard.spec.js` | Per-serving macros, sort, filter, duplicate, delete, goal share |
 | `meal-view.spec.js` | Totals, targets, per-100 g, CSV export, link safety |

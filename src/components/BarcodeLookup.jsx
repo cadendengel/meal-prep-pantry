@@ -18,8 +18,16 @@ import { decodeBarcodeFromImage } from '../utils/barcodeScan.js';
  * onFound may return false to say the result was not applied (the row it
  * belongs to was deleted); the success toast is then skipped. Any other return
  * value, including undefined, shows it.
+ *
+ * Optional hand-offs for pages that own the dialog themselves:
+ * - onProduct(found): called with the looked-up product instead of opening
+ *   the dialog here (no "Found" toast); the field is cleared.
+ * - onNotFound(gtin14): called after the not-found toast.
+ * - inputRef: attached to the barcode <input>, so the page can focus it.
  */
-function BarcodeLookup({ onFound, disabled = false }) {
+function BarcodeLookup({
+  onFound, onProduct, onNotFound, inputRef, disabled = false,
+}) {
   const inputId = useId();
   const [barcode, setBarcode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,9 +54,15 @@ function BarcodeLookup({ onFound, disabled = false }) {
       const found = await lookupBarcode(lookupCode(normalizeGtin(trimmed)));
       if (!found) {
         toast.error(`No product found for ${trimmed}. Enter the values by hand, or scan the label.`);
+        onNotFound?.(normalizeGtin(trimmed));
         return;
       }
 
+      if (onProduct) {
+        setBarcode('');
+        onProduct(found);
+        return;
+      }
       setPending(found);
     } catch (error) {
       toast.error(error.message || 'Barcode lookup failed.');
@@ -105,6 +119,7 @@ function BarcodeLookup({ onFound, disabled = false }) {
       <div className="barcode-row">
         <input
           id={inputId}
+          ref={inputRef}
           type="text"
           inputMode="numeric"
           autoComplete="off"

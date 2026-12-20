@@ -5,6 +5,9 @@ import { useModalFocus } from '../hooks/useModalFocus.js';
  * A modal confirmation, replacing window.confirm.
  *
  * Traps focus, closes on Escape, and returns focus to the trigger.
+ *
+ * With secondaryLabel and onSecondary both set, a third button sits between
+ * confirm and cancel.
  */
 function ConfirmDialog({
   open,
@@ -15,6 +18,8 @@ function ConfirmDialog({
   tone = 'danger',
   onConfirm,
   onCancel,
+  secondaryLabel,
+  onSecondary,
 }) {
   const dialogRef = useRef(null);
   const confirmRef = useRef(null);
@@ -44,6 +49,11 @@ function ConfirmDialog({
           >
             {confirmLabel}
           </button>
+          {secondaryLabel && onSecondary && (
+            <button type="button" className="btn btn-secondary" onClick={onSecondary}>
+              {secondaryLabel}
+            </button>
+          )}
           <button type="button" className="btn btn-secondary" onClick={onCancel}>
             {cancelLabel}
           </button>

@@ -7,6 +7,7 @@ A cloud-based meal builder. It tracks meals, ingredients and macros, with links 
 - Create and manage meals with per-ingredient tracking
 - A pantry of saved ingredients. Enter an ingredient once, then reuse it in any meal
 - Barcode lookup through Open Food Facts, OCR label scanning, or pasted label text
+- Scan groceries mode (/pantry/scan): save item after item, and choose update or new size when a barcode is already saved
 - Automatic macro totals (calories, protein, carbs, fat), per meal and per serving
 - Daily macro targets, with each meal shown as a share of them
 - Shopping list across several meals, grouped by store, with combined quantities
@@ -230,6 +231,10 @@ The parser reads the serving size, the servings per container, the calories, the
 
 OCR misreads are common. Always check the values it fills in.
 
+### Scan groceries
+
+On Items, choose "Scan groceries" (or open `/pantry/scan`). Type or scan a barcode, check the values and choose "Save to pantry"; the barcode field is ready for the next item straight after, and "Added this session" lists what you saved. A code Open Food Facts does not know offers "Add by hand". When the barcode is already on a saved item, the page asks first: "Update {name}" (price, notes and the product link are kept), "Add as a new size", or "Cancel".
+
 ### Product links
 
 Enter a full `http://` or `https://` product URL. The app derives the store name from the host and shows an "Open" link on the meal view. Other URL schemes are rejected. Adding items to a cart is manual.
@@ -290,6 +295,7 @@ meal-prep-pantry/
 │   │   ├── MealEdit.jsx
 │   │   ├── MealView.jsx
 │   │   ├── Items.jsx           # Saved items
+│   │   ├── ScanGroceries.jsx   # Scan groceries: save item after item (/pantry/scan)
 │   │   ├── ShoppingList.jsx    # Combined list for chosen meals, by store
 │   │   ├── Settings.jsx        # Name, daily targets and export
 │   │   ├── ForgotPassword.jsx  # Request a reset link

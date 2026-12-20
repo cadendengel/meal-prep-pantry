@@ -172,9 +172,14 @@ function Items({ user, onLogout }) {
       <main className="main-content">
         <div className="dashboard-header">
           <h2>Items</h2>
-          <button onClick={() => navigate('/dashboard')} className="btn btn-secondary">
-            Back to Meals
-          </button>
+          <div className="meal-actions">
+            <button onClick={() => navigate('/pantry/scan')} className="btn btn-primary">
+              Scan groceries
+            </button>
+            <button onClick={() => navigate('/dashboard')} className="btn btn-secondary">
+              Back to Meals
+            </button>
+          </div>
         </div>
 
         <p className="page-intro">
