@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { vercelApiPlugin } from './e2e/vercel-api-plugin.js';
+import { productStubPlugin } from './e2e/product-stub-plugin.js';
 import { ocrAssetsPlugin } from './scripts/vite-ocr-assets.js';
 
 // Real OCR is slow and its output varies, so the suite swaps tesseract.js
@@ -11,9 +12,11 @@ const stubOcr = process.env.E2E_REAL_OCR !== '1';
 
 // Used only by the end-to-end suite. It is the normal dev config plus an
 // emulator that serves api/ the way Vercel functions do, so the tests
-// exercise the real handlers against a real database.
+// exercise the real handlers against a real database. The product stub
+// stands in for Open Food Facts and the other product databases, which the
+// server asks through OFF_API_BASE and friends (set by e2e/run.js and serve.js).
 export default defineConfig({
-  plugins: [react(), vercelApiPlugin(), ocrAssetsPlugin()],
+  plugins: [react(), productStubPlugin(), vercelApiPlugin(), ocrAssetsPlugin()],
   resolve: {
     alias: stubOcr
       ? { 'tesseract.js': fileURLToPath(new URL('./e2e/stubs/tesseract.js', import.meta.url)) }
