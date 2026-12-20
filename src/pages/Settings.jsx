@@ -33,19 +33,20 @@ function Settings({ user, onLogout, onProfileChange }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  // Counts profile loads. Only the latest load of a mounted page may apply its
-  // answer, so a late answer (StrictMode's first mount, an older retry, or one
-  // arriving after unmount) never overwrites what the user typed.
-  const latestLoad = useRef(0);
+  // Only the newest profile load may write to the form. React's StrictMode
+  // mounts twice in development, so two loads run; without this check the
+  // second answer could land after the user started typing and overwrite it.
+  const loadId = useRef(0);
 
   const loadProfile = useCallback(async () => {
-    latestLoad.current += 1;
-    const loadId = latestLoad.current;
+    loadId.current += 1;
+    const id = loadId.current;
+    const isCurrent = () => id === loadId.current;
     setLoading(true);
     setLoadError('');
     try {
       const profile = await getProfile();
-      if (loadId !== latestLoad.current) return;
+      if (!isCurrent()) return;
       setName(profile.name);
       setTargets({
         calories: profile.targets?.calories ?? '',
@@ -54,20 +55,21 @@ function Settings({ user, onLogout, onProfileChange }) {
         fat: profile.targets?.fat ?? '',
       });
     } catch (error) {
-      if (loadId !== latestLoad.current) return;
       // The form must not render when the current values are unknown.
       // A blank form invites the user to save empty targets over the ones
       // already stored.
+      if (!isCurrent()) return;
       setLoadError(error.message || 'Could not load your settings.');
     } finally {
-      if (loadId === latestLoad.current) setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     loadProfile();
+    // A load still running when the page unmounts must not write afterwards.
     return () => {
-      latestLoad.current += 1;
+      loadId.current += 1;
     };
   }, [loadProfile]);
 

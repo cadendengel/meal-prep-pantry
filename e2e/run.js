@@ -105,6 +105,7 @@ const WARMUP_ROUTES = [
   '/api/auth/register',
   '/api/auth/forgot-password',
   '/api/auth/reset-password',
+  '/api/product?gtin=09999999999994',
 ];
 
 /**
@@ -149,6 +150,11 @@ async function main() {
     // mailer logs instead of sending.
     GMAIL_USER: '',
     GMAIL_APP_PASSWORD: '',
+    // Product lookups run on the server; send them to the stub in
+    // e2e/product-stub-plugin.js, which specs program with stubProduct.
+    OFF_API_BASE: `${BASE_URL}/__e2e/products/off`,
+    FDC_API_BASE: `${BASE_URL}/__e2e/products/fdc`,
+    UPCITEMDB_API_BASE: `${BASE_URL}/__e2e/products/upc`,
   };
 
   log(`starting Vite with the API emulator on port ${PORT}`);
