@@ -116,7 +116,7 @@ test.describe('unsaved changes', () => {
     await page.goto('/meal/new');
     await fillAndSettle(page.getByLabel('Meal Name'), 'Half Finished');
 
-    await navLink(page, 'Pantry').click();
+    await navLink(page, 'Items').click();
 
     const dialog = page.getByRole('alertdialog');
     await expect(dialog).toBeVisible();
@@ -142,7 +142,7 @@ test.describe('unsaved changes', () => {
     await expect(page.getByLabel('Meal Name')).toHaveValue('Half Finished');
   });
 
-  for (const [label, path] of [['Pantry', '/pantry'], ['Meals', '/dashboard']]) {
+  for (const [label, path] of [['Items', '/items'], ['Meals', '/dashboard']]) {
     test(`Discard and leave after '${label}' lands on ${path}`, async ({ signedInPage: page }) => {
       await page.goto('/meal/new');
       await fillAndSettle(page.getByLabel('Meal Name'), 'Abandoned');
@@ -185,9 +185,9 @@ test.describe('unsaved changes', () => {
 
   test('nav links on a clean meal leave without asking', async ({ signedInPage: page }) => {
     await page.goto('/meal/new');
-    await navLink(page, 'Pantry').click();
+    await navLink(page, 'Items').click();
 
-    await expect(page).toHaveURL(/\/pantry$/);
+    await expect(page).toHaveURL(/\/items$/);
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
   });
 
@@ -216,8 +216,8 @@ test.describe('unsaved changes', () => {
     await expect(page.getByLabel('Meal Name')).toHaveValue('Meal A');
 
     // Meal A was not touched, so leaving it does not ask.
-    await navLink(page, 'Pantry').click();
-    await expect(page).toHaveURL(/\/pantry$/);
+    await navLink(page, 'Items').click();
+    await expect(page).toHaveURL(/\/items$/);
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
   });
 

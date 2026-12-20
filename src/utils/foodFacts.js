@@ -16,7 +16,7 @@ import { normalizeGtin, lookupCode } from '../../lib/gtin.js';
 export { parseServingSize };
 
 const ENDPOINT = 'https://world.openfoodfacts.org/api/v2/product';
-export const FIELDS = 'product_name,brands,serving_size,serving_quantity,quantity,nutriments,code,serving_quantity_unit,nutrition_data_per';
+export const FIELDS = 'product_name,brands,serving_size,serving_quantity,quantity,nutriments,code,serving_quantity_unit,nutrition_data_per,image_front_small_url';
 
 /**
  * Report whether a string looks like a product barcode.
