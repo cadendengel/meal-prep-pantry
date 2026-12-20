@@ -18,7 +18,7 @@ How a product's identity and nutrition get into the app, whatever store it is bo
 |---|---|---|---|
 | Manual entry | ✅ | everything | always the fallback |
 | Typed barcode → Open Food Facts | ✅ | name, brand, serving, macros, density | free, no key; thin for US store brands and produce; often per 100 g only |
-| Camera barcode scan | 🟡 | the barcode | BarcodeDetector on Chrome/Android; ZXing (WebAssembly) on iPhone Safari, which has no working BarcodeDetector; CSP must allow the camera and WebAssembly |
+| Camera barcode scan | ✅ | the barcode | BarcodeDetector on Chrome/Edge on Android and macOS; ZXing (WebAssembly) everywhere else, including iPhone Safari, which has no working BarcodeDetector; needs https; Permissions-Policy camera=(self) |
 | Photo of a barcode (upload) | 🟡 | the barcode | same decoders as the camera scan |
 | Label photo → OCR (Tesseract) | ✅ | macros, serving | least accurate; runs in the browser |
 | Pasted label text | ✅ | macros, serving | |
@@ -80,6 +80,13 @@ Columns:
   lookup. BarcodeDetector is used on Chrome and Edge on Android and macOS; every other current
   browser (Safari on iPhone, iPad and Mac, Firefox, Chrome and Edge on Windows and Linux) uses the
   self-hosted ZXing WebAssembly decoder, loaded on first use.
+- Camera scan: "Scan with camera" opens a live rear-camera preview, reads about four frames a
+  second with the same decoders (BarcodeDetector on Chrome and Edge on Android and macOS, ZXing
+  WebAssembly everywhere else, including Safari on iPhone), and fills and looks up the first code
+  with a valid check digit. Frames stay in the browser. A denied or missing camera closes the
+  scanner with a toast pointing to the photo or typing; without navigator.mediaDevices (an http
+  page or an old browser) the button is not shown. vercel.json sends Permissions-Policy
+  camera=(self), microphone=(), geolocation=().
 - Nutrition label photo (OCR) or pasted label text, on a meal's ingredient row
 - Entry by hand on /items
 - Scan groceries mode (/pantry/scan): look up, check and save one item after another; a barcode

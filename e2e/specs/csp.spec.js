@@ -5,6 +5,7 @@ import {
 } from '../fixtures.js';
 import { fileURLToPath } from 'node:url';
 import { installProductionCsp } from '../csp.js';
+import { installCamera, ean13DataUrl } from '../camera.js';
 
 const PHOTO_CODE = '9999999999994';
 const BARCODE_PHOTO = fileURLToPath(new URL('../fixtures/barcode-ean13.png', import.meta.url));
@@ -20,10 +21,12 @@ const BARCODE_PHOTO = fileURLToPath(new URL('../fixtures/barcode-ean13.png', imp
  */
 
 test.describe('content security policy', () => {
-  test('registration, barcode lookup, barcode photo and label scan run with no CSP violations', async ({ page, api, baseURL }) => {
+  test('registration, barcode lookup, barcode photo, camera scan and label scan run with no CSP violations', async ({ page, api, baseURL }) => {
     const { violations } = await installProductionCsp(page);
     // Force the ZXing WebAssembly reader, which Chromium on macOS would skip.
     await page.addInitScript(() => { delete window.BarcodeDetector; });
+    // A fake camera showing the same EAN-13; init scripts apply from the next navigation.
+    await installCamera(page, { image: ean13DataUrl() });
     const requested = [];
     page.on('request', (request) => requested.push(request.url()));
     // The lookup is a same-origin request to /api/product (the server asks
@@ -70,6 +73,16 @@ test.describe('content security policy', () => {
       expect(wasm.length, 'the .wasm was requested').toBeGreaterThan(0);
       for (const url of wasm) expect(new URL(url).origin).toBe(origin);
       expect(requested.filter((url) => /jsdelivr|unpkg/.test(url))).toEqual([]);
+      expect(violations).toEqual([]);
+    });
+
+    await test.step('scan a barcode with the camera', async () => {
+      await page.goto('/pantry');
+      await page.getByRole('button', { name: 'Scan with camera' }).click();
+      await expect(page.getByLabel('Barcode').first()).toHaveValue(PHOTO_CODE);
+      await expect(page.getByRole('dialog', { name: 'Scan a barcode' })).toBeHidden();
+      await confirmProduct(page);
+      await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
       expect(violations).toEqual([]);
     });
 

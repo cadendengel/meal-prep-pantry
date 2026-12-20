@@ -174,3 +174,62 @@ describe('decodeBarcodeFromImage', () => {
     await expect(decodeBarcodeFromImage(pixels())).rejects.toMatchObject({ code: 'decoder-load' });
   });
 });
+
+describe('canUseCamera', () => {
+  let canUseCamera;
+  beforeEach(async () => {
+    ({ canUseCamera } = await import('../barcodeScan.js'));
+  });
+
+  it('is true when navigator.mediaDevices.getUserMedia exists', () => {
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: () => {} } });
+    expect(canUseCamera()).toBe(true);
+  });
+
+  it('is false without navigator.mediaDevices (an http page or an old browser)', () => {
+    vi.stubGlobal('navigator', {});
+    expect(canUseCamera()).toBe(false);
+  });
+
+  it('is false when getUserMedia is missing', () => {
+    vi.stubGlobal('navigator', { mediaDevices: {} });
+    expect(canUseCamera()).toBe(false);
+  });
+
+  it('is false without a navigator', () => {
+    vi.stubGlobal('navigator', undefined);
+    expect(canUseCamera()).toBe(false);
+  });
+});
+
+describe('cameraErrorMessage', () => {
+  let cameraErrorMessage;
+  beforeEach(async () => {
+    ({ cameraErrorMessage } = await import('../barcodeScan.js'));
+  });
+
+  const named = (name) => Object.assign(new Error('x'), { name });
+  const DENIED = 'Camera access was denied. Use Scan a barcode photo, or type the number.';
+  const NO_CAMERA = 'No camera found. Use Scan a barcode photo, or type the number.';
+
+  it('says access was denied for NotAllowedError and SecurityError', () => {
+    expect(cameraErrorMessage(named('NotAllowedError'))).toBe(DENIED);
+    expect(cameraErrorMessage(named('SecurityError'))).toBe(DENIED);
+  });
+
+  it('says no camera was found for NotFoundError and OverconstrainedError', () => {
+    expect(cameraErrorMessage(named('NotFoundError'))).toBe(NO_CAMERA);
+    expect(cameraErrorMessage(named('OverconstrainedError'))).toBe(NO_CAMERA);
+  });
+
+  it('says the reader could not load for a decoder-load error', () => {
+    expect(cameraErrorMessage(Object.assign(new Error('x'), { code: 'decoder-load' })))
+      .toBe('The barcode reader could not load. Type the number instead.');
+  });
+
+  it('says the camera could not start for anything else', () => {
+    const other = 'The camera could not start. Use Scan a barcode photo, or type the number.';
+    expect(cameraErrorMessage(named('NotReadableError'))).toBe(other);
+    expect(cameraErrorMessage(undefined)).toBe(other);
+  });
+});
