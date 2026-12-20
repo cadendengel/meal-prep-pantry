@@ -138,12 +138,24 @@ function toImageData(drawable) {
 }
 
 /**
+ * The 12-digit UPC-A of a UPC-E result. BarcodeDetector gives the 8 printed
+ * digits; the zxing-wasm reader (3.x) gives the code already expanded, as 13
+ * digits with a leading 0 ('0042100005264' for '04252614').
+ */
+function upcEToUpcA(text) {
+  if (/^\d{8}$/.test(text)) return expandUpcE(text);
+  if (/^0\d{12}$/.test(text)) return text.slice(1);
+  if (/^\d{12}$/.test(text)) return text;
+  return null;
+}
+
+/**
  * Keep a result only when it is a grocery code with a valid check digit.
  * A UPC-E is expanded to its UPC-A first.
  */
 function normalize(text, format) {
   if (typeof text !== 'string' || !format) return null;
-  const digits = format === 'upc_e' ? expandUpcE(text) : text;
+  const digits = format === 'upc_e' ? upcEToUpcA(text) : text;
   if (!digits || !/^\d+$/.test(digits) || !hasValidCheckDigit(digits)) return null;
   return { text: digits, format };
 }

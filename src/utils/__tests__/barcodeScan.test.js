@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // Counts how often the ZXing module is evaluated, so the native path can
@@ -121,7 +122,26 @@ describe('decodeBarcodeFromImage', () => {
   });
 
   it('expands a ZXing UPC-E: 04252614 becomes 042100005264', async () => {
+    // zxing-wasm 3.x returns a UPC-E already expanded, as 13 digits.
+    zxing.results = [{ format: 'UPCE', text: '0042100005264' }];
+    expect(await decodeBarcodeFromImage(pixels())).toEqual({ text: '042100005264', format: 'upc_e' });
+    // The 8 printed digits, should a reader return those.
     zxing.results = [{ format: 'UPCE', text: '04252614' }];
+    expect(await decodeBarcodeFromImage(pixels())).toEqual({ text: '042100005264', format: 'upc_e' });
+  });
+
+  it('reads the real ZXing UPC-E output of e2e/fixtures/barcode-upce.png as 042100005264', async () => {
+    // The real reader, on the real photo: whatever shape it returns a UPC-E
+    // in is what barcodeScan.js must accept.
+    const real = await vi.importActual('zxing-wasm/reader');
+    real.prepareZXingModule({
+      overrides: { wasmBinary: readFileSync(new URL('../../../node_modules/zxing-wasm/dist/reader/zxing_reader.wasm', import.meta.url)).buffer },
+    });
+    const photo = new Uint8Array(readFileSync(new URL('../../../e2e/fixtures/barcode-upce.png', import.meta.url)));
+    const options = { formats: ['EAN13', 'EAN8', 'UPCA', 'UPCE', 'ITF14'], tryHarder: true, maxNumberOfSymbols: 1 };
+    zxing.results = (await real.readBarcodes(photo, options)).map(({ format, text }) => ({ format, text }));
+    expect(zxing.results).toHaveLength(1);
+
     expect(await decodeBarcodeFromImage(pixels())).toEqual({ text: '042100005264', format: 'upc_e' });
   });
 

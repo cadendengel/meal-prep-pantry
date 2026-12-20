@@ -12,6 +12,7 @@ import {
  */
 
 const BARCODE_PHOTO = fileURLToPath(new URL('../fixtures/barcode-ean13.png', import.meta.url));
+const UPCE_PHOTO = fileURLToPath(new URL('../fixtures/barcode-upce.png', import.meta.url));
 const NO_BARCODE = 'No barcode found in that photo. Try a sharper, closer photo, or type the number.';
 
 /** Pick a file through the button, which proves it opens the hidden input. */
@@ -40,6 +41,16 @@ test.describe('barcode photo', () => {
     await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
     await expect(page.getByLabel('Name', { exact: false }).first()).toHaveValue('E2E Stub Oats');
     await expect(page.getByRole('button', { name: 'Scan a barcode photo' })).toBeEnabled();
+  });
+
+  test('reads a UPC-E photo as its 12-digit UPC-A and looks it up', async ({ signedInPage: page }) => {
+    // UPC-E 04252614, the short code on cans and gum. The ZXing reader
+    // returns it pre-expanded as 13 digits; the field gets the UPC-A.
+    await page.goto('/pantry');
+    await scanPhoto(page, page, UPCE_PHOTO);
+
+    await expect(productDialog(page)).toBeVisible();
+    await expect(page.getByLabel('Barcode').first()).toHaveValue('042100005264');
   });
 
   test('fills the row it belongs to in a meal ingredient', async ({ signedInPage: page }) => {
