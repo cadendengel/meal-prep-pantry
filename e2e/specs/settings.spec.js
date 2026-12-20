@@ -203,14 +203,15 @@ test.describe('settings', () => {
     });
 
     test('exports the items as CSV', async ({ signedInPage: page, api, account }) => {
-      await seedPantryItem(api, account.token, { name: 'Export Oats, rolled', price: 4.99 });
+      await seedPantryItem(api, account.token, { name: 'Export Oats, rolled', price: 4.99, packageSize: '18 oz' });
       await page.goto('/settings');
 
       const { file, text } = await download(page, 'Export items CSV');
       expect(file.suggestedFilename()).toMatch(/^items-\d{4}-\d{2}-\d{2}\.csv$/);
-      expect(text.split(/\r?\n/)[0]).toMatch(/^ID,Name,Brand,Barcode/);
+      expect(text.split(/\r?\n/)[0]).toMatch(/^ID,Name,Brand,Barcode,Package size,Serving Size/);
       expect(text).toContain('"Export Oats, rolled"');
       expect(text).toContain('4.99');
+      expect(text).toContain('18 oz');
       await expect(page.locator('.toast-success')).toContainText('Exported 1 item.');
     });
 
