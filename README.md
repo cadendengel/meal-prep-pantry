@@ -185,6 +185,40 @@ The app creates its own indexes on first request: a unique index on `users.email
 a compound index on `meals.userId` and `meals.updatedAt`, two indexes on the pantry
 collection, and a TTL index that expires password reset tokens automatically.
 
+## Linking old meals to items
+
+Meals saved before items existed hold copied ingredient rows with no `itemId`,
+so editing an item does not reach them. They keep working from their copy.
+`npm run migrate:items` links them once:
+
+```bash
+npm run migrate:items                      # dry run: prints the plan, writes nothing
+npm run migrate:items -- --apply           # writes the plan
+npm run migrate:items -- --user {userId}   # one user only (works with --apply too)
+```
+
+It reads `MONGODB_URI` and `MONGODB_DB` like the app and prints the database
+name and host first, so check them before going on. For each user, each row
+without an `itemId` is linked to the item it was copied from
+(`sourceIngredientId`), else to an item with the same barcode, else to an item
+with the same name and brand (case and surrounding spaces ignored; a row with no
+brand takes the only item with that name). A row that matches nothing gets a new
+item built from it, shared by later rows of the same product. Rows with a blank
+name are skipped.
+
+The report lists every link, every new item, every skipped row and every linked
+row whose calories, macros, serving size, unit or price differ from its item.
+After linking, the meal shows the item's values, so read the differences before
+applying. `--apply` inserts the new items and sets `itemId` on the rows with
+`$set` filtered by the meal's `_id` and `userId`. Every other field of a row is
+kept, and nothing is deleted. Running `--apply` again changes nothing.
+
+The app never runs it: a person runs it against production, from a machine that
+holds the production `MONGODB_URI`, at a quiet time (a meal edited between the
+script's read and its write would lose that edit). Dry run first, then
+`--apply`. To undo, unset `itemId` on the rows the report listed and delete the
+items it created.
+
 ## Usage
 
 ### Create an account
@@ -266,6 +300,8 @@ meal-prep-pantry/
 ├── lib/                      # Server-side shared code
 │   ├── auth.js               # JWT sign, verify, response helpers
 │   ├── mailer.js             # Gmail SMTP mail, logs instead when unset
+│   ├── mealItems.js          # Resolves meal rows linked to items
+│   ├── migrateMealItems.js   # Plans linking old meal rows to items (planMigration)
 │   ├── mongodb.js            # Connection and index creation
 │   ├── passwordRules.js      # Password length limits shared by the API and the front end (MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES)
 │   ├── rateLimit.js          # Client IP lookup (getClientKey) for the per-IP limits
@@ -318,6 +354,8 @@ meal-prep-pantry/
 │   ├── fixtures.js           # Per-test accounts and seeding helpers
 │   ├── stubs/                # tesseract.js stand-in, for deterministic OCR
 │   └── specs/
+├── scripts/
+│   └── migrate-meal-items.js # Links old meal rows to items (npm run migrate:items)
 ├── public/                   # PWA manifest and icon
 ├── .env.example              # Template for .env.local
 ├── index.html

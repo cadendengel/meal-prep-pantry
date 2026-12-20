@@ -15,7 +15,8 @@
     "test:e2e": "node e2e/run.js",
     "test:e2e:ui": "node e2e/run.js --ui",
     "test:all": "vitest run && node e2e/run.js",
-    "serve:qa": "node e2e/serve.js"
+    "serve:qa": "node e2e/serve.js",
+    "migrate:items": "node scripts/migrate-meal-items.js"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "1.0.0",
