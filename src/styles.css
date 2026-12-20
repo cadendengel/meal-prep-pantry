@@ -178,6 +178,8 @@ body {
   padding: 1.5rem;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   transition: transform 0.2s, box-shadow 0.2s;
+  /* A name, brand or note that is one long word must wrap, not widen the card past a phone screen. */
+  overflow-wrap: anywhere;
 }
 
 .meal-card:hover {
@@ -1234,12 +1236,22 @@ body {
 }
 
 .shopping-items { list-style: none; margin: 0; padding: 0; }
-.shopping-item { display: flex; align-items: center; gap: 0.5rem; }
+.shopping-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .shopping-item + .shopping-item { border-top: 1px solid #f3f4f6; }
 .shopping-item.checked .picker-name { text-decoration: line-through; color: #9ca3af; }
 .shopping-item .picker-item { flex: 1; }
 .shopping-qty { font-weight: 400; color: #4b5563; }
 .density-note { font-weight: 400; font-size: 0.85em; color: #6b7280; }
+.swap-note { font-weight: 400; font-size: 0.85em; color: #92400e; }
+.buy-instead {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  font-size: 0.85rem;
+}
+.buy-instead label { font-weight: 400; color: #4b5563; margin: 0; white-space: nowrap; }
+.buy-instead select { min-width: 0; max-width: 100%; width: auto; }
 .store-cost { font-weight: 600; color: #047857; }
 
 /* ==========================================================================
@@ -1389,6 +1401,8 @@ body {
   .picker-item input[type="checkbox"] { grid-area: check; }
   .picker-name { grid-area: name; }
   .picker-macros { grid-area: macros; text-align: left; }
+  .buy-instead { order: 1; flex-basis: 100%; padding: 0 0.9rem 0.7rem; box-sizing: border-box; }
+  .buy-instead select { flex: 1; }
 
   .meal-view-actions { flex-wrap: wrap; }
   .toast-stack { left: 1rem; right: 1rem; max-width: none; }

@@ -27,7 +27,7 @@ const PER_100G_PRODUCT = {
 };
 
 async function lookUpInPantry(page, barcode = STUB_BARCODE) {
-  await page.goto('/pantry');
+  await page.goto('/items');
   await fillAndSettle(page.getByLabel('Barcode').first(), barcode);
   await page.getByRole('button', { name: 'Look up' }).click();
   const dialog = productDialog(page);

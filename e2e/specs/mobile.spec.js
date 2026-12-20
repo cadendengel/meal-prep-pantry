@@ -62,6 +62,22 @@ test.describe('mobile layout', () => {
       .toBeLessThanOrEqual(overflow.clientWidth + 1);
   });
 
+  test('wraps an item name that is one long word on a phone', async ({ signedInPage: page, api, account }) => {
+    // One 36-character word: without overflow-wrap the card grew past 390 px (QA, FAC-507).
+    for (const name of ['Rindfleischetikettierungsüberwachung', 'banana', 'Cherry']) {
+      await seedPantryItem(api, account.token, { name });
+    }
+    await page.goto('/items');
+    await expect(page.locator('.meal-card')).toHaveCount(3);
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(overflow.scrollWidth, `/items overflows: ${overflow.scrollWidth} > ${overflow.clientWidth}`)
+      .toBeLessThanOrEqual(overflow.clientWidth + 1);
+  });
+
   test('collapses the navigation behind a toggle', async ({ signedInPage: page }) => {
     await page.goto('/dashboard');
 

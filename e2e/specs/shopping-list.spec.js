@@ -1,4 +1,4 @@
-import { test, expect, seedMeal } from '../fixtures.js';
+import { test, expect, seedMeal, seedPantryItem } from '../fixtures.js';
 
 /** Build one ingredient for a seeded meal. */
 function ingredient(overrides) {
@@ -293,6 +293,164 @@ test.describe('shopping list with densities', () => {
         innerWidth: window.innerWidth,
       }));
       expect(overflow.scrollWidth).toBe(overflow.innerWidth);
+    });
+  });
+});
+
+/** Read a Playwright download as text. */
+async function readDownload(download) {
+  const stream = await download.createReadStream();
+  return new Promise((resolve, reject) => {
+    let text = '';
+    stream.on('data', (c) => { text += c; });
+    stream.on('end', () => resolve(text));
+    stream.on('error', reject);
+  });
+}
+
+/**
+ * Seed item Oats (HEB, $4.00 for 10 x 40 g) with backup Oats B (Kroger,
+ * $3.00 for 10 x 40 g), and two meals using Oats for 2 and 1 servings.
+ */
+async function seedOatsMeals(api, token) {
+  const item = (overrides) => seedPantryItem(api, token, {
+    barcode: '', servingSizeQuantity: 40, servingSizeUnit: 'g', servingsPerContainer: 10, ...overrides,
+  });
+  const oats = await item({ name: 'Oats', price: 4, productUrl: 'https://www.heb.com/oats' });
+  const oatsB = await item({ name: 'Oats B', price: 3, productUrl: 'https://www.kroger.com/oats-b' });
+  const row = (servingsUsed) => ingredient({
+    name: 'Oats', servingSizeQuantity: 40, servingSizeUnit: 'g', servingsPerContainer: 10, price: 4,
+    productUrl: 'https://www.heb.com/oats', servingsUsed, itemId: oats.id, backupItemIds: [oatsB.id],
+  });
+  await seedMeal(api, token, { name: 'Oats Twice', ingredients: [row(2)] });
+  await seedMeal(api, token, { name: 'Oats Once', ingredients: [row(1)] });
+}
+
+test.describe('shopping list with items and backups', () => {
+  test('combines rows of one item into one line', async ({ signedInPage: page, api, account }) => {
+    await seedOatsMeals(api, account.token);
+    await selectAllMeals(page, 2);
+
+    const row = page.locator('.shopping-item', { hasText: 'Oats' });
+    await expect(row).toHaveCount(1);
+    await expect(row.locator('.shopping-qty')).toHaveText(' — 120 g');
+    await expect(row).toContainText('$1.20');
+    await expect(row.getByLabel('Buy instead')).toHaveValue('');
+    await expect(row.getByLabel('Buy instead').locator('option:checked')).toHaveText('Primary: Oats');
+  });
+
+  test('swapping a line moves it to the backup and changes the total and download', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedOatsMeals(api, account.token);
+    await selectAllMeals(page, 2);
+    await expect(page.locator('.macro-totals')).toContainText('$1.20');
+
+    await page.locator('.shopping-item', { hasText: 'Oats' }).getByLabel('Buy instead')
+      .selectOption({ label: 'Oats B' });
+
+    const kroger = page.locator('section.form-section', { has: page.getByRole('heading', { name: 'Kroger' }) });
+    const row = kroger.locator('.shopping-item');
+    await expect(row).toHaveCount(1);
+    await expect(row.locator('.picker-name')).toContainText('Oats B');
+    await expect(row.locator('.swap-note')).toHaveText(' · swapped from Oats');
+    await expect(row.locator('.shopping-qty')).toHaveText(' — 120 g');
+    await expect(row).toContainText('$0.90');
+    await expect(row.getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://www.kroger.com/oats-b');
+    await expect(page.getByRole('heading', { name: 'HEB' })).toHaveCount(0);
+    // $1.20 less the $0.30 saved.
+    await expect(page.locator('.macro-totals')).toContainText('$0.90');
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download list' }).click();
+    const lines = (await readDownload(await downloadPromise)).split('\n');
+    expect(lines).toContain('## Kroger');
+    expect(lines).toContain('- Oats B (swapped from Oats) — 120 g ($0.90)');
+    expect(lines.some((l) => l.startsWith('- Oats —'))).toBe(false);
+    expect(lines).not.toContain('## HEB');
+    expect(lines).toContain('Estimated total: $0.90');
+
+    // Back to the primary.
+    await page.locator('.shopping-item', { hasText: 'Oats B' }).getByLabel('Buy instead')
+      .selectOption({ label: 'Primary: Oats' });
+    await expect(page.getByRole('heading', { name: 'HEB' })).toBeVisible();
+    await expect(page.locator('.macro-totals')).toContainText('$1.20');
+  });
+
+  test('a reload returns every line to its primary', async ({ signedInPage: page, api, account }) => {
+    await seedOatsMeals(api, account.token);
+    await selectAllMeals(page, 2);
+    await page.locator('.shopping-item', { hasText: 'Oats' }).getByLabel('Buy instead')
+      .selectOption({ label: 'Oats B' });
+    await expect(page.locator('.swap-note')).toBeVisible();
+
+    await page.reload();
+    await selectAllMeals(page, 2);
+    const row = page.locator('.shopping-item', { hasText: 'Oats' });
+    await expect(row.locator('.picker-name')).toHaveText(/^Oats — 120 g/);
+    await expect(row.locator('.swap-note')).toHaveCount(0);
+    await expect(row.getByLabel('Buy instead').locator('option:checked')).toHaveText('Primary: Oats');
+    await expect(page.getByRole('heading', { name: 'HEB' })).toBeVisible();
+  });
+
+  test('an old meal builds its lines without a Buy instead select', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedMeal(api, account.token, {
+      name: 'Old Meal',
+      ingredients: [
+        ingredient({ name: 'Old Rice', servingsUsed: 2, productUrl: 'https://www.heb.com/rice' }),
+        ingredient({ name: 'old rice ', servingsUsed: 1, productUrl: 'https://www.heb.com/rice' }),
+      ],
+    });
+    await selectAllMeals(page, 1);
+
+    const row = page.locator('.shopping-item', { hasText: 'Old Rice' });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('300 g');
+    await expect(row).toContainText('$1.50');
+    await expect(page.getByLabel('Buy instead')).toHaveCount(0);
+  });
+
+  test('a linked and an unlinked row with one name stay apart', async ({
+    signedInPage: page, api, account,
+  }) => {
+    const rice = await seedPantryItem(api, account.token, {
+      name: 'Rice', barcode: '', servingSizeQuantity: 100, servingSizeUnit: 'g', productUrl: '',
+    });
+    await seedMeal(api, account.token, {
+      name: 'Linked Rice', ingredients: [ingredient({ name: 'Rice', itemId: rice.id })],
+    });
+    await seedMeal(api, account.token, { name: 'Plain Rice', ingredients: [ingredient({ name: 'Rice' })] });
+    await selectAllMeals(page, 2);
+
+    const rows = page.locator('.shopping-item', { hasText: 'Rice' });
+    await expect(rows).toHaveCount(2);
+    await rows.first().getByRole('checkbox').check();
+    await expect(rows.first()).toHaveClass(/checked/);
+    await expect(rows.nth(1)).not.toHaveClass(/checked/);
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test('a line with a Buy instead select fits without scrolling sideways', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedOatsMeals(api, account.token);
+      await selectAllMeals(page, 2);
+      const select = page.locator('.shopping-item', { hasText: 'Oats' }).getByLabel('Buy instead');
+      await select.selectOption({ label: 'Oats B' });
+      await expect(page.locator('.swap-note')).toBeVisible();
+
+      await select.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await expect(select).toBeInViewport({ ratio: 1 });
+      // innerWidth widens with overflowing content under phone emulation.
+      const overflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(overflow.scrollWidth).toBe(overflow.clientWidth);
     });
   });
 });
