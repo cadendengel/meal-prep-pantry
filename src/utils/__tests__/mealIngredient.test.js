@@ -172,6 +172,14 @@ describe('findPantryMatch', () => {
     expect(findPantryMatch({ barcode: '9999999999999' }, pantry)).toBe(peanut);
   });
 
+  it('matches a GTIN-14 row to an item saved with the 13 or 12 digit form', () => {
+    const oldItem = { id: 'p7', barcode: '9999999999994' };
+    const upcItem = { id: 'p8', barcode: '036000291452' };
+    expect(findPantryMatch({ barcode: '09999999999994' }, [noBarcode, oldItem])).toBe(oldItem);
+    expect(findPantryMatch({ barcode: '00036000291452' }, [oldItem, upcItem])).toBe(upcItem);
+    expect(findPantryMatch({ barcode: '09999999999994' }, [upcItem])).toBeNull();
+  });
+
   it('matches by barcode when sourceIngredientId points to no item', () => {
     expect(findPantryMatch({ sourceIngredientId: 'deleted', barcode: '9999999999999' }, pantry)).toBe(peanut);
   });
