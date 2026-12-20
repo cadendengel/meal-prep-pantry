@@ -44,7 +44,7 @@ const NUMERIC_FIELDS = [
   ['price', 'Price per container', '0.01'],
 ];
 
-function Pantry({ user, onLogout }) {
+function Items({ user, onLogout }) {
   const navigate = useNavigate();
   const toast = useToast();
   const [items, setItems] = useState([]);
@@ -340,4 +340,4 @@ function Pantry({ user, onLogout }) {
   );
 }
 
-export default Pantry;
+export default Items;
