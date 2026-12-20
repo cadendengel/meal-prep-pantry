@@ -147,7 +147,7 @@ test.describe('authentication', () => {
     await page.getByRole('button', { name: 'Logout' }).click();
     await expect(page).toHaveURL(/\/$/);
 
-    for (const route of ['/dashboard', '/pantry', '/shopping-list', '/settings', '/meal/new']) {
+    for (const route of ['/dashboard', '/items', '/shopping-list', '/settings', '/meal/new']) {
       await page.goto(route);
       await expect(page, `${route} must redirect when signed out`).toHaveURL(/\/$/);
     }

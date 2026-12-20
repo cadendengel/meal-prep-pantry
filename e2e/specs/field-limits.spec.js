@@ -53,7 +53,7 @@ test.describe('field limits', () => {
   });
 
   test('pantry form text fields stop at their limits', async ({ signedInPage: page }) => {
-    await page.goto('/pantry');
+    await page.goto('/items');
     // The form also holds the barcode lookup, whose field is labelled
     // 'Barcode' too, so that one is picked by id.
     const form = page.locator('form:has(#pantry-name)');

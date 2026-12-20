@@ -103,7 +103,7 @@ test.describe('route error boundary', () => {
     await expect(page.locator('.error-message')).not.toBeEmpty();
 
     const nav = page.locator('nav.navbar');
-    for (const name of ['Meals', 'Pantry', 'Shopping List', 'Settings']) {
+    for (const name of ['Meals', 'Items', 'Shopping List', 'Settings']) {
       await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
     }
     await expect(nav.getByRole('button', { name: 'Logout' })).toBeVisible();
@@ -115,9 +115,9 @@ test.describe('route error boundary', () => {
     await expect(page.getByText('Something went wrong')).toHaveCount(0);
 
     await crashDashboard(page);
-    await nav.getByRole('link', { name: 'Pantry', exact: true }).click();
-    await expect(page).toHaveURL(/\/pantry$/);
-    await expect(page.getByRole('heading', { level: 2, name: 'Pantry' })).toBeVisible();
+    await nav.getByRole('link', { name: 'Items', exact: true }).click();
+    await expect(page).toHaveURL(/\/items$/);
+    await expect(page.getByRole('heading', { level: 2, name: 'Items' })).toBeVisible();
     await expect(page.getByText('Something went wrong')).toHaveCount(0);
 
     await crashDashboard(page);
@@ -141,8 +141,8 @@ test.describe('route error boundary', () => {
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 1);
 
     await page.locator('.nav-toggle').click();
-    await page.getByRole('link', { name: 'Pantry', exact: true }).click();
-    await expect(page).toHaveURL(/\/pantry$/);
-    await expect(page.getByRole('heading', { level: 2, name: 'Pantry' })).toBeVisible();
+    await page.getByRole('link', { name: 'Items', exact: true }).click();
+    await expect(page).toHaveURL(/\/items$/);
+    await expect(page.getByRole('heading', { level: 2, name: 'Items' })).toBeVisible();
   });
 });
