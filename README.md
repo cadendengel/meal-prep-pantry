@@ -285,7 +285,7 @@ meal-prep-pantry/
 │   │   ├── Dashboard.jsx
 │   │   ├── MealEdit.jsx
 │   │   ├── MealView.jsx
-│   │   ├── Pantry.jsx          # Saved ingredients
+│   │   ├── Items.jsx           # Saved items
 │   │   ├── ShoppingList.jsx    # Combined list for chosen meals, by store
 │   │   ├── Settings.jsx        # Name, daily targets and export
 │   │   ├── ForgotPassword.jsx  # Request a reset link
