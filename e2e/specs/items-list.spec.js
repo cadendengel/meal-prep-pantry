@@ -146,8 +146,10 @@ test.describe('items list', () => {
     await expect(card).toContainText('40 cal');
 
     await card.getByRole('button', { name: 'Edit' }).click();
+    await expect(page.getByRole('heading', { name: 'Edit item' })).toBeVisible();
     await fillAndSettle(page.getByLabel('Calories'), '45');
     await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Updated Kiwi.')).toBeVisible();
     await expect(card).toContainText('45 cal');
 
     await card.getByRole('button', { name: 'Delete' }).click();
