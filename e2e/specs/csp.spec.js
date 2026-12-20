@@ -36,15 +36,9 @@ test.describe('content security policy', () => {
       expect(violations).toEqual([]);
     });
 
-<<<<<<< HEAD
     await test.step('look up a barcode on the Items page', async () => {
       await page.goto('/items');
-      await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
-=======
-    await test.step('look up a barcode in the pantry', async () => {
-      await page.goto('/pantry');
       await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
->>>>>>> origin/dev
       await page.getByRole('button', { name: 'Look up' }).click();
       await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
       await expect(page.getByLabel('Name', { exact: false }).first()).toHaveValue('E2E Stub Oats');
