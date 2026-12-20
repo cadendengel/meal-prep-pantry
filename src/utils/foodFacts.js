@@ -1,21 +1,24 @@
 /**
- * Open Food Facts lookup.
+ * Barcode lookup and the Open Food Facts product mapping.
  *
- * A free, key-less product database. It is more accurate than OCR for
- * packaged groceries, because the values are transcribed rather than read
- * from a photograph.
+ * lookupBarcode asks the app's server (GET /api/product), which looks the
+ * code up in Open Food Facts and other free product databases. A database
+ * is more accurate than OCR for packaged groceries, because the values are
+ * transcribed rather than read from a photograph.
  *
+ * toIngredient and FIELDS are used by the server (lib/productLookup.js).
  * Open Food Facts reports nutrition per 100 g or per 100 ml, and sometimes
  * also per serving. Per-serving values are preferred when present, because
  * the rest of the app works in servings.
  */
 
 import { densityFromServing, servingAmounts, isPlausibleDensity, parseServingSize, dimensionOf, isCountUnit } from './units.js';
-import { normalizeGtin, lookupCode } from '../../lib/gtin.js';
+import { normalizeGtin } from '../../lib/gtin.js';
+import { lookupProduct } from './api.js';
 
 export { parseServingSize };
 
-const ENDPOINT = 'https://world.openfoodfacts.org/api/v2/product';
+export const UNAVAILABLE_MESSAGE = 'The product databases could not be reached. Try again, or enter the values by hand.';
 export const FIELDS = 'product_name,brands,serving_size,serving_quantity,quantity,nutriments,code,serving_quantity_unit,nutrition_data_per,image_front_small_url';
 
 /**
@@ -166,21 +169,23 @@ export function toIngredient(product) {
 }
 
 /**
- * Look a barcode up in Open Food Facts.
+ * Look a barcode up through the app's server (GET /api/product), which asks
+ * Open Food Facts and other product databases and caches the answer.
  *
  * The request is abandoned after `timeoutMs`, so a server that never
- * answers cannot leave the caller waiting.
+ * answers cannot leave the caller waiting. The default leaves room for the
+ * server to try three sources at 5 seconds each.
  *
  * @param {string} barcode - Product barcode (EAN-8, UPC-A, EAN-13 or GTIN-14)
  * @param {{signal?: AbortSignal, timeoutMs?: number}} [options] - Abort signal and time limit
- * @returns {Promise<object | null>} Ingredient fields with a GTIN-14 barcode, or null when not found
+ * @returns {Promise<object | null>} The product with a GTIN-14 barcode, or null when not found
+ * @throws {Error} When the product databases could not be reached, or the lookup timed out
  */
-export async function lookupBarcode(barcode, { signal, timeoutMs = 10000 } = {}) {
+export async function lookupBarcode(barcode, { signal, timeoutMs = 20000 } = {}) {
   const problem = barcodeProblem(barcode);
   if (problem) throw new Error(problem);
 
   const gtin = normalizeGtin(barcode);
-  const url = `${ENDPOINT}/${encodeURIComponent(lookupCode(gtin))}.json?fields=${FIELDS}`;
   // One controller serves both the time limit and the caller's signal.
   // AbortSignal.any and AbortSignal.timeout are missing from older browsers.
   const controller = new AbortController();
@@ -197,19 +202,12 @@ export async function lookupBarcode(barcode, { signal, timeoutMs = 10000 } = {})
 
   let data;
   try {
-    const response = await fetch(url, { signal: controller.signal });
-
-    if (response.status === 404) return null;
-    if (!response.ok) {
-      throw new Error(`Open Food Facts returned ${response.status}.`);
-    }
-
-    // Inside the time limit too: the body can stall after the headers arrive.
-    data = await response.json();
+    // The body read happens inside lookupProduct, so the time limit covers it.
+    data = await lookupProduct(gtin, { signal: controller.signal });
   } catch (error) {
     if (timedOut) {
       throw new Error(
-        `Open Food Facts did not answer within ${Math.round(timeoutMs / 1000)} seconds. Try again, or enter the values by hand.`
+        `The product lookup did not answer within ${Math.round(timeoutMs / 1000)} seconds. Try again, or enter the values by hand.`
       );
     }
     throw error;
@@ -218,14 +216,17 @@ export async function lookupBarcode(barcode, { signal, timeoutMs = 10000 } = {})
     signal?.removeEventListener('abort', abortForCaller);
   }
 
-  if (data.status !== 1 || !data.product) return null;
-
-  const ingredient = toIngredient(data.product);
-  // One form for every barcode the app saves from a lookup: the GTIN-14.
-  ingredient.barcode = gtin;
-  if (!ingredient.name) {
-    // A product with no name is not useful to show.
-    ingredient.name = `Barcode ${barcode.trim()}`;
+  if (!data?.product) {
+    // An outage is not a "not found": the user should try again later.
+    if (data?.reason === 'unavailable') throw new Error(UNAVAILABLE_MESSAGE);
+    return null;
   }
-  return ingredient;
+
+  // One form for every barcode the app saves from a lookup: the GTIN-14.
+  const product = { ...data.product, barcode: gtin };
+  if (!product.name) {
+    // A product with no name is not useful to show.
+    product.name = `Barcode ${barcode.trim()}`;
+  }
+  return product;
 }
