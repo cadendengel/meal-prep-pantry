@@ -69,8 +69,8 @@ test.describe('accessibility', () => {
     await expect(labelled).toHaveCount(2);
     await expect(labelled.nth(0)).toBeVisible();
     await expect(labelled.nth(1)).toBeVisible();
-    const first = rows.nth(0).locator('.barcode-lookup input');
-    const second = rows.nth(1).locator('.barcode-lookup input');
+    const first = rows.nth(0).locator('.barcode-lookup input[type="text"]');
+    const second = rows.nth(1).locator('.barcode-lookup input[type="text"]');
     expect(await first.getAttribute('id')).not.toBe(await second.getAttribute('id'));
 
     const duplicated = await page.evaluate(() => {
