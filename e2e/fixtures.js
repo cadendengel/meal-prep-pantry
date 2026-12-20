@@ -49,7 +49,7 @@ export const TEST_PASSWORD = 'e2e-password-123';
 export const PANTRY_ITEM = {
   name: 'E2E Peanut Butter',
   brand: 'Testbrand',
-  barcode: '9999999999999',
+  barcode: '9999999999994',
   servingSizeQuantity: 32,
   servingSizeUnit: 'g',
   servingsPerContainer: 15,
@@ -68,7 +68,7 @@ export const PANTRY_ITEM = {
 export const OFF_PRODUCT = {
   status: 1,
   product: {
-    code: '9999999999999',
+    code: '9999999999994',
     product_name: 'E2E Stub Oats',
     brands: 'Stubbco, Other',
     serving_size: '40 g',
