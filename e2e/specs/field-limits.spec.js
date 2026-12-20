@@ -75,7 +75,7 @@ test.describe('field limits', () => {
     await page.goto(`/meal/${meal.id}/edit`);
     await expect(page.getByRole('heading', { name: 'Ingredients (200)' })).toBeVisible();
     await expect(page.getByRole('button', { name: '+ Add Ingredient' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Add from pantry' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Add items' })).toBeDisabled();
     await expect(page.getByText(LIMIT_HINT, { exact: true })).toBeVisible();
   });
 
@@ -90,13 +90,13 @@ test.describe('field limits', () => {
     await expect(page.getByRole('button', { name: '+ Add Ingredient' })).toBeEnabled();
     await expect(page.getByText(LIMIT_HINT, { exact: true })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     await page.getByRole('dialog').getByLabel(/Limit Oats/).check();
     await page.getByRole('button', { name: 'Add 1 to meal' }).click();
 
     await expect(page.getByRole('heading', { name: 'Ingredients (200)' })).toBeVisible();
     await expect(page.getByRole('button', { name: '+ Add Ingredient' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Add from pantry' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Add items' })).toBeDisabled();
     await expect(page.getByText(LIMIT_HINT, { exact: true })).toBeVisible();
   });
 
@@ -110,7 +110,7 @@ test.describe('field limits', () => {
     await page.goto(`/meal/${meal.id}/edit`);
     await expect(page.getByRole('heading', { name: 'Ingredients (199)' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/Limit Oats/).check();
     await dialog.getByLabel(/Limit Rice/).check();

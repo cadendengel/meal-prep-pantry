@@ -39,7 +39,7 @@ test.describe('accessibility', () => {
   }) => {
     await seedPantryItem(api, account.token);
     await page.goto('/meal/new');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     await page.getByRole('checkbox').first().check();
     await page.getByRole('button', { name: /Add 1 to meal/ }).click();
 
@@ -126,7 +126,7 @@ test.describe('accessibility', () => {
   test('the expand toggle reports its state', async ({ signedInPage: page, api, account }) => {
     await seedPantryItem(api, account.token);
     await page.goto('/meal/new');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     await page.getByRole('checkbox').first().check();
     await page.getByRole('button', { name: /Add 1 to meal/ }).click();
 
@@ -191,7 +191,7 @@ test.describe('accessibility', () => {
     const mealName = page.locator('#meal-name');
     await mealName.fill('Picker Focus Test');
 
-    const trigger = page.getByRole('button', { name: 'Add from pantry' });
+    const trigger = page.getByRole('button', { name: 'Add items' });
     await trigger.click();
 
     const dialog = page.getByRole('dialog');

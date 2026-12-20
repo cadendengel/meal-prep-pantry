@@ -323,7 +323,7 @@ test.describe('pantry', () => {
       await page.goto('/meal/new');
       await fillAndSettle(page.getByLabel('Meal Name'), 'Density Meal');
       await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
-      await page.getByRole('button', { name: 'Add from pantry' }).click();
+      await page.getByRole('button', { name: 'Add items' }).click();
       await page.getByRole('checkbox').first().check();
       await page.getByRole('button', { name: /Add 1 to meal/ }).click();
       await fillAndSettle(page.getByLabel('Amount used', { exact: true }), '50');
@@ -343,7 +343,7 @@ test.describe('pantry', () => {
     }) => {
       await seedPantryItem(api, account.token, { name: 'Sugar', density: 0.5 });
       await page.goto('/meal/new');
-      await page.getByRole('button', { name: 'Add from pantry' }).click();
+      await page.getByRole('button', { name: 'Add items' }).click();
       await page.getByRole('checkbox').first().check();
       await page.getByRole('button', { name: /Add 1 to meal/ }).click();
       await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('118.3');
@@ -408,7 +408,7 @@ test.describe('serving units', () => {
     await page.goto('/meal/new');
     await fillAndSettle(page.getByLabel('Meal Name'), 'Old Unit Meal');
     await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     await page.getByRole('checkbox').first().check();
     await page.getByRole('button', { name: /Add 1 to meal/ }).click();
 
@@ -475,7 +475,7 @@ test.describe('save to pantry from a meal row', () => {
 
   async function addFromPantry(page) {
     await page.goto('/meal/new');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     await page.getByRole('checkbox').first().check();
     await page.getByRole('button', { name: /Add 1 to meal/ }).click();
     await expect(page.getByLabel('Calories')).toBeVisible();
