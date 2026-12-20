@@ -3,7 +3,10 @@ import {
   setOcrResult, uploadLabelImage, OCR_FULL_LABEL, TINY_PNG,
   confirmProduct,
 } from '../fixtures.js';
+import { fileURLToPath } from 'node:url';
 import { installProductionCsp } from '../csp.js';
+
+const BARCODE_PHOTO = fileURLToPath(new URL('../fixtures/barcode-ean13.png', import.meta.url));
 
 /**
  * The app under the Content-Security-Policy from vercel.json.
@@ -16,8 +19,12 @@ import { installProductionCsp } from '../csp.js';
  */
 
 test.describe('content security policy', () => {
-  test('registration, barcode lookup and label scan run with no CSP violations', async ({ page }) => {
+  test('registration, barcode lookup, barcode photo and label scan run with no CSP violations', async ({ page, baseURL }) => {
     const { violations } = await installProductionCsp(page);
+    // Force the ZXing WebAssembly reader, which Chromium on macOS would skip.
+    await page.addInitScript(() => { delete window.BarcodeDetector; });
+    const requested = [];
+    page.on('request', (request) => requested.push(request.url()));
     // The request still goes to world.openfoodfacts.org, so connect-src is
     // checked before the stub answers.
     await page.route('**/world.openfoodfacts.org/**', (route) =>
@@ -44,6 +51,24 @@ test.describe('content security policy', () => {
       await confirmProduct(page);
       await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
       await expect(page.getByLabel('Name', { exact: false }).first()).toHaveValue('E2E Stub Oats');
+      expect(violations).toEqual([]);
+    });
+
+    await test.step('read a barcode photo with the self-hosted reader', async () => {
+      await page.goto('/pantry');
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: 'Scan a barcode photo' }).click();
+      await (await chooser).setFiles(BARCODE_PHOTO);
+      await expect(page.getByLabel('Barcode').first()).toHaveValue('9999999999994');
+      await confirmProduct(page);
+      await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
+
+      // The .wasm comes from this site, never from a CDN.
+      const origin = new URL(baseURL).origin;
+      const wasm = requested.filter((url) => new URL(url).pathname.endsWith('.wasm'));
+      expect(wasm.length, 'the .wasm was requested').toBeGreaterThan(0);
+      for (const url of wasm) expect(new URL(url).origin).toBe(origin);
+      expect(requested.filter((url) => /jsdelivr|unpkg/.test(url))).toEqual([]);
       expect(violations).toEqual([]);
     });
 
