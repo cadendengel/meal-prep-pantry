@@ -57,7 +57,8 @@ function BarcodeLookup({ onFound, disabled = false }) {
     const found = pending;
     setPending(null);
     const applied = onFound(edited);
-    const note = found.perServingSource === '100g'
+    // The edited product: a label photo read in the dialog makes it per serving.
+    const note = edited.perServingSource === '100g'
       ? ' Values are per 100 g, because the product lists no serving size.'
       : '';
     if (applied !== false) {

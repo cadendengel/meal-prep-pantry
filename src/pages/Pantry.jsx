@@ -89,6 +89,7 @@ function Pantry({ user, onLogout }) {
         ? found.packageSize.trim() : prev.packageSize,
       servingSizeQuantity: found.servingSizeQuantity ?? prev.servingSizeQuantity,
       servingSizeUnit: found.servingSizeUnit || prev.servingSizeUnit,
+      servingsPerContainer: found.servingsPerContainer ?? prev.servingsPerContainer,
       caloriesPerServing: found.caloriesPerServing ?? prev.caloriesPerServing,
       proteinPerServing: found.proteinPerServing ?? prev.proteinPerServing,
       carbsPerServing: found.carbsPerServing ?? prev.carbsPerServing,

@@ -107,6 +107,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
       proteinPerServing: found.proteinPerServing ?? prev.proteinPerServing,
       carbsPerServing: found.carbsPerServing ?? prev.carbsPerServing,
       fatPerServing: found.fatPerServing ?? prev.fatPerServing,
+      servingsPerContainer: found.servingsPerContainer ?? prev.servingsPerContainer,
       barcode: found.barcode || prev.barcode || '',
       // `?? null` so a row saved before densities existed never gets undefined.
       density: found.density ?? prev.density ?? null,
