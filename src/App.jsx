@@ -7,6 +7,7 @@ import Dashboard from './pages/Dashboard.jsx';
 import MealEdit from './pages/MealEdit.jsx';
 import MealView from './pages/MealView.jsx';
 import Items from './pages/Items.jsx';
+import ItemView from './pages/ItemView.jsx';
 import ShoppingList from './pages/ShoppingList.jsx';
 import Settings from './pages/Settings.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
@@ -132,6 +133,7 @@ function AppRoutes() {
       <Route path="/meal/:id/edit" element={bounded(guarded(<MealEdit {...shell} targets={targets} />))} />
       <Route path="/meal/:id" element={bounded(guarded(<MealView {...shell} targets={targets} />))} />
       <Route path="/items" element={bounded(guarded(<Items {...shell} />))} />
+      <Route path="/items/:id" element={bounded(guarded(<ItemView {...shell} />))} />
       <Route path="/pantry" element={<Navigate to="/items" replace />} />
       <Route path="/shopping-list" element={bounded(guarded(<ShoppingList {...shell} />))} />
       <Route
