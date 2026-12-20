@@ -1,11 +1,12 @@
 import {
-  test, expect, uniqueEmail, uniqueClientIp, TEST_PASSWORD, fillAndSettle, OFF_PRODUCT,
+  test, expect, uniqueEmail, uniqueClientIp, TEST_PASSWORD, fillAndSettle,
   setOcrResult, uploadLabelImage, OCR_FULL_LABEL, TINY_PNG,
-  confirmProduct,
+  confirmProduct, stubOats, stubProduct, OFF_PRODUCT,
 } from '../fixtures.js';
 import { fileURLToPath } from 'node:url';
 import { installProductionCsp } from '../csp.js';
 
+const PHOTO_CODE = '9999999999994';
 const BARCODE_PHOTO = fileURLToPath(new URL('../fixtures/barcode-ean13.png', import.meta.url));
 
 /**
@@ -19,17 +20,17 @@ const BARCODE_PHOTO = fileURLToPath(new URL('../fixtures/barcode-ean13.png', imp
  */
 
 test.describe('content security policy', () => {
-  test('registration, barcode lookup, barcode photo and label scan run with no CSP violations', async ({ page, baseURL }) => {
+  test('registration, barcode lookup, barcode photo and label scan run with no CSP violations', async ({ page, api, baseURL }) => {
     const { violations } = await installProductionCsp(page);
     // Force the ZXing WebAssembly reader, which Chromium on macOS would skip.
     await page.addInitScript(() => { delete window.BarcodeDetector; });
     const requested = [];
     page.on('request', (request) => requested.push(request.url()));
-    // The request still goes to world.openfoodfacts.org, so connect-src is
-    // checked before the stub answers.
-    await page.route('**/world.openfoodfacts.org/**', (route) =>
-      route.fulfill({ json: OFF_PRODUCT })
-    );
+    // The lookup is a same-origin request to /api/product (the server asks
+    // the product databases), so connect-src 'self' covers it.
+    const code = await stubOats(api);
+    // The photo reads as the fixture's code, so stub that one too.
+    await stubProduct(api, 'off', PHOTO_CODE, { body: OFF_PRODUCT });
     await page.setExtraHTTPHeaders({ 'x-forwarded-for': uniqueClientIp() });
 
     await test.step('register and land on the dashboard', async () => {
@@ -46,7 +47,7 @@ test.describe('content security policy', () => {
 
     await test.step('look up a barcode on the Items page', async () => {
       await page.goto('/items');
-      await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
+      await fillAndSettle(page.getByLabel('Barcode').first(), code);
       await page.getByRole('button', { name: 'Look up' }).click();
       await confirmProduct(page);
       await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();

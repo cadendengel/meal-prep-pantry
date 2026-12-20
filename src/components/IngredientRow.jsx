@@ -7,13 +7,14 @@ import {
   INGREDIENT_NAME_MAX_LENGTH,
   INGREDIENT_NOTES_MAX_LENGTH,
   PRODUCT_URL_MAX_LENGTH,
+  MEAL_MAX_BACKUP_ITEMS,
 } from '../../lib/fieldLimits.js';
 import { fitWithin } from '../utils/imageSize.js';
 import {
   listUnits, knownUnit, isCountUnit, isValidDensity, convert, dimensionOf, MASS, VOLUME, ML_PER_CUP,
 } from '../utils/units.js';
 import { createPantryIngredient, getPantry, updatePantryIngredient } from '../utils/api.js';
-import { MEAL_INGREDIENT_DEFAULTS, findPantryMatch } from '../utils/mealIngredient.js';
+import { MEAL_INGREDIENT_DEFAULTS, findPantryMatch, rowBackups } from '../utils/mealIngredient.js';
 import { useToast } from './Toast.jsx';
 import BarcodeLookup from './BarcodeLookup.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
@@ -44,7 +45,16 @@ const shown = (value) => (value === null || value === undefined || value === '' 
 const isMassOrVolume = (u) => dimensionOf(u) === MASS || dimensionOf(u) === VOLUME;
 const MASS_VOLUME_UNITS = listUnits().filter(isMassOrVolume);
 
-function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded = false }) {
+// A backup's label. Items saved by older versions can lack a name or brand.
+function backupName(backup) {
+  return typeof backup.name === 'string' && backup.name.trim() !== '' ? backup.name.trim() : 'Unnamed item';
+}
+
+function backupBrand(backup) {
+  return typeof backup.brand === 'string' && backup.brand.trim() !== '' ? backup.brand.trim() : null;
+}
+
+function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, defaultExpanded = false }) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [isProcessingOCR, setIsProcessingOCR] = useState(false);
   const [ocrProgress, setOcrProgress] = useState(0);
@@ -78,6 +88,27 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
   // '+ Add Ingredient' rows) stay editable.
   const linked = typeof ingredient.itemId === 'string' && ingredient.itemId !== '';
   const itemMissing = linked && ingredient.itemMissing === true;
+  const backups = linked ? rowBackups(ingredient) : [];
+  const rowName = ingredient.name || 'this item';
+
+  // Reorder or remove backups. backupItemIds is rebuilt from the shown list,
+  // which also drops the id of a backup item that was deleted.
+  const updateBackups = (change) => {
+    onUpdate(ingredient.id, (prev) => {
+      const next = change(rowBackups(prev));
+      return { ...prev, backups: next, backupItemIds: next.map((b) => b.id) };
+    });
+  };
+
+  const moveBackup = (from, to) => updateBackups((list) => {
+    if (to < 0 || to >= list.length) return list;
+    const next = [...list];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    return next;
+  });
+
+  const removeBackup = (id) => updateBackups((list) => list.filter((b) => b.id !== id));
 
   // Field ids must be unique per row, so labels bind to the right input.
   const fieldId = (name) => `ing-${ingredient.id}-${name}`;
@@ -458,6 +489,67 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
                   </>
                 )}
               </dl>
+
+              <div className="form-group-label">
+                <h4>Backup items</h4>
+              </div>
+              <p className="field-hint">
+                Bought instead, in this order, when this item is not available. The meal&apos;s macros and cost use the item above.
+              </p>
+              {backups.length === 0 ? (
+                <p className="field-hint">No backup items yet.</p>
+              ) : (
+                <ol className="backup-list">
+                  {backups.map((backup, i) => {
+                    const name = backupName(backup);
+                    const brand = backupBrand(backup);
+                    return (
+                      <li key={backup.id}>
+                        <span className="backup-name">
+                          {name}
+                          {brand && <span className="picker-brand"> · {brand}</span>}
+                        </span>
+                        <span className="backup-actions">
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => moveBackup(i, i - 1)}
+                            disabled={i === 0}
+                          >
+                            Move up<span className="visually-hidden"> {name}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => moveBackup(i, i + 1)}
+                            disabled={i === backups.length - 1}
+                          >
+                            Move down<span className="visually-hidden"> {name}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => removeBackup(backup.id)}
+                          >
+                            Remove<span className="visually-hidden"> {name}</span>
+                          </button>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onAddBackups?.(ingredient.id)}
+                disabled={backups.length >= MEAL_MAX_BACKUP_ITEMS}
+              >
+                Add backup<span className="visually-hidden"> for {rowName}</span>
+              </button>
+              {backups.length >= MEAL_MAX_BACKUP_ITEMS && (
+                <p className="field-hint">At most {MEAL_MAX_BACKUP_ITEMS} backup items.</p>
+              )}
             </>
           ) : (
           <>

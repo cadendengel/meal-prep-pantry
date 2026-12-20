@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MEAL_INGREDIENT_DEFAULTS, blankIngredient, fromPantry, findPantryMatch } from '../mealIngredient.js';
+import { MEAL_INGREDIENT_DEFAULTS, blankIngredient, fromPantry, findPantryMatch, rowBackups } from '../mealIngredient.js';
 import { buildIngredientFields, buildMealIngredient } from '../../../lib/validation.js';
 
 // Stored on a pantry item and deliberately not copied into a meal.
@@ -233,5 +233,20 @@ describe('findPantryMatch', () => {
 
   it('never matches items without a barcode field', () => {
     expect(findPantryMatch({ barcode: 'undefined' }, [noBarcode])).toBeNull();
+  });
+});
+
+describe('rowBackups', () => {
+  it('returns the backups in order', () => {
+    const backups = [{ id: 'b', name: 'B' }, { id: 'a', name: 'A' }];
+    expect(rowBackups({ backups })).toEqual(backups);
+  });
+
+  it('is empty for rows saved before backups existed or with a bad shape', () => {
+    expect(rowBackups({})).toEqual([]);
+    expect(rowBackups(null)).toEqual([]);
+    expect(rowBackups({ backups: null })).toEqual([]);
+    expect(rowBackups({ backups: 'x' })).toEqual([]);
+    expect(rowBackups({ backups: [null, 'x', { name: 'no id' }, { id: 5 }, { id: 'ok' }] })).toEqual([{ id: 'ok' }]);
   });
 });

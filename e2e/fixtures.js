@@ -1,4 +1,5 @@
 import { test as base, expect } from '@playwright/test';
+import { hasValidCheckDigit } from '../lib/gtin.js';
 
 /**
  * Shared fixtures for the end-to-end suite.
@@ -62,8 +63,9 @@ export const PANTRY_ITEM = {
 };
 
 /**
- * A stubbed Open Food Facts product, so barcode tests never touch the
- * network and never depend on someone else's data staying the same.
+ * An Open Food Facts answer for the e2e product stub, so barcode tests never
+ * touch the network and never depend on someone else's data staying the
+ * same. Program it under a fresh code with stubOats (or stubProduct).
  */
 export const OFF_PRODUCT = {
   status: 1,
@@ -114,10 +116,6 @@ export const test = base.extend({
    * itself is covered by auth.spec.js.
    */
   signedInPage: async ({ page, account }, use) => {
-    await page.route('**/world.openfoodfacts.org/**', (route) =>
-      route.fulfill({ json: OFF_PRODUCT })
-    );
-
     await page.goto('/');
     await page.evaluate(
       ({ token, user }) => {
@@ -129,6 +127,62 @@ export const test = base.extend({
     await use(page);
   },
 });
+
+let gtinCounter = 0;
+
+/**
+ * Build a fresh, valid EAN-13 for one barcode lookup.
+ *
+ * The server caches every lookup answer in a products collection that the
+ * whole run shares, so a code answered once (even "not found") keeps that
+ * answer for every later test. Each test therefore takes its own code.
+ * Prefix 2 is GS1's in-store range, so no real product has these codes;
+ * the worker index keeps parallel workers apart, as in uniqueClientIp.
+ *
+ * @returns {string} 13 digits with a valid check digit
+ */
+export function uniqueGtin() {
+  const worker = Number(process.env.TEST_WORKER_INDEX || 0);
+  gtinCounter += 1;
+  const body = `2${String(worker % 1000).padStart(3, '0')}${String(gtinCounter).padStart(8, '0')}`;
+  for (let digit = 0; digit <= 9; digit += 1) {
+    if (hasValidCheckDigit(body + digit)) return body + digit;
+  }
+  throw new Error(`No check digit found for ${body}`);
+}
+
+/**
+ * Program one answer of the server's product database stub
+ * (e2e/product-stub-plugin.js). Do it before the first lookup of the code:
+ * the server caches answers for the whole run.
+ *
+ * @param {import('@playwright/test').APIRequestContext} api - Request context
+ * @param {'off' | 'fdc' | 'upc'} source - Which database answers
+ * @param {string} code - The code the server asks for (the 13-digit EAN for Open Food Facts)
+ * @param {{status?: number, body?: unknown, delayMs?: number}} [answer] - Status, JSON body and delay
+ * @returns {Promise<void>} Resolves once the stub has the answer
+ */
+export async function stubProduct(api, source, code, { status = 200, body, delayMs = 0 } = {}) {
+  const response = await api.post(`/__e2e/products/${source}/${code}`, { data: { status, body, delayMs } });
+  expect(response.status(), 'product stub should accept the answer').toBe(204);
+}
+
+/**
+ * Program OFF_PRODUCT (E2E Stub Oats) under a fresh code and return the code.
+ *
+ * @param {import('@playwright/test').APIRequestContext} api - Request context
+ * @param {object} [overrides] - Product fields to change, such as serving_size
+ * @param {{delayMs?: number}} [options] - Delay before the stub answers
+ * @returns {Promise<string>} The 13-digit code to type
+ */
+export async function stubOats(api, overrides = {}, { delayMs = 0 } = {}) {
+  const code = uniqueGtin();
+  await stubProduct(api, 'off', code, {
+    body: { ...OFF_PRODUCT, product: { ...OFF_PRODUCT.product, code, ...overrides } },
+    delayMs,
+  });
+  return code;
+}
 
 /**
  * Save a pantry ingredient through the API.

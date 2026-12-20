@@ -60,9 +60,15 @@ is exercised here too. The handlers are the real ones, not stubs.
   RFC 2606 and can never receive mail.
 - **Mail is never sent.** The runner clears `GMAIL_USER` and
   `GMAIL_APP_PASSWORD`, so the mailer logs instead of sending.
-- **Open Food Facts is stubbed.** The `signedInPage` fixture intercepts it,
-  so barcode tests do not depend on the network or on someone else's data
-  staying the same.
+- **The product databases are stubbed on the server.** Lookups go through
+  `/api/product`, so `page.route` cannot stub them. `e2e/product-stub-plugin.js`
+  answers the server instead (run.js points `OFF_API_BASE` and friends at it),
+  and a test programs its answer with `stubProduct` or `stubOats` before the
+  lookup. Barcode tests then do not depend on the network or on someone
+  else's data staying the same.
+- **One barcode per test.** The server caches each answer for the whole run,
+  "not found" included, so take a fresh code from `uniqueGtin()` for every
+  stubbed answer, and never reuse one with a different answer.
 - **Seed through the API, assert through the UI.** A test about the
   shopping list should not fail because meal creation broke. Setup uses
   `seedMeal` and `seedPantryItem`; the browser is used for the behaviour

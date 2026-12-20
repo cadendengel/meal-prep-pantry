@@ -6,8 +6,9 @@ import ProductConfirmDialog from './ProductConfirmDialog.jsx';
 import { decodeBarcodeFromImage } from '../utils/barcodeScan.js';
 
 /**
- * Look a barcode up in Open Food Facts, show the product in a dialog where
- * every value can be checked and edited, and hand the edited product to the
+ * Look a barcode up through the server (Open Food Facts and other free product
+ * databases), show the product in a dialog where every value can be checked
+ * and edited, and hand the edited product to the
  * caller once the user picks "Use these values". Cancel changes nothing and
  * keeps the typed barcode.
  *
@@ -79,7 +80,8 @@ function BarcodeLookup({
       ? ' Values are per 100 g, because the product lists no serving size.'
       : '';
     if (applied !== false) {
-      toast.success(`Found ${edited.name || found.name}.${note} Check the numbers before saving.`);
+      const from = found.sourceLabel ? ` in ${found.sourceLabel}` : '';
+      toast.success(`Found ${edited.name || found.name}${from}.${note} Check the numbers before saving.`);
     }
     setBarcode('');
   };
@@ -158,7 +160,7 @@ function BarcodeLookup({
         />
       </div>
       <span className="field-hint">
-        Uses Open Food Facts. Coverage is good for packaged groceries, and thin for fresh produce.
+        Looks the code up in Open Food Facts and other free product databases.
       </span>
       <ProductConfirmDialog
         open={pending !== null}

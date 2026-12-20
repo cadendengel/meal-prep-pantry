@@ -97,3 +97,18 @@ export function findPantryMatch(ingredient, pantryItems) {
 
   return null;
 }
+
+/**
+ * A meal row's backup items for display, in order.
+ *
+ * Rows saved before backups existed have no backups array, and the list
+ * keeps only entries with a string id.
+ *
+ * @param {object} ingredient - Meal ingredient row
+ * @returns {Array<object>} The backups; empty when there are none
+ */
+export function rowBackups(ingredient) {
+  return Array.isArray(ingredient?.backups)
+    ? ingredient.backups.filter((b) => b && typeof b === 'object' && typeof b.id === 'string')
+    : [];
+}
