@@ -233,7 +233,7 @@ On Items, choose "Scan groceries" (or open `/pantry/scan`). Type or scan a barco
 
 ### Product links
 
-Enter a full `http://` or `https://` product URL. The app derives the store name from the host and shows an "Open" link on the meal view. Other URL schemes are rejected. Adding items to a cart is manual.
+Enter a full `http://` or `https://` product URL. The app derives the store name from the host and shows an "Open" link on the meal view. Other URL schemes are rejected. Adding items to a cart is manual. [docs/STORES.md](docs/STORES.md) lists the supported stores and input methods and is updated by every store or input-method change.
 
 ## Data storage
 
@@ -327,6 +327,9 @@ meal-prep-pantry/
 │   ├── fixtures.js           # Per-test accounts and seeding helpers
 │   ├── stubs/                # tesseract.js stand-in, for deterministic OCR
 │   └── specs/
+├── docs/
+│   ├── STORES.md             # Supported stores and input methods (updated by every store or input-method change)
+│   └── research/             # Research notes, such as add-to-cart.md
 ├── public/                   # PWA manifest and icon
 ├── .env.example              # Template for .env.local
 ├── index.html
