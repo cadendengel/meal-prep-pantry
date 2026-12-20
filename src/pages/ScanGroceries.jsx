@@ -89,6 +89,8 @@ function ScanGroceries({ user, onLogout }) {
   const inputRef = useRef(null);
   const nextKey = useRef(0);
   const [pantry, setPantry] = useState([]);
+  // The duplicate check needs the pantry, so lookups wait for the first load.
+  const [pantryLoading, setPantryLoading] = useState(true);
   const [added, setAdded] = useState([]);
   const [pending, setPending] = useState(null);
   const [duplicate, setDuplicate] = useState(null);
@@ -102,7 +104,9 @@ function ScanGroceries({ user, onLogout }) {
   };
 
   useEffect(() => {
-    loadPantry().catch((error) => toast.error(error.message || 'Could not load your items.'));
+    loadPantry()
+      .catch((error) => toast.error(error.message || 'Could not load your items.'))
+      .finally(() => setPantryLoading(false));
   }, []);
 
   const startProduct = (product) => {
@@ -214,7 +218,7 @@ function ScanGroceries({ user, onLogout }) {
             onProduct={startProduct}
             onNotFound={(code) => setNotFoundCode(code)}
             inputRef={inputRef}
-            disabled={saving}
+            disabled={saving || pantryLoading}
           />
           {notFoundCode && (
             <div className="form-actions">
