@@ -445,3 +445,9 @@ serve:qa does not print its MongoMemoryServer URI. To write an older-shaped reco
 npm run serve:qa and npm run test:e2e cannot run at the same time from one checkout: Vite's command lock refuses a second dev server ('Found another Vite dev process'), even on a different E2E_PORT. Run the e2e suite first, then start serve:qa.
 
 *2026-12-18, from FAC-427, approved in the Inbox.*
+
+## e2e API handlers run in-process in the Vite e2e server (e2e/vercel-api-plugin.js), so a...
+
+e2e API handlers run in-process in the Vite e2e server (e2e/vercel-api-plugin.js), so a fetch made by a handler cannot be stubbed with Playwright page.route; outside services called from api/ need an env-overridable base URL pointed at a stub route on the e2e server.
+
+*2026-12-20, from FAC-495, approved in the Inbox.*
