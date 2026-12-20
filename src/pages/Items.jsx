@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
 import BarcodeLookup from '../components/BarcodeLookup.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import StoreSearchLinks from '../components/StoreSearchLinks.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { getPantry, createPantryIngredient, updatePantryIngredient, deletePantryIngredient } from '../utils/api.js';
 import { listUnits, knownUnit, ML_PER_CUP } from '../utils/units.js';
@@ -17,6 +18,7 @@ import {
 } from '../../lib/fieldLimits.js';
 import { reportInvalidField } from '../utils/formValidation.js';
 import { sortItems, ITEM_SORTS, DEFAULT_ITEM_SORT } from '../utils/sortItems.js';
+import { storeIdFromUrl } from '../utils/storeSearch.js';
 
 const EMPTY = {
   name: '', brand: '', barcode: '', packageSize: '',
@@ -351,6 +353,12 @@ function Items({ user, onLogout }) {
                   {item.price != null && <span>${Number(item.price).toFixed(2)} per container</span>}
                   {hasDensity(item.density) && <span>1 cup ≈ {cupWeightFromDensity(item.density)} g</span>}
                 </div>
+                <StoreSearchLinks
+                  name={item.name}
+                  brand={item.brand}
+                  barcode={item.barcode}
+                  defaultStore={storeIdFromUrl(item.productUrl)}
+                />
                 <div className="meal-actions">
                   <button onClick={() => startEdit(item)} className="btn btn-secondary">Edit</button>
                   <button onClick={() => setPendingDelete(item)} className="btn btn-danger">Delete</button>
