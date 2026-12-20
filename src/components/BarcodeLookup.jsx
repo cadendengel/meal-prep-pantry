@@ -1,9 +1,13 @@
 import React, { useId, useState } from 'react';
 import { lookupBarcode, isPlausibleBarcode } from '../utils/foodFacts.js';
 import { useToast } from './Toast.jsx';
+import ProductConfirmDialog from './ProductConfirmDialog.jsx';
 
 /**
- * Look a barcode up in Open Food Facts and hand the result to the caller.
+ * Look a barcode up in Open Food Facts, show the product in a dialog where
+ * every value can be checked and edited, and hand the edited product to the
+ * caller once the user picks "Use these values". Cancel changes nothing and
+ * keeps the typed barcode.
  *
  * Typing a barcode is faster and far more accurate than photographing a
  * label, so this is offered ahead of OCR.
@@ -16,6 +20,7 @@ function BarcodeLookup({ onFound, disabled = false }) {
   const inputId = useId();
   const [barcode, setBarcode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(null);
   const toast = useToast();
 
   const handleLookup = async () => {
@@ -33,19 +38,25 @@ function BarcodeLookup({ onFound, disabled = false }) {
         return;
       }
 
-      const applied = onFound(found);
-      const note = found.perServingSource === '100g'
-        ? ' Values are per 100 g, because the product lists no serving size.'
-        : '';
-      if (applied !== false) {
-        toast.success(`Found ${found.name}.${note} Check the numbers before saving.`);
-      }
-      setBarcode('');
+      setPending(found);
     } catch (error) {
       toast.error(error.message || 'Barcode lookup failed.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleConfirm = (edited) => {
+    const found = pending;
+    setPending(null);
+    const applied = onFound(edited);
+    const note = found.perServingSource === '100g'
+      ? ' Values are per 100 g, because the product lists no serving size.'
+      : '';
+    if (applied !== false) {
+      toast.success(`Found ${edited.name || found.name}.${note} Check the numbers before saving.`);
+    }
+    setBarcode('');
   };
 
   return (
@@ -75,6 +86,12 @@ function BarcodeLookup({ onFound, disabled = false }) {
       <span className="field-hint">
         Uses Open Food Facts. Coverage is good for packaged groceries, and thin for fresh produce.
       </span>
+      <ProductConfirmDialog
+        open={pending !== null}
+        product={pending}
+        onConfirm={handleConfirm}
+        onCancel={() => setPending(null)}
+      />
     </div>
   );
 }
