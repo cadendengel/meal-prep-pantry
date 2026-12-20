@@ -8,13 +8,13 @@ import {
  * OFF_PRODUCT (E2E Stub Oats: 150 kcal, 5/27/3 g per 40 g serving).
  */
 
-const STUB_BARCODE = '9999999999999';
+const STUB_BARCODE = '9999999999994';
 
 /** A product with only per-100 g nutriments and no serving size. */
 const PER_100G_PRODUCT = {
   status: 1,
   product: {
-    code: '7777777777777',
+    code: '7777777777772',
     product_name: 'E2E Per 100 Muesli',
     brands: 'Hundredco',
     nutriments: {
@@ -116,7 +116,7 @@ test.describe('barcode lookup confirm dialog', () => {
 
   test('says when values are per 100 g', async ({ signedInPage: page }) => {
     await page.route('**/world.openfoodfacts.org/**', (route) => route.fulfill({ json: PER_100G_PRODUCT }));
-    const dialog = await lookUpInPantry(page, '7777777777777');
+    const dialog = await lookUpInPantry(page, '7777777777772');
 
     await expect(dialog.getByText('Values are per 100 g, because the product lists no serving size.')).toBeVisible();
     await expect(dialog.getByLabel('Serving size')).toHaveValue('100');

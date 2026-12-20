@@ -27,8 +27,6 @@ test.describe('pantry', () => {
     await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
     await page.getByRole('button', { name: 'Look up' }).click();
     await confirmProduct(page);
-
-    await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
     await expect(page.getByLabel('Name', { exact: false }).first()).toHaveValue('E2E Stub Oats');
     // Only the first brand is kept.
     await expect(page.getByLabel('Brand')).toHaveValue('Stubbco');
@@ -79,10 +77,10 @@ test.describe('pantry', () => {
     await page.goto('/pantry');
 
     await fillAndSettle(page.getByLabel('Package size'), '18 oz');
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
+    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
     await page.getByRole('button', { name: 'Look up' }).click();
 
-    await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
+    await confirmProduct(page);
     await expect(page.getByLabel('Package size')).toHaveValue('18 oz');
     await page.getByRole('button', { name: 'Add to pantry' }).click();
     await expect(page.getByText(/Saved E2E Stub Oats/)).toBeVisible();
