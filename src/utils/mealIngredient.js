@@ -4,6 +4,7 @@
 
 import { generateId } from './mealCalc.js';
 import { knownUnit } from './units.js';
+import { sameBarcode } from '../../lib/gtin.js';
 
 /**
  * Every field of a meal ingredient besides its ids, with its blank value.
@@ -87,7 +88,8 @@ export function findPantryMatch(ingredient, pantryItems) {
 
   const barcode = typeof ingredient?.barcode === 'string' ? ingredient.barcode.trim() : '';
   if (barcode !== '') {
-    const byBarcode = items.find((item) => typeof item?.barcode === 'string' && item.barcode.trim() === barcode);
+    // sameBarcode: a 14-digit row from a lookup still matches an older 12 or 13 digit item.
+    const byBarcode = items.find((item) => typeof item?.barcode === 'string' && sameBarcode(item.barcode, barcode));
     if (byBarcode) return byBarcode;
   }
 

@@ -115,16 +115,16 @@ function Settings({ user, onLogout, onProfileChange }) {
         return;
       }
 
-      if (format === 'pantry-csv') {
+      if (format === 'items-csv') {
         if (pantry.length === 0) {
-          toast.error('Your pantry is empty, so there is nothing to export.');
+          toast.error('Your items list is empty, so there is nothing to export.');
           return;
         }
-        downloadText(datedFilename('pantry', 'csv'), pantryToCsv(pantry), 'text/csv');
-        toast.success(`Exported ${plural(pantry.length, 'pantry item')}.`);
+        downloadText(datedFilename('items', 'csv'), pantryToCsv(pantry), 'text/csv');
+        toast.success(`Exported ${plural(pantry.length, 'item')}.`);
       } else if (format === 'csv') {
         if (meals.length === 0) {
-          toast.error('You have no meals to export yet. Use Export pantry CSV for your pantry.');
+          toast.error('You have no meals to export yet. Use Export items CSV for your items.');
           return;
         }
         downloadText(datedFilename('meals', 'csv'), mealsToCsv(meals), 'text/csv');
@@ -285,8 +285,8 @@ function Settings({ user, onLogout, onProfileChange }) {
             <button type="button" className="btn btn-secondary" onClick={() => handleExport('json')} disabled={exporting}>
               {exporting ? 'Preparing...' : 'Export JSON'}
             </button>
-            <button type="button" className="btn btn-secondary" onClick={() => handleExport('pantry-csv')} disabled={exporting}>
-              {exporting ? 'Preparing...' : 'Export pantry CSV'}
+            <button type="button" className="btn btn-secondary" onClick={() => handleExport('items-csv')} disabled={exporting}>
+              {exporting ? 'Preparing...' : 'Export items CSV'}
             </button>
           </div>
         </div>

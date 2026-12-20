@@ -1,6 +1,14 @@
-import { getMealsCollection } from '../../lib/mongodb.js';
+import { getMealsCollection, getIngredientsCollection } from '../../lib/mongodb.js';
 import { authenticateRequest, sendError, sendSuccess } from '../../lib/auth.js';
 import { validateMealPayload, buildMealFields } from '../../lib/validation.js';
+import { resolveMealIngredients } from '../../lib/mealItems.js';
+
+// The user's items, with id as the _id string, for resolveMealIngredients.
+// The filter carries userId, so another user's item resolves as missing.
+async function loadItems(userId) {
+  const items = await (await getIngredientsCollection()).find({ userId }).toArray();
+  return items.map(({ _id, ...item }) => ({ ...item, id: _id.toString() }));
+}
 
 export default async function handler(req, res) {
   // The front end and the API are served from one origin, so no CORS
@@ -25,10 +33,12 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       // Get all meals for user
       const userMeals = await meals.find({ userId }).sort({ updatedAt: -1 }).toArray();
+      const items = await loadItems(userId);
 
       // Convert _id to id for frontend compatibility
       const formattedMeals = userMeals.map(({ _id, ...meal }) => ({
         ...meal,
+        ingredients: resolveMealIngredients(meal.ingredients, items),
         id: _id.toString(),
       }));
 
@@ -52,11 +62,13 @@ export default async function handler(req, res) {
 
       // insertOne adds _id to newMeal, so it is stripped before responding.
       const { _id, ...mealWithoutInternalId } = newMeal;
+      const items = await loadItems(userId);
 
       // Return created meal
       return sendSuccess(res, {
         meal: {
           ...mealWithoutInternalId,
+          ingredients: resolveMealIngredients(mealWithoutInternalId.ingredients, items),
           id: result.insertedId.toString(),
         },
       }, 201);

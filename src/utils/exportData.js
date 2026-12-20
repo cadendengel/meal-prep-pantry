@@ -23,6 +23,17 @@ function escapeCsvCell(value) {
   return text;
 }
 
+/** The row's item id, or '' when it is missing or not a string. */
+function itemIdCell(ingredient) {
+  return typeof ingredient.itemId === 'string' ? ingredient.itemId : '';
+}
+
+/** The row's backup item ids joined with ';' in order, or '' when it has none. */
+function backupItemIdsCell(ingredient) {
+  if (!Array.isArray(ingredient.backupItemIds)) return '';
+  return ingredient.backupItemIds.filter((id) => typeof id === 'string').join(';');
+}
+
 /**
  * Build a CSV of every ingredient across the given meals.
  *
@@ -31,7 +42,7 @@ function escapeCsvCell(value) {
  */
 export function mealsToCsv(meals) {
   const header = [
-    'Meal', 'Servings Per Meal', 'Ingredient', 'Serving Size', 'Serving Unit',
+    'Meal', 'Servings Per Meal', 'Ingredient', 'Item ID', 'Backup Item IDs', 'Serving Size', 'Serving Unit',
     'Servings Used', 'Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)',
     'Price', 'Store URL', 'Notes',
   ];
@@ -41,7 +52,7 @@ export function mealsToCsv(meals) {
   for (const meal of meals) {
     const ingredients = Array.isArray(meal.ingredients) ? meal.ingredients : [];
     if (ingredients.length === 0) {
-      rows.push([meal.name, meal.servingsPerMeal, '(no ingredients)', '', '', '', '', '', '', '', '', '', meal.notes || '']);
+      rows.push([meal.name, meal.servingsPerMeal, '(no ingredients)', '', '', '', '', '', '', '', '', '', '', '', meal.notes || '']);
       continue;
     }
     for (const ingredient of ingredients) {
@@ -50,6 +61,8 @@ export function mealsToCsv(meals) {
         meal.name,
         meal.servingsPerMeal,
         ingredient.name || '',
+        itemIdCell(ingredient),
+        backupItemIdsCell(ingredient),
         ingredient.servingSizeQuantity ?? '',
         ingredient.servingSizeUnit || '',
         ingredient.servingsUsed ?? '',
@@ -83,7 +96,7 @@ function cupWeightCell(density) {
  */
 export function pantryToCsv(items) {
   const header = [
-    'Name', 'Brand', 'Barcode', 'Serving Size', 'Serving Unit',
+    'ID', 'Name', 'Brand', 'Barcode', 'Serving Size', 'Serving Unit',
     'Servings Per Container', 'Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)',
     'Price', 'Cup Weight (g)', 'Store URL', 'Notes',
   ];
@@ -93,6 +106,7 @@ export function pantryToCsv(items) {
   for (const item of Array.isArray(items) ? items : []) {
     if (!item || typeof item !== 'object') continue;
     rows.push([
+      item.id,
       item.name,
       item.brand,
       item.barcode,
@@ -122,13 +136,27 @@ export function pantryToCsv(items) {
  */
 export function mealsToJson(meals, pantry = []) {
   const items = Array.isArray(pantry) ? pantry : [];
+  const cleanItems = items.map(({ userId, ...item }) => item);
   return JSON.stringify(
     {
       exportedAt: new Date().toISOString(),
       mealCount: meals.length,
-      meals: meals.map(({ userId, ...meal }) => meal),
+      meals: meals.map(({ userId, ...meal }) => ({
+        ...meal,
+        ...(Array.isArray(meal.ingredients) && {
+          // backups and itemMissing are response-only: itemId and backupItemIds are what is stored.
+          ingredients: meal.ingredients.map((row) => {
+            if (!row || typeof row !== 'object') return row;
+            const { backups, itemMissing, ...stored } = row;
+            return stored;
+          }),
+        }),
+      })),
+      itemCount: items.length,
+      items: cleanItems,
+      // Kept, with the same content as items, for readers of older exports.
       pantryCount: items.length,
-      pantry: items.map(({ userId, ...item }) => item),
+      pantry: cleanItems,
     },
     null,
     2

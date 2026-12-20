@@ -242,3 +242,32 @@ export function displayServings(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   return displayText(value);
 }
+
+/**
+ * Convert a serving count of one item into servings of a backup item.
+ *
+ * The servings of backup that give the same amount as servingsUsed servings
+ * of primary. When the sizes are missing or the units cannot convert (a
+ * piece into grams, or cups into grams with no density), the count is kept.
+ *
+ * @param {object} primary - Item with servingSizeQuantity, servingSizeUnit and density
+ * @param {object} backup - Backup item with the same fields
+ * @param {number | string} servingsUsed - Servings of primary
+ * @returns {number} Servings of backup
+ */
+export function equivalentServings(primary, backup, servingsUsed) {
+  const fallback = Number(servingsUsed) || 0;
+  const primaryQty = Number(primary?.servingSizeQuantity);
+  const backupQty = Number(backup?.servingSizeQuantity);
+  if (!(primaryQty > 0) || !(backupQty > 0)) return fallback;
+
+  const density = isValidDensity(backup.density) ? backup.density : primary.density;
+  const converted = convert(
+    Number(servingsUsed) * primaryQty,
+    primary.servingSizeUnit,
+    backup.servingSizeUnit,
+    density,
+  );
+  if (converted === null || !Number.isFinite(converted)) return fallback;
+  return converted / backupQty;
+}
