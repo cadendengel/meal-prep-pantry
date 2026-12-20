@@ -1469,3 +1469,13 @@ body {
 .scan-session-size {
   color: #666;
 }
+
+/* Live camera scan */
+.camera-scanner video {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  background: #000;
+  border-radius: 6px;
+  object-fit: cover;
+}
