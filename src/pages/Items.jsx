@@ -5,7 +5,9 @@ import BarcodeLookup from '../components/BarcodeLookup.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { getPantry, createPantryIngredient, updatePantryIngredient, deletePantryIngredient } from '../utils/api.js';
-import { listUnits, knownUnit, ML_PER_CUP } from '../utils/units.js';
+import {
+  listUnits, knownUnit, ML_PER_CUP, hasDensity, cupWeightFromDensity,
+} from '../utils/units.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
 import {
   INGREDIENT_NAME_MAX_LENGTH,
@@ -23,16 +25,6 @@ const EMPTY = {
   caloriesPerServing: '', proteinPerServing: '', carbsPerServing: '', fatPerServing: '',
   price: '', productUrl: '', notes: '', cupWeight: '',
 };
-
-function hasDensity(density) {
-  return density !== null && density !== undefined && density !== ''
-    && Number.isFinite(Number(density)) && Number(density) > 0;
-}
-
-/** Grams in 1 cup for a stored density, to 1 decimal, or '' when there is none. */
-function cupWeightFromDensity(density) {
-  return hasDensity(density) ? String(Math.round(Number(density) * ML_PER_CUP * 10) / 10) : '';
-}
 
 const NUMERIC_FIELDS = [
   ['servingSizeQuantity', 'Serving size', '0.1'],
