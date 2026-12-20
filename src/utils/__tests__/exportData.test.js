@@ -167,6 +167,7 @@ const pantryItem = {
   name: 'Oats, rolled',
   brand: 'Acme',
   barcode: '012345',
+  packageSize: '18 oz',
   servingSizeQuantity: 40,
   servingSizeUnit: 'g',
   servingsPerContainer: 12,
@@ -181,7 +182,7 @@ const pantryItem = {
 };
 
 describe('pantryToCsv', () => {
-  const HEADER = 'ID,Name,Brand,Barcode,Serving Size,Serving Unit,Servings Per Container,'
+  const HEADER = 'ID,Name,Brand,Barcode,Package size,Serving Size,Serving Unit,Servings Per Container,'
     + 'Calories,Protein (g),Carbs (g),Fat (g),Price,Cup Weight (g),Store URL,Notes';
 
   it('writes only the header row for an empty list', () => {
@@ -199,8 +200,14 @@ describe('pantryToCsv', () => {
     expect(lines).toHaveLength(2);
     const cupWeight = Math.round(0.36 * ML_PER_CUP * 10) / 10;
     expect(lines[1]).toBe(
-      `p1,"Oats, rolled",Acme,012345,40,g,12,150,5,27,3,4.99,${cupWeight},https://heb.com/o,"say ""hi"""`
+      `p1,"Oats, rolled",Acme,012345,18 oz,40,g,12,150,5,27,3,4.99,${cupWeight},https://heb.com/o,"say ""hi"""`
     );
+  });
+
+  it('leaves the package size blank for an item saved without one', () => {
+    const cells = pantryToCsv([{ name: 'X' }]).split('\n')[1].split(',');
+    expect(cells[4]).toBe('');
+    expect(pantryToCsv([{ name: 'X', packageSize: '18 oz' }]).split('\n')[1].split(',')[4]).toBe('18 oz');
   });
 
   it('writes stored per-serving macros without multiplying', () => {
@@ -210,7 +217,7 @@ describe('pantryToCsv', () => {
 
   it('exports an old-shaped item with blank cells', () => {
     const csv = pantryToCsv([{ name: 'Rice', servingSizeUnit: 'g' }]);
-    expect(csv.split('\n')[1]).toBe(',Rice,,,,g,,,,,,,,,');
+    expect(csv.split('\n')[1]).toBe(',Rice,,,,,g,,,,,,,,,');
     expect(csv).not.toMatch(/null|undefined|NaN/);
   });
 
@@ -221,25 +228,25 @@ describe('pantryToCsv', () => {
       carbsPerServing: null, fatPerServing: null, price: null, density: null,
       productUrl: null, notes: null,
     }]);
-    expect(csv.split('\n')[1]).toBe(',Rice,,,,,,,,,,,,,');
+    expect(csv.split('\n')[1]).toBe(',Rice,,,,,,,,,,,,,,');
     expect(csv).not.toMatch(/null|undefined|NaN/);
   });
 
   it('writes NaN numbers as blank cells', () => {
     const row = pantryToCsv([{ name: 'X', price: NaN, caloriesPerServing: NaN }]).split('\n')[1];
-    expect(row).toBe(',X,,,,,,,,,,,,,');
+    expect(row).toBe(',X,,,,,,,,,,,,,,');
   });
 
   it('leaves the cup weight blank without a usable density', () => {
     for (const density of [undefined, null, 0, -1, 'abc', '', NaN]) {
       const cells = pantryToCsv([{ name: 'X', density }]).split('\n')[1].split(',');
-      expect(cells[12]).toBe('');
+      expect(cells[13]).toBe('');
     }
   });
 
   it('rounds the cup weight to one decimal', () => {
     const cells = pantryToCsv([{ name: 'X', density: 0.5 }]).split('\n')[1].split(',');
-    expect(cells[12]).toBe(String(Math.round(0.5 * ML_PER_CUP * 10) / 10));
+    expect(cells[13]).toBe(String(Math.round(0.5 * ML_PER_CUP * 10) / 10));
   });
 
   it('skips entries that are not objects', () => {
