@@ -133,6 +133,19 @@ integration has its own opt-in test:
 E2E_REAL_OCR=1 npm run test:e2e -- ocr-real.spec.js
 ```
 
+Barcode lookups run on the server (`/api/product`), where Playwright's
+`page.route` cannot reach them. The e2e server therefore serves a fake Open
+Food Facts (and room for FoodData Central and UPCitemdb) at
+`/__e2e/products/…` from `e2e/product-stub-plugin.js`, and `e2e/run.js` and
+`e2e/serve.js` point `OFF_API_BASE`, `FDC_API_BASE` and `UPCITEMDB_API_BASE` at
+it. A spec programs one answer per code with `stubProduct` (or `stubOats`);
+a code nobody programmed answers 404, which reads as "not found". Each test
+takes its own code from `uniqueGtin()`, because the server caches every
+answer, "not found" included, in a products collection that the whole run
+shares: a reused code would return another test's answer. Under
+`npm run serve:qa`, program a code with
+`POST /__e2e/products/off/{13-digit code}` and a JSON body `{"body": {...}}`.
+
 First run only:
 
 ```bash
@@ -309,7 +322,7 @@ meal-prep-pantry/
 │       ├── mealIngredient.js # Blank and pantry-copied meal ingredients
 │       ├── nutritionParser.js
 │       ├── units.js          # Unit conversion and quantities
-│       ├── foodFacts.js      # Open Food Facts lookup
+│       ├── foodFacts.js      # Barcode lookup through /api/product, and the Open Food Facts product mapping
 │       ├── exportData.js     # CSV/JSON export
 │       ├── formValidation.js # Reports fields the browser rejects
 │       └── __tests__/
@@ -318,6 +331,7 @@ meal-prep-pantry/
 │   ├── serve.js              # Runs the app for QA (npm run serve:qa)
 │   ├── port.js               # Checks that a port is free before serve.js starts
 │   ├── vercel-api-plugin.js  # Serves api/ the way Vercel functions do
+│   ├── product-stub-plugin.js # Programmable stand-in for the product databases (stubProduct)
 │   ├── fixtures.js           # Per-test accounts and seeding helpers
 │   ├── stubs/                # tesseract.js stand-in, for deterministic OCR
 │   └── specs/

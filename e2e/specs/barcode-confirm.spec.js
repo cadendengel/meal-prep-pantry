@@ -1,14 +1,12 @@
 import {
-  test, expect, fillAndSettle, productDialog,
+  test, expect, fillAndSettle, productDialog, stubOats, stubProduct, uniqueGtin,
 } from '../fixtures.js';
 
 /**
  * The "Check the product" dialog a barcode lookup opens before anything is
- * filled in. The fixture's signedInPage stubs Open Food Facts with
- * OFF_PRODUCT (E2E Stub Oats: 150 kcal, 5/27/3 g per 40 g serving).
+ * filled in. Each test programs the server's product stub with OFF_PRODUCT
+ * (E2E Stub Oats: 150 kcal, 5/27/3 g per 40 g serving) under its own code.
  */
-
-const STUB_BARCODE = '9999999999994';
 
 /** A product with only per-100 g nutriments and no serving size. */
 const PER_100G_PRODUCT = {
@@ -26,7 +24,7 @@ const PER_100G_PRODUCT = {
   },
 };
 
-async function lookUpInPantry(page, barcode = STUB_BARCODE) {
+async function lookUpInPantry(page, barcode) {
   await page.goto('/pantry');
   await fillAndSettle(page.getByLabel('Barcode').first(), barcode);
   await page.getByRole('button', { name: 'Look up' }).click();
@@ -36,8 +34,9 @@ async function lookUpInPantry(page, barcode = STUB_BARCODE) {
 }
 
 test.describe('barcode lookup confirm dialog', () => {
-  test('shows the product and fills nothing until it is confirmed', async ({ signedInPage: page }) => {
-    const dialog = await lookUpInPantry(page);
+  test('shows the product and fills nothing until it is confirmed', async ({ signedInPage: page, api }) => {
+    const code = await stubOats(api);
+    const dialog = await lookUpInPantry(page, code);
 
     await expect(dialog.getByLabel('Name')).toHaveValue('E2E Stub Oats');
     await expect(dialog.getByLabel('Brand')).toHaveValue('Stubbco');
@@ -47,7 +46,7 @@ test.describe('barcode lookup confirm dialog', () => {
     await expect(dialog.getByLabel('Protein (g)')).toHaveValue('5');
     await expect(dialog.getByLabel('Carbs (g)')).toHaveValue('27');
     await expect(dialog.getByLabel('Fat (g)')).toHaveValue('3');
-    // Without t3 the product has no sourceLabel or imageUrl.
+    // The server names the source; the stub product has no image.
     await expect(dialog.getByText('Source: Open Food Facts')).toBeVisible();
     await expect(dialog.getByText('Values are per serving.')).toBeVisible();
     await expect(dialog.getByRole('img')).toHaveCount(0);
@@ -66,8 +65,9 @@ test.describe('barcode lookup confirm dialog', () => {
     await expect(page.getByLabel('Barcode').first()).toHaveValue('');
   });
 
-  test('keeps edits and shows the calorie warning', async ({ signedInPage: page }) => {
-    const dialog = await lookUpInPantry(page);
+  test('keeps edits and shows the calorie warning', async ({ signedInPage: page, api }) => {
+    const code = await stubOats(api);
+    const dialog = await lookUpInPantry(page, code);
 
     await dialog.getByLabel('Calories').fill('300');
     const warning = dialog.getByText(/differ from protein, carbs and fat/);
@@ -88,19 +88,21 @@ test.describe('barcode lookup confirm dialog', () => {
     await expect(page.locator('.toast-success')).toContainText('Found Edited Oats');
   });
 
-  test('Cancel changes nothing and keeps the barcode', async ({ signedInPage: page }) => {
-    const dialog = await lookUpInPantry(page);
+  test('Cancel changes nothing and keeps the barcode', async ({ signedInPage: page, api }) => {
+    const code = await stubOats(api);
+    const dialog = await lookUpInPantry(page, code);
 
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator('#pantry-name')).toHaveValue('');
     await expect(page.locator('#pantry-caloriesPerServing')).toHaveValue('');
-    await expect(page.getByLabel('Barcode').first()).toHaveValue(STUB_BARCODE);
+    await expect(page.getByLabel('Barcode').first()).toHaveValue(code);
     expect(await page.locator('.toast-success').count()).toBe(0);
   });
 
-  test('Escape cancels too, and Enter in a field does not save the item', async ({ signedInPage: page }) => {
-    const dialog = await lookUpInPantry(page);
+  test('Escape cancels too, and Enter in a field does not save the item', async ({ signedInPage: page, api }) => {
+    const code = await stubOats(api);
+    const dialog = await lookUpInPantry(page, code);
 
     await dialog.getByLabel('Calories').press('Enter');
     await expect(dialog).toBeVisible();
@@ -111,12 +113,13 @@ test.describe('barcode lookup confirm dialog', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(page.locator('#pantry-name')).toHaveValue('');
-    await expect(page.getByLabel('Barcode').first()).toHaveValue(STUB_BARCODE);
+    await expect(page.getByLabel('Barcode').first()).toHaveValue(code);
   });
 
-  test('says when values are per 100 g', async ({ signedInPage: page }) => {
-    await page.route('**/world.openfoodfacts.org/**', (route) => route.fulfill({ json: PER_100G_PRODUCT }));
-    const dialog = await lookUpInPantry(page, '7777777777772');
+  test('says when values are per 100 g', async ({ signedInPage: page, api }) => {
+    const code = uniqueGtin();
+    await stubProduct(api, 'off', code, { body: { ...PER_100G_PRODUCT, product: { ...PER_100G_PRODUCT.product, code } } });
+    const dialog = await lookUpInPantry(page, code);
 
     await expect(dialog.getByText('Values are per 100 g, because the product lists no serving size.')).toBeVisible();
     await expect(dialog.getByLabel('Serving size')).toHaveValue('100');
@@ -124,14 +127,15 @@ test.describe('barcode lookup confirm dialog', () => {
     await expect(dialog.getByLabel('Calories')).toHaveValue('375');
   });
 
-  test('fills a meal ingredient row after confirming', async ({ signedInPage: page }) => {
+  test('fills a meal ingredient row after confirming', async ({ signedInPage: page, api }) => {
+    const code = await stubOats(api);
     await page.goto('/meal/new');
     await fillAndSettle(page.getByLabel('Meal Name'), 'Confirm Meal');
     await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
     await page.getByRole('button', { name: '+ Add Ingredient' }).click();
     await fillAndSettle(page.getByLabel('Ingredient 1 name'), 'Typed name');
 
-    await fillAndSettle(page.getByLabel('Barcode'), STUB_BARCODE);
+    await fillAndSettle(page.getByLabel('Barcode'), code);
     await page.getByRole('button', { name: 'Look up' }).click();
     const dialog = productDialog(page);
     await expect(dialog).toBeVisible();
@@ -149,9 +153,10 @@ test.describe('barcode lookup confirm dialog', () => {
     await expect(page.getByLabel('Serving size', { exact: true })).toHaveValue('40');
   });
 
-  test('fits a 390 px wide screen', async ({ signedInPage: page }) => {
+  test('fits a 390 px wide screen', async ({ signedInPage: page, api }) => {
+    const code = await stubOats(api);
     await page.setViewportSize({ width: 390, height: 844 });
-    const dialog = await lookUpInPantry(page);
+    const dialog = await lookUpInPantry(page, code);
 
     // Compare with clientWidth, not window.innerWidth (see mobile.spec.js).
     const overflow = await page.evaluate(() => ({

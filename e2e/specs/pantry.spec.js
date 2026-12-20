@@ -1,6 +1,6 @@
 import {
   test, expect, seedPantryItem, seedMeal, PANTRY_ITEM, OFF_PRODUCT, fillAndSettle, uniqueClientIp,
-  confirmProduct,
+  confirmProduct, stubProduct, stubOats, uniqueGtin,
 } from '../fixtures.js';
 
 test.describe('pantry', () => {
@@ -21,28 +21,37 @@ test.describe('pantry', () => {
     await expect(page.getByRole('heading', { name: /Saved ingredients \(1\)/ })).toBeVisible();
   });
 
-  test('fills the form from a barcode lookup', async ({ signedInPage: page }) => {
+  test('fills the form from a barcode lookup', async ({ signedInPage: page, api }) => {
+    const code = await stubOats(api);
+    const requested = [];
+    page.on('request', (request) => requested.push(request.url()));
     await page.goto('/pantry');
 
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
+    await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
     await confirmProduct(page);
 
-    await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
+    // The toast names the database the server found the product in.
+    await expect(page.locator('.toast-success')).toContainText(
+      'Found E2E Stub Oats in Open Food Facts. Check the numbers before saving.'
+    );
     await expect(page.getByLabel('Name', { exact: false }).first()).toHaveValue('E2E Stub Oats');
     // Only the first brand is kept.
     await expect(page.getByLabel('Brand')).toHaveValue('Stubbco');
     await expect(page.getByLabel('Calories')).toHaveValue('150');
     await expect(page.getByLabel('Serving size', { exact: true })).toHaveValue('40');
     // The lookup saves the barcode in its 14-digit GTIN form.
-    await expect(page.locator('#pantry-barcode')).toHaveValue('09999999999994');
+    await expect(page.locator('#pantry-barcode')).toHaveValue(`0${code}`);
+
+    // The browser asks only the app's own server, never a product database.
+    expect(requested.filter((url) => /openfoodfacts\.org/.test(url))).toEqual([]);
+    expect(requested.filter((url) => url.includes(`/api/product?gtin=0${code}`))).toHaveLength(1);
   });
 
-  test('reports a wrong check digit without asking Open Food Facts', async ({ signedInPage: page }) => {
+  test('reports a wrong check digit without asking the server', async ({ signedInPage: page }) => {
     let requests = 0;
-    await page.route('**/world.openfoodfacts.org/**', (route) => {
-      requests += 1;
-      return route.fulfill({ json: OFF_PRODUCT });
+    page.on('request', (request) => {
+      if (request.url().includes('/api/product')) requests += 1;
     });
     await page.goto('/pantry');
 
@@ -75,11 +84,12 @@ test.describe('pantry', () => {
     await expect(page.getByLabel('Package size')).toHaveValue('18 oz');
   });
 
-  test('a lookup without a package size leaves the Package size as typed', async ({ signedInPage: page }) => {
+  test('a lookup without a package size leaves the Package size as typed', async ({ signedInPage: page, api }) => {
+    const code = await stubOats(api);
     await page.goto('/pantry');
 
     await fillAndSettle(page.getByLabel('Package size'), '18 oz');
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
+    await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
     await confirmProduct(page);
 
@@ -105,16 +115,37 @@ test.describe('pantry', () => {
     await expect(page.getByText(/Package:/)).toHaveCount(0);
   });
 
-  test('recovers when Open Food Facts did not answer a barcode lookup', async ({ signedInPage: page }) => {
-    // Neither fulfilled nor continued: the request hangs.
-    await page.route('**/world.openfoodfacts.org/**', () => {});
+  test('says the product databases could not be reached when Open Food Facts does not answer', async ({
+    signedInPage: page, api,
+  }) => {
+    // Slower than the server's 5-second limit per source, so the server
+    // gives up and answers reason 'unavailable'.
+    const code = uniqueGtin();
+    await stubProduct(api, 'off', code, { body: { ...OFF_PRODUCT, product: { ...OFF_PRODUCT.product, code } }, delayMs: 8000 });
     await page.goto('/pantry');
 
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
+    await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
 
-    await expect(page.locator('.toast-error'))
-      .toContainText('did not answer within 10 seconds', { timeout: 15_000 });
+    await expect(page.locator('.toast-error')).toContainText(
+      'The product databases could not be reached. Try again, or enter the values by hand.',
+      { timeout: 15_000 }
+    );
+    await expect(page.getByRole('button', { name: 'Look up' })).toBeEnabled();
+    expect(await page.getByText(/No product found/).count()).toBe(0);
+  });
+
+  test('says no product was found for a code no database knows', async ({ signedInPage: page }) => {
+    // Not programmed in the stub, so every source answers 404.
+    const code = uniqueGtin();
+    await page.goto('/pantry');
+
+    await fillAndSettle(page.getByLabel('Barcode').first(), code);
+    await page.getByRole('button', { name: 'Look up' }).click();
+
+    await expect(page.locator('.toast-error')).toContainText(
+      `No product found for ${code}. Enter the values by hand, or scan the label.`
+    );
     await expect(page.getByRole('button', { name: 'Look up' })).toBeEnabled();
   });
 
@@ -336,31 +367,25 @@ test.describe('pantry', () => {
       await expect(card(page, 'Real Serving').locator('.meal-meta')).toContainText('per 32 g');
     });
 
-    test('fills the cup weight from the barcode lookup', async ({ signedInPage: page }) => {
-      await page.route('**/world.openfoodfacts.org/**', (route) => route.fulfill({
-        json: {
-          status: 1,
-          product: {
-            ...OFF_PRODUCT.product,
-            code: '8888888888888',
-            product_name: 'E2E Stub Milk',
-            serving_size: '1 cup (240 ml)',
-            serving_quantity: 228,
-            serving_quantity_unit: 'g',
-          },
-        },
-      }));
+    test('fills the cup weight from the barcode lookup', async ({ signedInPage: page, api }) => {
+      const code = await stubOats(api, {
+        product_name: 'E2E Stub Milk',
+        serving_size: '1 cup (240 ml)',
+        serving_quantity: 228,
+        serving_quantity_unit: 'g',
+      });
       await page.goto('/pantry');
-      await fillAndSettle(page.getByLabel('Barcode').first(), '8888888888888');
+      await fillAndSettle(page.getByLabel('Barcode').first(), code);
       await page.getByRole('button', { name: 'Look up' }).click();
       await confirmProduct(page);
       await expect(page.getByText(/Found E2E Stub Milk/)).toBeVisible();
       await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('224.8');
     });
 
-    test('leaves the cup weight empty when the lookup has no density', async ({ signedInPage: page }) => {
+    test('leaves the cup weight empty when the lookup has no density', async ({ signedInPage: page, api }) => {
+      const code = await stubOats(api);
       await page.goto('/pantry');
-      await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
+      await fillAndSettle(page.getByLabel('Barcode').first(), code);
       await page.getByRole('button', { name: 'Look up' }).click();
       await confirmProduct(page);
       await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();

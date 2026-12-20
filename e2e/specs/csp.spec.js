@@ -1,7 +1,7 @@
 import {
-  test, expect, uniqueEmail, uniqueClientIp, TEST_PASSWORD, fillAndSettle, OFF_PRODUCT,
+  test, expect, uniqueEmail, uniqueClientIp, TEST_PASSWORD, fillAndSettle,
   setOcrResult, uploadLabelImage, OCR_FULL_LABEL, TINY_PNG,
-  confirmProduct,
+  confirmProduct, stubOats,
 } from '../fixtures.js';
 import { installProductionCsp } from '../csp.js';
 
@@ -16,13 +16,11 @@ import { installProductionCsp } from '../csp.js';
  */
 
 test.describe('content security policy', () => {
-  test('registration, barcode lookup and label scan run with no CSP violations', async ({ page }) => {
+  test('registration, barcode lookup and label scan run with no CSP violations', async ({ page, api }) => {
     const { violations } = await installProductionCsp(page);
-    // The request still goes to world.openfoodfacts.org, so connect-src is
-    // checked before the stub answers.
-    await page.route('**/world.openfoodfacts.org/**', (route) =>
-      route.fulfill({ json: OFF_PRODUCT })
-    );
+    // The lookup is a same-origin request to /api/product (the server asks
+    // the product databases), so connect-src 'self' covers it.
+    const code = await stubOats(api);
     await page.setExtraHTTPHeaders({ 'x-forwarded-for': uniqueClientIp() });
 
     await test.step('register and land on the dashboard', async () => {
@@ -39,7 +37,7 @@ test.describe('content security policy', () => {
 
     await test.step('look up a barcode in the pantry', async () => {
       await page.goto('/pantry');
-      await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
+      await fillAndSettle(page.getByLabel('Barcode').first(), code);
       await page.getByRole('button', { name: 'Look up' }).click();
       await confirmProduct(page);
       await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
