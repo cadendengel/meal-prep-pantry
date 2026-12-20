@@ -1345,7 +1345,7 @@ body {
 .barcode-lookup { margin-bottom: 1rem; }
 .barcode-row { display: flex; gap: 0.5rem; }
 .barcode-row input { flex: 1; min-width: 0; }
-.barcode-scan { margin-top: 0.5rem; }
+.barcode-scan { margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .barcode-scan .btn { max-width: 100%; }
 
 @media (max-width: 599px) {
