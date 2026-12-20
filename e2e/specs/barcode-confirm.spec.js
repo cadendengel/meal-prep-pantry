@@ -25,7 +25,7 @@ const PER_100G_PRODUCT = {
 };
 
 async function lookUpInPantry(page, barcode) {
-  await page.goto('/pantry');
+  await page.goto('/items');
   await fillAndSettle(page.getByLabel('Barcode').first(), barcode);
   await page.getByRole('button', { name: 'Look up' }).click();
   const dialog = productDialog(page);
@@ -106,7 +106,7 @@ test.describe('barcode lookup confirm dialog', () => {
 
     await dialog.getByLabel('Calories').press('Enter');
     await expect(dialog).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Saved ingredients \(0\)/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Your items \(0\)/ })).toBeVisible();
     expect(await page.locator('.toast-success').count()).toBe(0);
     expect(await page.locator('.toast-error').count()).toBe(0);
 

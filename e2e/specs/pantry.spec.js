@@ -5,7 +5,7 @@ import {
 
 test.describe('pantry', () => {
   test('saves an ingredient and lists it', async ({ signedInPage: page }) => {
-    await page.goto('/pantry');
+    await page.goto('/items');
     await expect(page.getByText('Nothing saved yet')).toBeVisible();
 
     await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), '  Rolled Oats  ');
@@ -13,19 +13,19 @@ test.describe('pantry', () => {
     await fillAndSettle(page.getByLabel('Serving size', { exact: true }), '40');
     await fillAndSettle(page.getByLabel('Calories'), '150');
     await fillAndSettle(page.getByLabel('Protein (g)'), '5');
-    await page.getByRole('button', { name: 'Add to pantry' }).click();
+    await page.getByRole('button', { name: 'Add item', exact: true }).click();
 
     await expect(page.getByText(/Saved Rolled Oats/)).toBeVisible();
     // The name is trimmed on the way in.
     await expect(page.getByRole('heading', { name: 'Rolled Oats', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Saved ingredients \(1\)/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Your items \(1\)/ })).toBeVisible();
   });
 
   test('fills the form from a barcode lookup', async ({ signedInPage: page, api }) => {
     const code = await stubOats(api);
     const requested = [];
     page.on('request', (request) => requested.push(request.url()));
-    await page.goto('/pantry');
+    await page.goto('/items');
 
     await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
@@ -53,7 +53,7 @@ test.describe('pantry', () => {
     page.on('request', (request) => {
       if (request.url().includes('/api/product')) requests += 1;
     });
-    await page.goto('/pantry');
+    await page.goto('/items');
 
     await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999993');
     await page.getByRole('button', { name: 'Look up' }).click();
@@ -68,11 +68,11 @@ test.describe('pantry', () => {
   });
 
   test('saves a Package size and shows it on the card, also after a reload', async ({ signedInPage: page }) => {
-    await page.goto('/pantry');
+    await page.goto('/items');
 
     await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Oats');
     await fillAndSettle(page.getByLabel('Package size'), '  18 oz ');
-    await page.getByRole('button', { name: 'Add to pantry' }).click();
+    await page.getByRole('button', { name: 'Add item', exact: true }).click();
     await expect(page.getByText(/Saved Oats/)).toBeVisible();
 
     const card = page.locator('.meal-card').filter({ has: page.getByRole('heading', { name: 'Oats', exact: true }) });
@@ -86,16 +86,15 @@ test.describe('pantry', () => {
 
   test('a lookup without a package size leaves the Package size as typed', async ({ signedInPage: page, api }) => {
     const code = await stubOats(api);
-    await page.goto('/pantry');
+    await page.goto('/items');
 
     await fillAndSettle(page.getByLabel('Package size'), '18 oz');
     await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
     await confirmProduct(page);
-
     await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
     await expect(page.getByLabel('Package size')).toHaveValue('18 oz');
-    await page.getByRole('button', { name: 'Add to pantry' }).click();
+    await page.getByRole('button', { name: 'Add item', exact: true }).click();
     await expect(page.getByText(/Saved E2E Stub Oats/)).toBeVisible();
   });
 
@@ -103,7 +102,7 @@ test.describe('pantry', () => {
     signedInPage: page, api, account,
   }) => {
     await seedPantryItem(api, account.token, { name: 'Old Rice' });
-    await page.goto('/pantry');
+    await page.goto('/items');
 
     await expect(page.getByRole('heading', { name: 'Old Rice', exact: true })).toBeVisible();
     await expect(page.getByText(/Package:/)).toHaveCount(0);
@@ -122,7 +121,7 @@ test.describe('pantry', () => {
     // gives up and answers reason 'unavailable'.
     const code = uniqueGtin();
     await stubProduct(api, 'off', code, { body: { ...OFF_PRODUCT, product: { ...OFF_PRODUCT.product, code } }, delayMs: 8000 });
-    await page.goto('/pantry');
+    await page.goto('/items');
 
     await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
@@ -138,7 +137,7 @@ test.describe('pantry', () => {
   test('says no product was found for a code no database knows', async ({ signedInPage: page }) => {
     // Not programmed in the stub, so every source answers 404.
     const code = uniqueGtin();
-    await page.goto('/pantry');
+    await page.goto('/items');
 
     await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
@@ -150,7 +149,7 @@ test.describe('pantry', () => {
   });
 
   test('refuses a barcode that is not a barcode', async ({ signedInPage: page }) => {
-    await page.goto('/pantry');
+    await page.goto('/items');
     await fillAndSettle(page.getByLabel('Barcode').first(), '123');
     await page.getByRole('button', { name: 'Look up' }).click();
     await expect(page.locator('.toast-error')).toContainText(/8 to 14 digits/);
@@ -162,21 +161,21 @@ test.describe('pantry', () => {
   });
 
   test('warns about a product URL that is not http', async ({ signedInPage: page }) => {
-    await page.goto('/pantry');
+    await page.goto('/items');
     await fillAndSettle(page.getByLabel('Product URL'), 'javascript:alert(1)');
     await expect(page.locator('.field-hint-error')).toBeVisible();
 
     await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Bad URL Item');
-    await page.getByRole('button', { name: 'Add to pantry' }).click();
+    await page.getByRole('button', { name: 'Add item', exact: true }).click();
     await expect(page.locator('.toast-error')).toContainText(/http/);
   });
 
   test('edits a saved ingredient', async ({ signedInPage: page, api, account }) => {
     await seedPantryItem(api, account.token);
-    await page.goto('/pantry');
+    await page.goto('/items');
 
     await page.getByRole('button', { name: 'Edit' }).click();
-    await expect(page.getByRole('heading', { name: 'Edit ingredient' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Edit item' })).toBeVisible();
     await fillAndSettle(page.getByLabel('Calories'), '275');
     await page.getByRole('button', { name: 'Save changes' }).click();
 
@@ -192,8 +191,8 @@ test.describe('pantry', () => {
     }
     const order = () => page.locator('.meal-card h3').allTextContents();
 
-    await page.goto('/pantry');
-    await expect(page.getByRole('heading', { name: /Saved ingredients \(3\)/ })).toBeVisible();
+    await page.goto('/items');
+    await expect(page.getByRole('heading', { name: /Your items \(3\)/ })).toBeVisible();
     await expect.poll(order).toEqual(['apple', 'Bread', 'Zucchini']);
 
     // Renaming moves the card to its sorted place without a reload.
@@ -203,11 +202,11 @@ test.describe('pantry', () => {
     await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'avocado');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText(/Updated avocado/)).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Add an ingredient' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Add an item' })).toBeVisible();
     await expect.poll(order).toEqual(['apple', 'avocado', 'Bread']);
 
     await page.reload();
-    await expect(page.getByRole('heading', { name: /Saved ingredients \(3\)/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Your items \(3\)/ })).toBeVisible();
     await expect.poll(order).toEqual(['apple', 'avocado', 'Bread']);
   });
 
@@ -215,7 +214,7 @@ test.describe('pantry', () => {
     signedInPage: page, api, account,
   }) => {
     await seedPantryItem(api, account.token);
-    await page.goto('/pantry');
+    await page.goto('/items');
 
     await page.getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
@@ -232,9 +231,9 @@ test.describe('pantry', () => {
   test('searches by name and by brand', async ({ signedInPage: page, api, account }) => {
     await seedPantryItem(api, account.token, { name: 'Almond Butter', brand: 'Nutco' });
     await seedPantryItem(api, account.token, { name: 'Brown Rice', brand: 'Grainco' });
-    await page.goto('/pantry');
+    await page.goto('/items');
 
-    const search = page.getByLabel('Search saved ingredients');
+    const search = page.getByLabel('Search items');
     await fillAndSettle(search, 'almond');
     await expect(page.getByRole('heading', { name: 'Almond Butter' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Brown Rice' })).toHaveCount(0);
@@ -262,7 +261,7 @@ test.describe('pantry', () => {
       localStorage.setItem('user', JSON.stringify(u));
     }, [token, user]);
 
-    await page.goto('/pantry');
+    await page.goto('/items');
     await expect(page.getByText('Nothing saved yet')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Private Item' })).toHaveCount(0);
   });
@@ -277,13 +276,13 @@ test.describe('pantry', () => {
     test('saves a typed cup weight, shows it, and edits or clears it', async ({
       signedInPage: page, api, account,
     }) => {
-      await page.goto('/pantry');
+      await page.goto('/items');
       const cupField = page.getByLabel('Weight of 1 cup (g)');
       await expect(page.getByText('Lets grams and cups of this ingredient convert. Leave empty if unknown.')).toBeVisible();
 
       await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Flour');
       await fillAndSettle(cupField, '125');
-      await page.getByRole('button', { name: 'Add to pantry' }).click();
+      await page.getByRole('button', { name: 'Add item', exact: true }).click();
       await expect(page.getByText(/Saved Flour/)).toBeVisible();
       await expect(card(page, 'Flour')).toContainText('1 cup ≈ 125 g');
 
@@ -314,7 +313,7 @@ test.describe('pantry', () => {
       signedInPage: page, api, account,
     }) => {
       await seedPantryItem(api, account.token);
-      await page.goto('/pantry');
+      await page.goto('/items');
       await expect(card(page, PANTRY_ITEM.name)).toBeVisible();
       await expect(card(page, PANTRY_ITEM.name)).not.toContainText('1 cup ≈');
 
@@ -330,22 +329,22 @@ test.describe('pantry', () => {
     });
 
     test('refuses a negative cup weight and names the field', async ({ signedInPage: page, api, account }) => {
-      await page.goto('/pantry');
+      await page.goto('/items');
       await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Negative');
       await fillAndSettle(page.getByLabel('Weight of 1 cup (g)'), '-5');
-      await page.getByRole('button', { name: 'Add to pantry' }).click();
+      await page.getByRole('button', { name: 'Add item', exact: true }).click();
       await expect(page.locator('.toast-error')).toContainText('Weight of 1 cup (g)');
       expect(await pantryList(api, account.token)).toEqual([]);
     });
 
     test('saves a cup weight of 0 as no density', async ({ signedInPage: page, api, account }) => {
-      await page.goto('/pantry');
+      await page.goto('/items');
       await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Zero Cup');
       await fillAndSettle(page.getByLabel('Weight of 1 cup (g)'), '0');
       const save = page.waitForResponse((r) => r.url().includes('/api/ingredient') && r.request().method() === 'POST');
-      await page.getByRole('button', { name: 'Add to pantry' }).click();
+      await page.getByRole('button', { name: 'Add item', exact: true }).click();
       expect((await save).status()).toBe(201);
-      await expect(page.getByText('Saved Zero Cup to the pantry.')).toBeVisible();
+      await expect(page.getByText('Saved Zero Cup.')).toBeVisible();
       await expect(card(page, 'Zero Cup')).toBeVisible();
       await expect(card(page, 'Zero Cup')).not.toContainText('1 cup ≈');
       const saved = (await pantryList(api, account.token)).find((i) => i.name === 'Zero Cup');
@@ -357,7 +356,7 @@ test.describe('pantry', () => {
     }) => {
       await seedPantryItem(api, account.token, { name: 'Zero Serving', servingSizeQuantity: 0, price: null });
       await seedPantryItem(api, account.token, { name: 'Real Serving', servingSizeQuantity: 32 });
-      await page.goto('/pantry');
+      await page.goto('/items');
       const meta = card(page, 'Zero Serving').locator('.meal-meta');
       await expect(meta).toContainText('g F');
       const text = (await meta.innerText()).trim();
@@ -374,7 +373,7 @@ test.describe('pantry', () => {
         serving_quantity: 228,
         serving_quantity_unit: 'g',
       });
-      await page.goto('/pantry');
+      await page.goto('/items');
       await fillAndSettle(page.getByLabel('Barcode').first(), code);
       await page.getByRole('button', { name: 'Look up' }).click();
       await confirmProduct(page);
@@ -384,7 +383,7 @@ test.describe('pantry', () => {
 
     test('leaves the cup weight empty when the lookup has no density', async ({ signedInPage: page, api }) => {
       const code = await stubOats(api);
-      await page.goto('/pantry');
+      await page.goto('/items');
       await fillAndSettle(page.getByLabel('Barcode').first(), code);
       await page.getByRole('button', { name: 'Look up' }).click();
       await confirmProduct(page);
@@ -427,7 +426,7 @@ test.describe('pantry', () => {
 
     test('fits a phone', async ({ signedInPage: page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto('/pantry');
+      await page.goto('/items');
       const label = page.locator('label[for="pantry-cupWeight"]');
       const field = page.getByLabel('Weight of 1 cup (g)');
       await field.scrollIntoViewIfNeeded();
@@ -503,7 +502,7 @@ test.describe('serving units', () => {
     await seedPantryItem(api, account.token);
     await withUnknownUnit(page, '**/api/ingredients', (body) => body.ingredients[0]);
 
-    await page.goto('/pantry');
+    await page.goto('/items');
     await page.getByRole('button', { name: 'Edit' }).click();
     await expect(page.getByLabel('Unit', { exact: true })).toHaveValue('serving');
 
@@ -564,7 +563,7 @@ test.describe('save to pantry from a meal row', () => {
   // The meal form is dirty after a save to the pantry, so the pantry opens in its own tab.
   async function openPantry(page) {
     const pantry = await page.context().newPage();
-    await pantry.goto('/pantry');
+    await pantry.goto('/items');
     return pantry;
   }
 

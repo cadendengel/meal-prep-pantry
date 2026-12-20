@@ -1,5 +1,10 @@
 # Revision history
 
+## 2026-12-20 · FAC-507 · round 1
+**Found:** at 390 px, /items with an item named 'Rindfleischetikettierungsüberwachung' (one 36-character word) scrolled sideways (scrollWidth 501 against clientWidth 390).
+**Root cause:** nothing in src/styles.css let long words break, so an unbreakable name set the card's min-content width and widened the grid track past the screen; older than the card, and the mobile spec only seeded short names.
+**Fix:** .meal-card gets overflow-wrap: anywhere; mobile.spec.js adds a test with that 36-character name, which failed before the CSS change and passes after it.
+
 ## 2026-12-16 · FAC-28 · round 3
 **Found:** a 100-character name containing U+20BB7, and a 51-emoji name, got 400 "Name must be 100 characters or fewer" from POST /api/auth/register.
 **Root cause:** the limit checked trimmed.length, which counts UTF-16 units, so every character above U+FFFF counted twice.
