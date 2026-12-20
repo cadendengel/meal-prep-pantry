@@ -58,6 +58,52 @@ test.describe('pantry', () => {
     expect(await page.getByText(/Found E2E Stub Oats/).count()).toBe(0);
   });
 
+  test('saves a Package size and shows it on the card, also after a reload', async ({ signedInPage: page }) => {
+    await page.goto('/pantry');
+
+    await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Oats');
+    await fillAndSettle(page.getByLabel('Package size'), '  18 oz ');
+    await page.getByRole('button', { name: 'Add to pantry' }).click();
+    await expect(page.getByText(/Saved Oats/)).toBeVisible();
+
+    const card = page.locator('.meal-card').filter({ has: page.getByRole('heading', { name: 'Oats', exact: true }) });
+    await expect(card.getByText('Package: 18 oz', { exact: true })).toBeVisible();
+
+    await page.reload();
+    await expect(card.getByText('Package: 18 oz', { exact: true })).toBeVisible();
+    await card.getByRole('button', { name: 'Edit' }).click();
+    await expect(page.getByLabel('Package size')).toHaveValue('18 oz');
+  });
+
+  test('a lookup without a package size leaves the Package size as typed', async ({ signedInPage: page }) => {
+    await page.goto('/pantry');
+
+    await fillAndSettle(page.getByLabel('Package size'), '18 oz');
+    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
+    await page.getByRole('button', { name: 'Look up' }).click();
+
+    await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
+    await expect(page.getByLabel('Package size')).toHaveValue('18 oz');
+    await page.getByRole('button', { name: 'Add to pantry' }).click();
+    await expect(page.getByText(/Saved E2E Stub Oats/)).toBeVisible();
+  });
+
+  test('an item saved without packageSize shows no Package line and opens with it empty', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedPantryItem(api, account.token, { name: 'Old Rice' });
+    await page.goto('/pantry');
+
+    await expect(page.getByRole('heading', { name: 'Old Rice', exact: true })).toBeVisible();
+    await expect(page.getByText(/Package:/)).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await expect(page.getByLabel('Package size')).toHaveValue('');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText(/Updated Old Rice/)).toBeVisible();
+    await expect(page.getByText(/Package:/)).toHaveCount(0);
+  });
+
   test('recovers when Open Food Facts did not answer a barcode lookup', async ({ signedInPage: page }) => {
     // Neither fulfilled nor continued: the request hangs.
     await page.route('**/world.openfoodfacts.org/**', () => {});

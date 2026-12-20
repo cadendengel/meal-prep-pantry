@@ -96,7 +96,7 @@ function cupWeightCell(density) {
  */
 export function pantryToCsv(items) {
   const header = [
-    'ID', 'Name', 'Brand', 'Barcode', 'Serving Size', 'Serving Unit',
+    'ID', 'Name', 'Brand', 'Barcode', 'Package size', 'Serving Size', 'Serving Unit',
     'Servings Per Container', 'Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)',
     'Price', 'Cup Weight (g)', 'Store URL', 'Notes',
   ];
@@ -110,6 +110,7 @@ export function pantryToCsv(items) {
       item.name,
       item.brand,
       item.barcode,
+      item.packageSize,
       item.servingSizeQuantity,
       item.servingSizeUnit,
       item.servingsPerContainer,
