@@ -23,7 +23,7 @@ test.describe('mobile layout', () => {
     const meal = await seedMeal(api, account.token, { name: 'Overflow Check' });
     await seedPantryItem(api, account.token);
 
-    for (const route of ['/dashboard', '/pantry', '/shopping-list', '/settings', `/meal/${meal.id}`, '/meal/new']) {
+    for (const route of ['/dashboard', '/items', '/shopping-list', '/settings', `/meal/${meal.id}`, '/meal/new']) {
       await page.goto(route);
       await page.waitForLoadState('networkidle');
 
@@ -46,6 +46,22 @@ test.describe('mobile layout', () => {
     }
   });
 
+  test('fits the Items list with its sort control on a phone', async ({ signedInPage: page, api, account }) => {
+    for (const name of ['Apple', 'banana', 'Cherry']) {
+      await seedPantryItem(api, account.token, { name });
+    }
+    await page.goto('/items');
+    await expect(page.locator('.meal-card')).toHaveCount(3);
+    await expect(page.locator('#items-sort')).toBeVisible();
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(overflow.scrollWidth, `/items overflows: ${overflow.scrollWidth} > ${overflow.clientWidth}`)
+      .toBeLessThanOrEqual(overflow.clientWidth + 1);
+  });
+
   test('collapses the navigation behind a toggle', async ({ signedInPage: page }) => {
     await page.goto('/dashboard');
 
@@ -53,15 +69,15 @@ test.describe('mobile layout', () => {
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
-    const pantryLink = page.getByRole('link', { name: 'Pantry' });
-    await expect(pantryLink).toBeHidden();
+    const itemsLink = page.getByRole('link', { name: 'Items', exact: true });
+    await expect(itemsLink).toBeHidden();
 
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(pantryLink).toBeVisible();
+    await expect(itemsLink).toBeVisible();
 
-    await pantryLink.click();
-    await expect(page).toHaveURL(/\/pantry$/);
+    await itemsLink.click();
+    await expect(page).toHaveURL(/\/items$/);
   });
 
   test('still saves a meal on a phone', async ({ signedInPage: page, api, account }) => {
