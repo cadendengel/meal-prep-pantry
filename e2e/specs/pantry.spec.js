@@ -265,6 +265,114 @@ test.describe('pantry', () => {
     await expect(page.getByText('Nothing saved yet')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Private Item' })).toHaveCount(0);
   });
+  test.describe('Already in your pantry', () => {
+    const auth = (token) => ({ headers: { authorization: `Bearer ${token}` } });
+    const list = async (api, token) =>
+      (await (await api.get('/api/ingredients', auth(token))).json()).ingredients;
+    const dialog = (page) => page.getByRole('alertdialog', { name: 'Already in your pantry' });
+    const add = (page) => page.getByRole('button', { name: 'Add item', exact: true }).click();
+    const fillForm = async (page, { name, barcode, calories }) => {
+      await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), name);
+      if (barcode) await fillAndSettle(page.locator('#pantry-barcode'), barcode);
+      if (calories) await fillAndSettle(page.getByLabel('Calories'), calories);
+    };
+
+    test('asks with same barcode when the 12-digit form of a saved 13-digit barcode is added', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Cola', barcode: '0036000291452' });
+      await page.goto('/items');
+      await fillForm(page, { name: 'Cola Zero', barcode: '036000291452' });
+      await add(page);
+
+      await expect(dialog(page)).toBeVisible();
+      await expect(dialog(page)).toContainText('"Cola"');
+      await expect(dialog(page)).toContainText('same barcode');
+      expect(await list(api, account.token)).toHaveLength(1);
+    });
+
+    test('asks with same name when oats is added and Oats is saved without a barcode', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Oats', barcode: '' });
+      await page.goto('/items');
+      await fillForm(page, { name: 'oats' });
+      await add(page);
+
+      await expect(dialog(page)).toBeVisible();
+      await expect(dialog(page)).toContainText('"Oats"');
+      await expect(dialog(page)).toContainText('same name');
+      expect(await list(api, account.token)).toHaveLength(1);
+    });
+
+    test('saves a second item with no prompt when the different barcode belongs to another product', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Oats', barcode: '8888888888888' });
+      await page.goto('/items');
+      await fillForm(page, { name: 'Oats', barcode: '9999999999994' });
+      await add(page);
+
+      await expect(page.getByText('Saved Oats.')).toBeVisible();
+      expect(await dialog(page).count()).toBe(0);
+      expect(await list(api, account.token)).toHaveLength(2);
+    });
+
+    test('Update changes the matched item with the form values and keeps its old price', async ({
+      signedInPage: page, api, account,
+    }) => {
+      const seeded = await seedPantryItem(api, account.token, {
+        name: 'Cola', barcode: '0036000291452', price: 2.5, caloriesPerServing: 100, brand: 'Fizzco',
+      });
+      await page.goto('/items');
+      await fillForm(page, { name: 'Cola', barcode: '036000291452', calories: '120' });
+      await add(page);
+
+      const put = page.waitForResponse((r) => r.url().includes('/api/ingredient?id=') && r.request().method() === 'PUT');
+      await dialog(page).getByRole('button', { name: 'Update Cola' }).click();
+      expect((await put).status()).toBe(200);
+      await expect(page.getByText('Updated Cola.')).toBeVisible();
+      await expect(dialog(page)).toHaveCount(0);
+
+      const items = await list(api, account.token);
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({ id: seeded.id, caloriesPerServing: 120, price: 2.5, brand: 'Fizzco' });
+      await expect(page.getByRole('heading', { name: /Your items \(1\)/ })).toBeVisible();
+      await expect(page.getByLabel('Calories')).toHaveValue('');
+    });
+
+    test('Add anyway saves a second item', async ({ signedInPage: page, api, account }) => {
+      await seedPantryItem(api, account.token, { name: 'Cola', barcode: '0036000291452' });
+      await page.goto('/items');
+      await fillForm(page, { name: 'Cola', barcode: '036000291452' });
+      await add(page);
+
+      const post = page.waitForResponse((r) => r.url().endsWith('/api/ingredients') && r.request().method() === 'POST');
+      await dialog(page).getByRole('button', { name: 'Add anyway' }).click();
+      expect((await post).status()).toBe(201);
+      await expect(page.getByText('Saved Cola.')).toBeVisible();
+      expect(await list(api, account.token)).toHaveLength(2);
+      await expect(page.getByRole('heading', { name: /Your items \(2\)/ })).toBeVisible();
+    });
+
+    test('Cancel saves nothing and keeps the form filled', async ({ signedInPage: page, api, account }) => {
+      await seedPantryItem(api, account.token, { name: 'Cola', barcode: '0036000291452' });
+      await page.goto('/items');
+      await fillForm(page, { name: 'Cola Zero', barcode: '036000291452', calories: '120' });
+      const writes = [];
+      page.on('request', (r) => { if (r.url().includes('/api/ingredient') && r.method() !== 'GET') writes.push(r.url()); });
+      await add(page);
+
+      await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(page.getByLabel('Name', { exact: false }).first()).toHaveValue('Cola Zero');
+      await expect(page.locator('#pantry-barcode')).toHaveValue('036000291452');
+      await expect(page.getByLabel('Calories')).toHaveValue('120');
+      expect(writes).toEqual([]);
+      expect(await list(api, account.token)).toHaveLength(1);
+    });
+  });
+
   test.describe('density (weight of 1 cup)', () => {
     const auth = (token) => ({ headers: { authorization: `Bearer ${token}` } });
     const pantryList = async (api, token) =>
@@ -705,6 +813,27 @@ test.describe('save to pantry from a meal row', () => {
     const response = await put;
     expect(response.status()).toBe(200);
     expect(response.url()).toContain(`id=${encodeURIComponent(seeded.id)}`);
+    expect(writes.filter((w) => w.startsWith('POST'))).toEqual([]);
+    expect(await pantryItems(api, account)).toHaveLength(1);
+  });
+
+  test('offers the pantry item with the row\'s name when it has no barcode', async ({ signedInPage: page, api, account }) => {
+    const seeded = await seedPantryItem(api, account.token, { name: 'Rolled Oats', barcode: '' });
+    const meal = await seedMeal(api, account.token, {
+      ingredients: [{ id: 'seed-1', name: 'rolled oats', caloriesPerServing: 150, servingsUsed: 1 }],
+    });
+    const writes = recordPantryWrites(page);
+
+    await page.goto(`/meal/${meal.id}/edit`);
+    await page.getByRole('button', { name: 'Expand ingredient 1' }).click();
+    await saveButton(page).click();
+    await expect(dialog(page)).toContainText('"Rolled Oats"');
+
+    const put = page.waitForResponse(
+      (r) => r.url().includes('/api/ingredient?id=') && r.request().method() === 'PUT'
+    );
+    await dialog(page).getByRole('button', { name: 'Update' }).click();
+    expect((await put).url()).toContain(`id=${encodeURIComponent(seeded.id)}`);
     expect(writes.filter((w) => w.startsWith('POST'))).toEqual([]);
     expect(await pantryItems(api, account)).toHaveLength(1);
   });
