@@ -14,6 +14,7 @@ import {
   INGREDIENT_NAME_MAX_LENGTH,
   INGREDIENT_BRAND_MAX_LENGTH,
   INGREDIENT_BARCODE_MAX_LENGTH,
+  INGREDIENT_PACKAGE_SIZE_MAX_LENGTH,
   INGREDIENT_NOTES_MAX_LENGTH,
   PRODUCT_URL_MAX_LENGTH,
 } from '../../lib/fieldLimits.js';
@@ -21,7 +22,7 @@ import { reportInvalidField } from '../utils/formValidation.js';
 import { sortItems, ITEM_SORTS, DEFAULT_ITEM_SORT } from '../utils/sortItems.js';
 
 const EMPTY = {
-  name: '', brand: '', barcode: '',
+  name: '', brand: '', barcode: '', packageSize: '',
   servingSizeQuantity: '', servingSizeUnit: 'g', servingsPerContainer: '',
   caloriesPerServing: '', proteinPerServing: '', carbsPerServing: '', fatPerServing: '',
   price: '', productUrl: '', notes: '', cupWeight: '',
@@ -88,6 +89,8 @@ function Items({ user, onLogout }) {
       name: found.name || prev.name,
       brand: found.brand || prev.brand,
       barcode: found.barcode || prev.barcode,
+      packageSize: typeof found.packageSize === 'string' && found.packageSize.trim()
+        ? found.packageSize.trim() : prev.packageSize,
       servingSizeQuantity: found.servingSizeQuantity ?? prev.servingSizeQuantity,
       servingSizeUnit: found.servingSizeUnit || prev.servingSizeUnit,
       caloriesPerServing: found.caloriesPerServing ?? prev.caloriesPerServing,
@@ -207,6 +210,15 @@ function Items({ user, onLogout }) {
               </div>
             </div>
 
+            <div className="form-row form-row-1">
+              <div className="form-group">
+                <label htmlFor="pantry-packageSize">Package size</label>
+                <input id="pantry-packageSize" type="text" value={form.packageSize}
+                  maxLength={INGREDIENT_PACKAGE_SIZE_MAX_LENGTH} placeholder="e.g. 18 oz"
+                  onChange={(e) => setField('packageSize', e.target.value)} />
+              </div>
+            </div>
+
             <div className="form-row form-row-3">
               <div className="form-group">
                 <label htmlFor="pantry-servingSizeQuantity">Serving size</label>
@@ -323,6 +335,9 @@ function Items({ user, onLogout }) {
               <div key={item.id} className="meal-card">
                 <h3><Link to={`/items/${encodeURIComponent(item.id)}`}>{item.name}</Link></h3>
                 {item.brand && <p className="meal-notes">{item.brand}</p>}
+                {typeof item.packageSize === 'string' && item.packageSize && (
+                  <p className="meal-notes">Package: {item.packageSize}</p>
+                )}
                 <div className="meal-meta">
                   <span>
                     {item.caloriesPerServing ?? '–'} cal · {item.proteinPerServing ?? '–'}g P ·{' '}
