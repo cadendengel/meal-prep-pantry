@@ -1,5 +1,3 @@
-# Stores
-
 ## Item input methods
 
 How an item's details get into the app, and where each method works.
