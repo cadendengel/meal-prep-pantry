@@ -82,8 +82,6 @@ test.describe('pantry', () => {
     await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
     await page.getByRole('button', { name: 'Look up' }).click();
     await confirmProduct(page);
-
-    await confirmProduct(page);
     await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
     await expect(page.getByLabel('Package size')).toHaveValue('18 oz');
     await page.getByRole('button', { name: 'Add item', exact: true }).click();
