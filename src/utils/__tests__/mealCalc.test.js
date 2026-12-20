@@ -11,6 +11,7 @@ import {
   mealTotals,
   perServing,
   equivalentServings,
+  backupDiffers,
 } from '../mealCalc.js';
 
 describe('macroTotal', () => {
@@ -428,5 +429,59 @@ describe('equivalentServings', () => {
     expect(equivalentServings(primary, backup, '2')).toBe(4);
     expect(equivalentServings({ servingSizeUnit: 'g' }, backup, 'abc')).toBe(0);
     expect(equivalentServings(primary, backup, undefined)).toBe(0);
+  });
+});
+
+describe('backupDiffers', () => {
+  const size = { servingSizeQuantity: 40, servingSizeUnit: 'g' };
+  const item = (fields) => ({ ...size, ...fields });
+
+  it('is true when calories differ by 20% and at least 5 kcal', () => {
+    expect(backupDiffers(item({ caloriesPerServing: 150 }), item({ caloriesPerServing: 180 }), 1)).toBe(true);
+  });
+
+  it('is false when calories differ by under 20%', () => {
+    expect(backupDiffers(item({ caloriesPerServing: 150 }), item({ caloriesPerServing: 170 }), 1)).toBe(false);
+  });
+
+  it('is false when the gap is under 5 g even if it is over 20%', () => {
+    expect(backupDiffers(item({ fatPerServing: 2 }), item({ fatPerServing: 3 }), 1)).toBe(false);
+  });
+
+  it('counts missing primary values as 0', () => {
+    expect(backupDiffers(item({}), item({ proteinPerServing: 10 }), 1)).toBe(true);
+  });
+
+  it('is false for the same values and for a lower backup within the threshold', () => {
+    const oats = item({ caloriesPerServing: 150, proteinPerServing: 5, carbsPerServing: 27, fatPerServing: 3 });
+    expect(backupDiffers(oats, { ...oats }, 2)).toBe(false);
+    expect(backupDiffers(oats, item({ caloriesPerServing: 155, proteinPerServing: 5, carbsPerServing: 27, fatPerServing: 3 }), 1)).toBe(false);
+  });
+
+  it('flags a much lower backup too', () => {
+    expect(backupDiffers(item({ caloriesPerServing: 300 }), item({ caloriesPerServing: 150 }), 1)).toBe(true);
+  });
+
+  it('scales both by the amount used', () => {
+    // 100 vs 115 kcal is 15% at 1 serving and at 4 servings.
+    expect(backupDiffers(item({ caloriesPerServing: 100 }), item({ caloriesPerServing: 115 }), 4)).toBe(false);
+    // 10 vs 13 g protein: 3 g at 1 serving (under 5), 6 g at 2 servings.
+    expect(backupDiffers(item({ proteinPerServing: 10 }), item({ proteinPerServing: 13 }), 1)).toBe(false);
+    expect(backupDiffers(item({ proteinPerServing: 10 }), item({ proteinPerServing: 13 }), 2)).toBe(true);
+  });
+
+  it('compares the same amount across units', () => {
+    // 1 oz backup serving is 28.35 g; 2 servings of 28.35 g primary = 2 oz backup servings.
+    const primary = { servingSizeQuantity: 28.349523125, servingSizeUnit: 'g', caloriesPerServing: 100 };
+    const sameBackup = { servingSizeQuantity: 1, servingSizeUnit: 'oz', caloriesPerServing: 100 };
+    expect(backupDiffers(primary, sameBackup, 2)).toBe(false);
+    // A 2 oz serving with the same calories per serving has half the calories per gram.
+    const halfBackup = { servingSizeQuantity: 2, servingSizeUnit: 'oz', caloriesPerServing: 100 };
+    expect(backupDiffers(primary, halfBackup, 2)).toBe(true);
+  });
+
+  it('is false when nothing is used', () => {
+    expect(backupDiffers(item({ caloriesPerServing: 150 }), item({ caloriesPerServing: 300 }), 0)).toBe(false);
+    expect(backupDiffers(item({ caloriesPerServing: 150 }), item({ caloriesPerServing: 300 }), null)).toBe(false);
   });
 });
