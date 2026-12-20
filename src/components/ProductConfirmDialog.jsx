@@ -56,9 +56,9 @@ function ProductConfirmBody({ product, onConfirm, onCancel }) {
   const check = caloriesMismatch({ calories, protein, carbs, fat });
   const showImage = isHttpsUrl(product.imageUrl) && !imageFailed;
   const per100Unit = product.servingSizeUnit === 'ml' ? 'ml' : 'g';
-  const perLine = product.perServingSource === '100g'
-    ? `Values are per 100 ${per100Unit}, because the product lists no serving size.`
-    : 'Values are per serving.';
+  let perLine = 'Values are per serving.';
+  if (product.perServingSource === '100g') perLine = `Values are per 100 ${per100Unit}, because the product lists no serving size.`;
+  else if (product.perServingSource === null) perLine = 'The product lists no nutrition values.';
 
   const handleConfirm = () => {
     onConfirm({
