@@ -13,6 +13,8 @@ function ShoppingList({ user, onLogout }) {
   const [loading, setLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [checked, setChecked] = useState(() => new Set());
+  // Line key -> backup id, for this visit only: never saved.
+  const [swaps, setSwaps] = useState({});
 
   useEffect(() => {
     (async () => {
@@ -26,7 +28,7 @@ function ShoppingList({ user, onLogout }) {
     })();
   }, [toast]);
 
-  const groups = useMemo(() => buildList(meals, selectedIds), [meals, selectedIds]);
+  const groups = useMemo(() => buildList(meals, selectedIds, swaps), [meals, selectedIds, swaps]);
   const grandTotal = groups.reduce((sum, g) => sum + g.cost, 0);
   const itemCount = groups.reduce((sum, g) => sum + g.rows.length, 0);
 
@@ -48,6 +50,15 @@ function ShoppingList({ user, onLogout }) {
     });
   };
 
+  const chooseBackup = (key, backupId) => {
+    setSwaps((current) => {
+      const next = { ...current };
+      if (backupId) next[key] = backupId;
+      else delete next[key];
+      return next;
+    });
+  };
+
   const handleExport = () => {
     if (itemCount === 0) {
       toast.error('Select at least one meal first.');
@@ -58,7 +69,7 @@ function ShoppingList({ user, onLogout }) {
       lines.push(`## ${group.store}`);
       for (const row of group.rows) {
         const note = row.convertedWithDensity ? ' (converted using density)' : '';
-        lines.push(`- ${row.name}${row.totals ? ` — ${row.totals}${note}` : ''}${row.cost > 0 ? ` ($${row.cost.toFixed(2)})` : ''}`);
+        lines.push(`- ${row.name}${row.swappedFrom ? ` (swapped from ${row.swappedFrom})` : ''}${row.totals ? ` — ${row.totals}${note}` : ''}${row.cost > 0 ? ` ($${row.cost.toFixed(2)})` : ''}`);
       }
       lines.push('');
     }
@@ -119,14 +130,14 @@ function ShoppingList({ user, onLogout }) {
                   </button>
                 </div>
 
-                {groups.map((group) => (
+                {groups.map((group, groupIndex) => (
                   <section className="form-section" key={group.store}>
                     <div className="section-header">
                       <h3>{group.store}</h3>
                       {group.cost > 0 && <span className="store-cost">${group.cost.toFixed(2)}</span>}
                     </div>
                     <ul className="shopping-items">
-                      {group.rows.map((row) => (
+                      {group.rows.map((row, rowIndex) => (
                         <li key={row.key} className={checked.has(row.key) ? 'shopping-item checked' : 'shopping-item'}>
                           <label className="picker-item">
                             <input
@@ -136,6 +147,9 @@ function ShoppingList({ user, onLogout }) {
                             />
                             <span className="picker-name">
                               {row.name}
+                              {row.swappedFrom && (
+                                <span className="swap-note"> · swapped from {row.swappedFrom}</span>
+                              )}
                               {row.totals && <span className="shopping-qty"> — {row.totals}</span>}
                               {row.totals && row.convertedWithDensity && (
                                 <span className="density-note"> · converted using density</span>
@@ -146,6 +160,23 @@ function ShoppingList({ user, onLogout }) {
                               for {row.meals.join(', ')}
                             </span>
                           </label>
+                          {row.backups.length > 0 && (
+                            <span className="buy-instead">
+                              <label htmlFor={`buy-instead-${groupIndex}-${rowIndex}`}>Buy instead</label>
+                              <select
+                                id={`buy-instead-${groupIndex}-${rowIndex}`}
+                                value={row.swappedTo ?? ''}
+                                onChange={(e) => chooseBackup(row.key, e.target.value)}
+                              >
+                                <option value="">Primary: {row.primaryName}</option>
+                                {row.backups.map((backup) => (
+                                  <option key={backup.id} value={backup.id}>
+                                    {(typeof backup.name === 'string' && backup.name.trim()) || row.primaryName}
+                                  </option>
+                                ))}
+                              </select>
+                            </span>
+                          )}
                           {row.productUrl && (
                             <a href={row.productUrl} target="_blank" rel="noopener noreferrer" className="product-link">
                               Open
