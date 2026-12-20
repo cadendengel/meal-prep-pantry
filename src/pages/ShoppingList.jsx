@@ -39,11 +39,11 @@ function ShoppingList({ user, onLogout }) {
     });
   };
 
-  const toggleChecked = (name) => {
+  const toggleChecked = (key) => {
     setChecked((current) => {
       const next = new Set(current);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   };
@@ -127,12 +127,12 @@ function ShoppingList({ user, onLogout }) {
                     </div>
                     <ul className="shopping-items">
                       {group.rows.map((row) => (
-                        <li key={row.name} className={checked.has(row.name) ? 'shopping-item checked' : 'shopping-item'}>
+                        <li key={row.key} className={checked.has(row.key) ? 'shopping-item checked' : 'shopping-item'}>
                           <label className="picker-item">
                             <input
                               type="checkbox"
-                              checked={checked.has(row.name)}
-                              onChange={() => toggleChecked(row.name)}
+                              checked={checked.has(row.key)}
+                              onChange={() => toggleChecked(row.key)}
                             />
                             <span className="picker-name">
                               {row.name}

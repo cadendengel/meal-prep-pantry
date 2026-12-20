@@ -98,3 +98,99 @@ describe('buildList: old meals (no itemId)', () => {
     expect(buildList([{ id: 'a', name: 'Empty' }], new Set(['a']))).toEqual([]);
   });
 });
+
+const OATS = {
+  name: 'Oats', servingSizeQuantity: 40, servingSizeUnit: 'g', servingsPerContainer: 10, price: 4,
+  productUrl: 'https://www.heb.com/oats',
+};
+const OATS_B = {
+  id: 'B1', name: 'Oats B', servingSizeQuantity: 40, servingSizeUnit: 'g', servingsPerContainer: 10,
+  price: 3, productUrl: 'https://www.kroger.com/oats-b',
+};
+const OATS_C = {
+  id: 'B2', name: 'Oats C', servingSizeQuantity: 1, servingSizeUnit: 'oz', servingsPerContainer: 20,
+  price: 5, productUrl: '',
+};
+
+function oatsMeals(backupsA = [OATS_B], backupsB = [OATS_B]) {
+  return [
+    meal('a', [ing({ ...OATS, itemId: 'I1', servingsUsed: 2, backups: backupsA })]),
+    meal('b', [ing({ ...OATS, itemId: 'I1', servingsUsed: 1, backups: backupsB })]),
+  ];
+}
+
+describe('buildList: lines follow the primary item', () => {
+  it('combines rows of one item across meals into one line', () => {
+    const rows = allRows(buildList(oatsMeals(), new Set(['a', 'b'])));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      key: 'item:I1', name: 'Oats', primaryName: 'Oats', totals: '120 g', store: 'HEB',
+      meals: ['Meal a', 'Meal b'], swappedFrom: null, swappedTo: null,
+    });
+    expect(rows[0].cost).toBeCloseTo(1.2);
+  });
+
+  it('combines rows of one item even when their names differ', () => {
+    const rows = allRows(buildList([
+      meal('a', [ing({ name: 'Oats', itemId: 'I1' })]),
+      meal('b', [ing({ name: 'Rolled oats', itemId: 'I1' })]),
+    ], new Set(['a', 'b'])));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].name).toBe('Oats');
+  });
+
+  it('keeps a linked and an unlinked row with one name apart', () => {
+    const rows = allRows(buildList([
+      meal('a', [ing({ name: 'Rice', itemId: 'R1', backups: [] })]),
+      meal('b', [ing({ name: 'Rice', backups: [] })]),
+    ], new Set(['a', 'b'])));
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.name)).toEqual(['Rice', 'Rice']);
+    expect(new Set(rows.map((r) => r.key))).toEqual(new Set(['item:R1', 'name:rice']));
+  });
+
+  it('keeps different items with one name apart', () => {
+    const rows = allRows(buildList([
+      meal('a', [ing({ name: 'Rice', itemId: 'R1' })]),
+      meal('b', [ing({ name: 'Rice', itemId: 'R2' })]),
+    ], new Set(['a', 'b'])));
+    expect(rows).toHaveLength(2);
+  });
+
+  it('groups a row whose item was deleted by its itemId', () => {
+    const rows = allRows(buildList([
+      meal('a', [ing({ name: 'Gone', itemId: 'G1', itemMissing: true })]),
+      meal('b', [ing({ name: 'Gone', itemId: 'G1', itemMissing: true })]),
+    ], new Set(['a', 'b'])));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].key).toBe('item:G1');
+  });
+
+  it('treats an empty or non-string itemId as unlinked', () => {
+    const rows = allRows(buildList([
+      meal('a', [ing({ name: 'Salt', itemId: '' }), ing({ name: 'salt', itemId: 7 })]),
+    ], new Set(['a'])));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].key).toBe('name:salt');
+  });
+
+  it('unions backups across rows in order of first appearance, without repeats', () => {
+    const [row] = allRows(buildList(oatsMeals([OATS_B], [OATS_C, OATS_B]), new Set(['a', 'b'])));
+    expect(row.backups.map((b) => b.id)).toEqual(['B1', 'B2']);
+  });
+
+  it('ignores missing, null or malformed backups', () => {
+    const rows = allRows(buildList([meal('a', [
+      ing({ name: 'A' }),
+      ing({ name: 'B', backups: null }),
+      ing({ name: 'C', backups: 'B1' }),
+      ing({ name: 'D', itemId: 'D1', backups: [null, { name: 'no id' }, { id: '' }, { id: 5 }, OATS_B] }),
+    ])], new Set(['a'])));
+    expect(rows.map((r) => r.backups.map((b) => b.id))).toEqual([[], [], [], ['B1']]);
+  });
+
+  it('skips a row that is not an object', () => {
+    const rows = allRows(buildList([meal('a', [null, ing({ name: 'Ok' })])], new Set(['a'])));
+    expect(rows.map((r) => r.name)).toEqual(['Ok']);
+  });
+});
