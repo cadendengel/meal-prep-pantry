@@ -145,7 +145,8 @@ test.describe('pantry', () => {
     await expect(page.getByRole('heading', { name: PANTRY_ITEM.name })).toBeVisible();
 
     await page.getByRole('button', { name: 'Delete' }).click();
-    await page.getByRole('button', { name: 'Delete', exact: true }).last().click();
+    // The dialog opens once the meals using the item are loaded.
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(page.getByText('Nothing saved yet')).toBeVisible();
   });
 
