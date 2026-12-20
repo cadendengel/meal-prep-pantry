@@ -1133,6 +1133,15 @@ body {
   color: #555;
 }
 
+.product-confirm-label-scan {
+  margin: 0 0 0.75rem;
+}
+
+.product-confirm-scanning {
+  font-weight: 600;
+  color: #667eea;
+}
+
 .product-confirm-warning {
   color: #c0392b;
   font-weight: 600;

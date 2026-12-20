@@ -1,8 +1,11 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalFocus } from '../hooks/useModalFocus.js';
 import { listUnits, knownUnit } from '../utils/units.js';
 import { caloriesMismatch } from '../utils/macroCheck.js';
+import { parseNutritionLabel, hasValidNutritionData } from '../utils/nutritionParser.js';
+import { recognizeLabelText, LABEL_UNREADABLE_MESSAGE } from '../utils/labelOcr.js';
+import { useToast } from './Toast.jsx';
 import { INGREDIENT_NAME_MAX_LENGTH, INGREDIENT_BRAND_MAX_LENGTH } from '../../lib/fieldLimits.js';
 
 const DEFAULT_SOURCE = 'Open Food Facts';
@@ -50,15 +53,77 @@ function ProductConfirmBody({ product, onConfirm, onCancel }) {
   const [carbs, setCarbs] = useState(toText(product.carbsPerServing));
   const [fat, setFat] = useState(toText(product.fatPerServing));
   const [imageFailed, setImageFailed] = useState(false);
+  // Not shown in the dialog: a label photo may supply it, and it is handed on.
+  const [servingsPerContainer, setServingsPerContainer] = useState(product.servingsPerContainer ?? null);
+  const [scanning, setScanning] = useState(false);
+  const [scanProgress, setScanProgress] = useState(0);
+  const [labelUsed, setLabelUsed] = useState(false);
+  const nameRef = useRef(null);
+  const toast = useToast();
 
-  useModalFocus({ open: true, containerRef: dialogRef, onClose: onCancel });
+  // A scan outlives Cancel or Escape. Set in the effect's setup for StrictMode,
+  // as in IngredientRow.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  // The scan control sits above the fields, so focus Name explicitly.
+  useModalFocus({ open: true, containerRef: dialogRef, initialFocusRef: nameRef, onClose: onCancel });
+
+  // Decided from the looked-up product, not from what is typed, and without
+  // relying on any hasNutrition flag from the lookup.
+  const noNutrition = ['caloriesPerServing', 'proteinPerServing', 'carbsPerServing', 'fatPerServing']
+    .every((key) => product[key] === null || product[key] === undefined);
 
   const check = caloriesMismatch({ calories, protein, carbs, fat });
   const showImage = isHttpsUrl(product.imageUrl) && !imageFailed;
   const per100Unit = product.servingSizeUnit === 'ml' ? 'ml' : 'g';
-  const perLine = product.perServingSource === '100g'
-    ? `Values are per 100 ${per100Unit}, because the product lists no serving size.`
-    : 'Values are per serving.';
+  let perLine;
+  if (labelUsed) perLine = 'Values are per serving.';
+  // A product with no nutriments comes back as "per 100 g", which says
+  // nothing true about empty fields: the no-nutrition message replaces it.
+  else if (noNutrition) perLine = 'No nutrition facts in the product databases for this item.';
+  else if (product.perServingSource === '100g') {
+    perLine = `Values are per 100 ${per100Unit}, because the product lists no serving size.`;
+  } else perLine = 'Values are per serving.';
+
+  const handleLabelScan = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setScanning(true);
+    setScanProgress(0);
+    try {
+      const text = await recognizeLabelText(file, {
+        onProgress: (percent) => { if (mountedRef.current) setScanProgress(percent); },
+      });
+      // Cancelled while the scan ran: the result goes nowhere.
+      if (!mountedRef.current) return;
+      const parsed = parseNutritionLabel(text);
+      if (!hasValidNutritionData(parsed)) {
+        toast.error(LABEL_UNREADABLE_MESSAGE);
+        return;
+      }
+      // Only the values the label gave replace what is there.
+      if (parsed.servingSizeQuantity !== null) setServingSizeQuantity(String(parsed.servingSizeQuantity));
+      if (parsed.servingSizeUnit) setServingSizeUnit(knownUnit(parsed.servingSizeUnit));
+      if (parsed.calories !== null) setCalories(String(parsed.calories));
+      if (parsed.protein !== null) setProtein(String(parsed.protein));
+      if (parsed.carbs !== null) setCarbs(String(parsed.carbs));
+      if (parsed.fat !== null) setFat(String(parsed.fat));
+      if (parsed.servingsPerContainer !== null) setServingsPerContainer(parsed.servingsPerContainer);
+      setLabelUsed(true);
+    } catch (error) {
+      if (mountedRef.current) toast.error(error.message);
+    } finally {
+      if (mountedRef.current) {
+        setScanning(false);
+        setScanProgress(0);
+      }
+      event.target.value = '';
+    }
+  };
 
   const handleConfirm = () => {
     onConfirm({
@@ -72,6 +137,8 @@ function ProductConfirmBody({ product, onConfirm, onCancel }) {
       proteinPerServing: parseNumber(protein),
       carbsPerServing: parseNumber(carbs),
       fatPerServing: parseNumber(fat),
+      servingsPerContainer,
+      perServingSource: labelUsed ? 'serving' : product.perServingSource,
     });
   };
 
@@ -98,13 +165,34 @@ function ProductConfirmBody({ product, onConfirm, onCancel }) {
           <img className="product-confirm-image" src={product.imageUrl} alt={toText(name) || toText(product.name)}
             onError={() => setImageFailed(true)} />
         )}
-        <p className="product-confirm-meta">Source: {product.sourceLabel || DEFAULT_SOURCE}</p>
+        <p className="product-confirm-meta">
+          Source: {product.sourceLabel || DEFAULT_SOURCE}{labelUsed ? ' + label photo' : ''}
+        </p>
         <p className="product-confirm-meta">{perLine}</p>
+
+        <div className="product-confirm-label-scan">
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            id={fieldId('label')}
+            className="visually-hidden"
+            onChange={handleLabelScan}
+            disabled={scanning}
+          />
+          {scanning ? (
+            <span className="product-confirm-scanning" aria-live="polite">Reading label... {scanProgress}%</span>
+          ) : (
+            <label htmlFor={fieldId('label')} className={`btn ${noNutrition ? 'btn-primary' : 'btn-secondary'} btn-sm`}>
+              Scan the nutrition label
+            </label>
+          )}
+        </div>
 
         <div className="product-confirm-grid">
           <div className="form-group">
             <label htmlFor={fieldId('name')}>Name</label>
-            <input id={fieldId('name')} type="text" value={name} maxLength={INGREDIENT_NAME_MAX_LENGTH}
+            <input id={fieldId('name')} ref={nameRef} type="text" value={name} maxLength={INGREDIENT_NAME_MAX_LENGTH}
               onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="form-group">
