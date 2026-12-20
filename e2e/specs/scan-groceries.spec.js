@@ -1,57 +1,73 @@
 import {
-  test, expect, fillAndSettle, productDialog, seedPantryItem, OFF_PRODUCT,
+  test, expect, fillAndSettle, productDialog, seedPantryItem, stubOats, stubProduct, uniqueGtin,
 } from '../fixtures.js';
-import { sameBarcode } from '../../lib/gtin.js';
+import { hasValidCheckDigit, sameBarcode } from '../../lib/gtin.js';
 
 /**
  * /pantry/scan: look up, check and save one item after another, and ask
  * before duplicating a barcode that is already on a saved item.
  *
- * Codes (check digits valid): 9999999999994 is the fixture's default stub,
- * 7777777777772 a second product, 036000291452 a UPC-A whose 13-digit form
- * is 0036000291452.
+ * Lookups go through the server, which caches every answer for the whole
+ * run, so each test programs the server's product stub under its own fresh
+ * codes (uniqueGtin). A soup code is a 12-digit UPC-A whose 13-digit form
+ * starts with 0, to exercise the UPC-A to EAN-13 match.
  */
 
-const OATS = '9999999999994';
-const MUESLI = '7777777777772';
-const SOUP_UPC = '036000291452';
-const SOUP_EAN = '0036000291452';
-
-const MUESLI_PRODUCT = {
-  status: 1,
-  product: {
-    code: MUESLI,
-    product_name: 'E2E Scan Muesli',
-    brands: 'Mueslico',
-    serving_size: '50 g',
-    nutriments: {
-      'energy-kcal_serving': 190, proteins_serving: 6, carbohydrates_serving: 33, fat_serving: 4,
+/**
+ * Program a muesli product under a fresh code.
+ *
+ * @param {import('@playwright/test').APIRequestContext} api - Request context
+ * @returns {Promise<string>} The 13-digit code to type
+ */
+async function stubMuesli(api) {
+  const code = uniqueGtin();
+  await stubProduct(api, 'off', code, {
+    body: {
+      status: 1,
+      product: {
+        code,
+        product_name: 'E2E Scan Muesli',
+        brands: 'Mueslico',
+        serving_size: '50 g',
+        nutriments: {
+          'energy-kcal_serving': 190, proteins_serving: 6, carbohydrates_serving: 33, fat_serving: 4,
+        },
+      },
     },
-  },
-};
-
-const SOUP_PRODUCT = {
-  status: 1,
-  product: {
-    code: SOUP_EAN,
-    product_name: 'E2E Scan Soup',
-    brands: 'Soupco',
-    serving_size: '120 g',
-    nutriments: {
-      'energy-kcal_serving': 90, proteins_serving: 2, carbohydrates_serving: 17, fat_serving: 1,
-    },
-  },
-};
-
-/** Answer each Open Food Facts request by the code in its URL. */
-async function stubProducts(page) {
-  await page.route('**/world.openfoodfacts.org/**', (route) => {
-    const url = route.request().url();
-    if (url.includes(MUESLI)) return route.fulfill({ json: MUESLI_PRODUCT });
-    if (url.includes(SOUP_EAN)) return route.fulfill({ json: SOUP_PRODUCT });
-    if (url.includes(OATS.slice(1)) || url.includes(OATS)) return route.fulfill({ json: OFF_PRODUCT });
-    return route.fulfill({ json: { status: 0 } });
   });
+  return code;
+}
+
+/**
+ * Program a soup product under a fresh UPC-A, which Open Food Facts knows by
+ * its 13-digit form.
+ *
+ * @param {import('@playwright/test').APIRequestContext} api - Request context
+ * @returns {Promise<{upc: string, ean: string}>} The 12-digit code to type and its 13-digit form
+ */
+async function stubSoup(api) {
+  // Digits 1 to 11 of a fresh 13-digit code stay unique per test and worker.
+  const body = uniqueGtin().slice(1, 12);
+  let upc = null;
+  for (let digit = 0; digit <= 9 && upc === null; digit += 1) {
+    if (hasValidCheckDigit(body + digit)) upc = body + digit;
+  }
+  const ean = `0${upc}`;
+  await stubProduct(api, 'off', ean, {
+    body: {
+      status: 1,
+      product: {
+        code: ean,
+        product_name: 'E2E Scan Soup',
+        brands: 'Soupco',
+        serving_size: '120 g',
+        nutriments: {
+          'energy-kcal_serving': 90, proteins_serving: 2, carbohydrates_serving: 17, fat_serving: 1,
+        },
+      },
+    },
+  });
+  return { upc, ean };
 }
 
 async function lookUp(page, code) {
@@ -66,11 +82,11 @@ async function listIngredients(api, token) {
   return (await response.json()).ingredients;
 }
 
-async function seedSoup(api, token) {
+async function seedSoup(api, token, ean) {
   return seedPantryItem(api, token, {
     name: 'E2E Scan Soup',
     brand: 'Soupco',
-    barcode: SOUP_EAN,
+    barcode: ean,
     packageSize: '10.75 oz',
     caloriesPerServing: 80,
     price: 4.99,
@@ -80,10 +96,6 @@ async function seedSoup(api, token) {
 }
 
 test.describe('Scan groceries', () => {
-  test.beforeEach(async ({ signedInPage: page }) => {
-    await stubProducts(page);
-  });
-
   test('is reached from Items and shows the empty state', async ({ signedInPage: page }) => {
     await page.goto('/items');
     await page.getByRole('button', { name: 'Scan groceries' }).click();
@@ -94,9 +106,11 @@ test.describe('Scan groceries', () => {
   });
 
   test('saves two different codes in a row', async ({ signedInPage: page, api, account }) => {
+    const oats = await stubOats(api);
+    const muesli = await stubMuesli(api);
     await page.goto('/pantry/scan');
 
-    await lookUp(page, OATS);
+    await lookUp(page, oats);
     let dialog = productDialog(page);
     await expect(dialog.getByLabel('Name')).toHaveValue('E2E Stub Oats');
     await dialog.getByRole('button', { name: 'Save to pantry' }).click();
@@ -106,7 +120,7 @@ test.describe('Scan groceries', () => {
     await expect(page.getByLabel('Barcode')).toHaveValue('');
     await expect(page.getByLabel('Barcode')).toBeFocused();
 
-    await lookUp(page, MUESLI);
+    await lookUp(page, muesli);
     dialog = productDialog(page);
     await expect(dialog.getByLabel('Name')).toHaveValue('E2E Scan Muesli');
     await dialog.getByRole('button', { name: 'Save to pantry' }).click();
@@ -121,17 +135,18 @@ test.describe('Scan groceries', () => {
 
     const saved = await listIngredients(api, account.token);
     expect(saved.map((i) => i.name).sort()).toEqual(['E2E Scan Muesli', 'E2E Stub Oats']);
-    expect(saved.find((i) => i.name === 'E2E Stub Oats').barcode).toBe('09999999999994');
+    expect(saved.find((i) => i.name === 'E2E Stub Oats').barcode).toBe(`0${oats}`);
 
     await page.goto('/items');
     await expect(page.locator('.meal-card')).toHaveCount(2);
   });
 
   test('asks Already in your pantry for a code saved in its 13-digit form', async ({ signedInPage: page, api, account }) => {
-    await seedSoup(api, account.token);
+    const soup = await stubSoup(api);
+    await seedSoup(api, account.token, soup.ean);
     await page.goto('/pantry/scan');
 
-    await lookUp(page, SOUP_UPC);
+    await lookUp(page, soup.upc);
     const prompt = page.getByRole('alertdialog', { name: 'Already in your pantry' });
     await expect(prompt).toBeVisible();
     await expect(prompt).toContainText('"E2E Scan Soup" (10.75 oz) is already saved with this barcode.');
@@ -148,10 +163,11 @@ test.describe('Scan groceries', () => {
   });
 
   test('Update keeps the seeded price and changes calories', async ({ signedInPage: page, api, account }) => {
-    const seeded = await seedSoup(api, account.token);
+    const soup = await stubSoup(api);
+    const seeded = await seedSoup(api, account.token, soup.ean);
     await page.goto('/pantry/scan');
 
-    await lookUp(page, SOUP_UPC);
+    await lookUp(page, soup.upc);
     await page.getByRole('button', { name: 'Update E2E Scan Soup' }).click();
     const dialog = productDialog(page);
     await expect(dialog.getByLabel('Calories')).toHaveValue('90');
@@ -163,7 +179,7 @@ test.describe('Scan groceries', () => {
     await expect(page.locator('.toast-success')).toContainText('Saved E2E Scan Soup.');
     await expect(page.getByText('Added this session (1)')).toBeVisible();
 
-    const items = (await listIngredients(api, account.token)).filter((i) => sameBarcode(i.barcode, SOUP_UPC));
+    const items = (await listIngredients(api, account.token)).filter((i) => sameBarcode(i.barcode, soup.upc));
     expect(items).toHaveLength(1);
     expect(items[0].id).toBe(seeded.id);
     expect(items[0].price).toBe(4.99);
@@ -174,10 +190,11 @@ test.describe('Scan groceries', () => {
   });
 
   test('Add as a new size leaves two items with that barcode', async ({ signedInPage: page, api, account }) => {
-    await seedSoup(api, account.token);
+    const soup = await stubSoup(api);
+    await seedSoup(api, account.token, soup.ean);
     await page.goto('/pantry/scan');
 
-    await lookUp(page, SOUP_UPC);
+    await lookUp(page, soup.upc);
     await page.getByRole('button', { name: 'Add as a new size' }).click();
     const dialog = productDialog(page);
     await dialog.getByLabel('Package size').fill('22.6 oz');
@@ -185,14 +202,14 @@ test.describe('Scan groceries', () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Added this session (1)')).toBeVisible();
 
-    const items = (await listIngredients(api, account.token)).filter((i) => sameBarcode(i.barcode, SOUP_UPC));
+    const items = (await listIngredients(api, account.token)).filter((i) => sameBarcode(i.barcode, soup.upc));
     expect(items).toHaveLength(2);
     expect(items.map((i) => i.packageSize).sort()).toEqual(['10.75 oz', '22.6 oz']);
   });
 
   test('offers Add by hand for an unknown code', async ({ signedInPage: page, api, account }) => {
-    // Valid check digit, answered with status 0 by the stub.
-    const unknown = '4006381333931';
+    // Valid check digit, never programmed in the stub, which answers not found.
+    const unknown = uniqueGtin();
     await page.goto('/pantry/scan');
 
     await lookUp(page, unknown);
@@ -207,30 +224,33 @@ test.describe('Scan groceries', () => {
 
     const items = await listIngredients(api, account.token);
     expect(items).toHaveLength(1);
-    expect(items[0].barcode).toBe('04006381333931');
+    expect(items[0].barcode).toBe(`0${unknown}`);
   });
 
   test('old items with a 12-digit, junk or missing barcode do not break the page', async ({ signedInPage: page, api, account }) => {
-    await seedPantryItem(api, account.token, { name: 'Old twelve', barcode: SOUP_UPC });
+    const soup = await stubSoup(api);
+    const muesli = await stubMuesli(api);
+    await seedPantryItem(api, account.token, { name: 'Old twelve', barcode: soup.upc });
     await seedPantryItem(api, account.token, { name: 'Old junk', barcode: '123' });
     await seedPantryItem(api, account.token, { name: 'Old none', barcode: '' });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/pantry/scan');
 
-    await lookUp(page, MUESLI);
+    await lookUp(page, muesli);
     await expect(productDialog(page)).toBeVisible();
     await productDialog(page).getByRole('button', { name: 'Cancel' }).click();
 
-    await lookUp(page, SOUP_UPC);
+    await lookUp(page, soup.upc);
     await expect(page.getByRole('alertdialog', { name: 'Already in your pantry' })).toContainText('Old twelve');
     expect(errors).toEqual([]);
   });
 
-  test('fits a 390 px screen', async ({ signedInPage: page }) => {
+  test('fits a 390 px screen', async ({ signedInPage: page, api }) => {
+    const oats = await stubOats(api);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/pantry/scan');
-    await lookUp(page, OATS);
+    await lookUp(page, oats);
     const dialog = productDialog(page);
     await dialog.getByLabel('Name').fill('Rindfleischetikettierungsüberwachungsaufgabenübertragungsgesetz');
     await dialog.getByRole('button', { name: 'Save to pantry' }).click();
