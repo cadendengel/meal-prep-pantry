@@ -1,6 +1,6 @@
 import {
   test, expect, seedPantryItem, setOcrResult, getOcrCalls, uploadLabelImage, OCR_FULL_LABEL, TINY_PNG, fillAndSettle,
-  OFF_PRODUCT,
+  OFF_PRODUCT, confirmProduct, productDialog,
 } from '../fixtures.js';
 
 /**
@@ -433,7 +433,7 @@ test.describe('editing the row while a result is on its way', () => {
     await expect(page.getByLabel('Fat (g)')).toHaveValue('3');
   });
 
-  test('keeps text typed during a barcode lookup', async ({ signedInPage: page }) => {
+  test('keeps the price typed during a barcode lookup, and takes the confirmed name', async ({ signedInPage: page }) => {
     // Registered after the fixture's route, so it takes priority.
     await page.route('**/world.openfoodfacts.org/**', async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -449,9 +449,11 @@ test.describe('editing the row while a result is on its way', () => {
     await fillAndSettle(page.getByLabel('Price per container'), '3.50');
     await expect(busy).toBeVisible();
 
+    await confirmProduct(page);
     await expect(page.locator('.toast-success')).toBeVisible();
     await expect(page.getByLabel('Calories')).toHaveValue('150');
-    await expect(page.getByLabel('Ingredient 1 name')).toHaveValue('My oats');
+    // The user just confirmed the product's name in the dialog.
+    await expect(page.getByLabel('Ingredient 1 name')).toHaveValue('E2E Stub Oats');
     await expect(page.getByLabel('Price per container')).toHaveValue('3.50');
   });
 
@@ -515,12 +517,18 @@ test.describe('editing the row while a result is on its way', () => {
     await page.waitForTimeout(1000);
     // Counted once: toHaveCount(0) would retry until the toast closes and pass.
     expect(await page.locator('.toast-success').count()).toBe(0);
+    expect(await page.getByRole('dialog').count()).toBe(0);
     await expect(page.locator('.ingredient-row')).toHaveCount(0);
     expect(pageErrors).toEqual([]);
   });
 
-  test('still applies and announces the result when the row is collapsed during a barcode lookup', async ({ signedInPage: page }) => {
-    await delayOffResponse(page);
+  // The lookup lives in the row's body, so collapsing the row ends it; the
+  // product dialog needs the user, so the result is dropped rather than
+  // applied unseen.
+  test('drops the result when the row is collapsed during a barcode lookup', async ({ signedInPage: page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const hasAnswered = await delayOffResponse(page);
 
     await addIngredientRow(page);
     await fillAndSettle(page.getByLabel('Barcode'), '9999999999994');
@@ -530,8 +538,15 @@ test.describe('editing the row while a result is on its way', () => {
     await page.getByRole('button', { name: 'Collapse ingredient 1' }).click();
     await expect(page.getByRole('button', { name: 'Expand ingredient 1' })).toBeVisible();
 
-    await expect(page.locator('.toast-success')).toContainText('Found E2E Stub Oats');
+    await expect.poll(hasAnswered, { intervals: [50] }).toBe(true);
+    await page.waitForTimeout(1000);
+    // Counted once: toHaveCount(0) would retry until the toast closes and pass.
+    expect(await page.locator('.toast-success').count()).toBe(0);
+    expect(await productDialog(page).count()).toBe(0);
+
     await page.getByRole('button', { name: 'Expand ingredient 1' }).click();
-    await expect(page.getByLabel('Calories')).toHaveValue('150');
+    await expect(page.getByLabel('Calories')).toHaveValue('');
+    await expect(page.getByRole('button', { name: 'Look up' })).toBeEnabled();
+    expect(pageErrors).toEqual([]);
   });
 });

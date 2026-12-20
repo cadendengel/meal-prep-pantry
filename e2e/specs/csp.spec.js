@@ -1,6 +1,7 @@
 import {
   test, expect, uniqueEmail, uniqueClientIp, TEST_PASSWORD, fillAndSettle, OFF_PRODUCT,
-  setOcrResult, uploadLabelImage, OCR_FULL_LABEL,
+  setOcrResult, uploadLabelImage, OCR_FULL_LABEL, TINY_PNG,
+  confirmProduct,
 } from '../fixtures.js';
 import { installProductionCsp } from '../csp.js';
 
@@ -40,8 +41,27 @@ test.describe('content security policy', () => {
       await page.goto('/items');
       await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
       await page.getByRole('button', { name: 'Look up' }).click();
+      await confirmProduct(page);
       await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
       await expect(page.getByLabel('Name', { exact: false }).first()).toHaveValue('E2E Stub Oats');
+      expect(violations).toEqual([]);
+    });
+
+    await test.step('show an https product image', async () => {
+      // The product dialog shows images from Open Food Facts, UPCitemdb or a
+      // retailer, so img-src allows any https host.
+      await page.route('https://images.openfoodfacts.org/**', (route) =>
+        route.fulfill({ contentType: 'image/png', body: TINY_PNG })
+      );
+      const loaded = await page.evaluate(() => new Promise((resolve) => {
+        const img = document.createElement('img');
+        img.alt = 'CSP product image';
+        img.onload = () => resolve(img.naturalWidth > 0);
+        img.onerror = () => resolve(false);
+        img.src = 'https://images.openfoodfacts.org/images/products/999/front.png';
+        document.body.appendChild(img);
+      }));
+      expect(loaded).toBe(true);
       expect(violations).toEqual([]);
     });
 
