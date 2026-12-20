@@ -1,5 +1,5 @@
 import {
-  test, expect, fillAndSettle, productDialog, seedPantryItem, OFF_PRODUCT,
+  test, expect, fillAndSettle, productDialog, seedPantryItem, stubProduct, OFF_PRODUCT,
 } from '../fixtures.js';
 import { sameBarcode } from '../../lib/gtin.js';
 
@@ -43,15 +43,11 @@ const SOUP_PRODUCT = {
   },
 };
 
-/** Answer each Open Food Facts request by the code in its URL. */
-async function stubProducts(page) {
-  await page.route('**/world.openfoodfacts.org/**', (route) => {
-    const url = route.request().url();
-    if (url.includes(MUESLI)) return route.fulfill({ json: MUESLI_PRODUCT });
-    if (url.includes(SOUP_EAN)) return route.fulfill({ json: SOUP_PRODUCT });
-    if (url.includes(OATS.slice(1)) || url.includes(OATS)) return route.fulfill({ json: OFF_PRODUCT });
-    return route.fulfill({ json: { status: 0 } });
-  });
+/** Program the server's product stub: the lookup runs on the server, not in the browser. */
+async function stubProducts(api) {
+  await stubProduct(api, 'off', OATS, { body: OFF_PRODUCT });
+  await stubProduct(api, 'off', MUESLI, { body: MUESLI_PRODUCT });
+  await stubProduct(api, 'off', SOUP_EAN, { body: SOUP_PRODUCT });
 }
 
 async function lookUp(page, code) {
@@ -80,8 +76,8 @@ async function seedSoup(api, token) {
 }
 
 test.describe('Scan groceries', () => {
-  test.beforeEach(async ({ signedInPage: page }) => {
-    await stubProducts(page);
+  test.beforeEach(async ({ api }) => {
+    await stubProducts(api);
   });
 
   test('is reached from Items and shows the empty state', async ({ signedInPage: page }) => {

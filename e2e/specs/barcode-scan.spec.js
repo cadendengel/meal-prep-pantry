@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import {
-  test, expect, fillAndSettle, productDialog, confirmProduct, TINY_PNG,
+  test, expect, fillAndSettle, productDialog, confirmProduct, TINY_PNG, stubProduct, OFF_PRODUCT,
 } from '../fixtures.js';
 
 /**
@@ -23,7 +23,8 @@ async function scanPhoto(scope, page, files) {
 }
 
 test.describe('barcode photo', () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, api }) => {
+    await stubProduct(api, 'off', '9999999999994', { body: OFF_PRODUCT });
     await page.addInitScript(() => { delete window.BarcodeDetector; });
   });
 
@@ -43,10 +44,11 @@ test.describe('barcode photo', () => {
     await expect(page.getByRole('button', { name: 'Scan a barcode photo' })).toBeEnabled();
   });
 
-  test('reads a UPC-E photo as its 12-digit UPC-A and looks it up', async ({ signedInPage: page }) => {
+  test('reads a UPC-E photo as its 12-digit UPC-A and looks it up', async ({ signedInPage: page, api }) => {
     // UPC-E 04252614, the short code on cans and gum. The ZXing reader
     // returns it pre-expanded as 13 digits; the field gets the UPC-A.
     await page.goto('/pantry');
+    await stubProduct(api, 'off', '0042100005264', { body: { ...OFF_PRODUCT, product: { ...OFF_PRODUCT.product, code: '0042100005264' } } });
     await scanPhoto(page, page, UPCE_PHOTO);
 
     await expect(productDialog(page)).toBeVisible();
