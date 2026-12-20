@@ -1,5 +1,10 @@
 # Revision history
 
+## 2026-12-20 · FAC-509 · round 1
+**Found:** deleting an item edited after the meal's last save changed the meal's totals back to the old copy (AC-5); Duplicate of a meal linked to an item with a pre-FAC-140 unit ('cups') got 400 'Invalid unit' (AC-9 must-not).
+**Root cause:** a linked row's stored fields were refreshed only on meal save, so once the item was gone the stale copy showed; and the meals API overlaid the item's raw servingSizeUnit, which the meal validator refuses, onto resolved rows.
+**Fix:** DELETE /api/ingredients/:id now writes the item's current values into every linked row of the user's meals before deleting (lib/mealItems.js snapshotItemInRows); itemValues reads an unknown unit as 'serving', like fromPantry and buildMealIngredient.
+
 ## 2026-12-16 Â· FAC-28 Â· round 3
 **Found:** a 100-character name containing U+20BB7, and a 51-emoji name, got 400 "Name must be 100 characters or fewer" from POST /api/auth/register.
 **Root cause:** the limit checked trimmed.length, which counts UTF-16 units, so every character above U+FFFF counted twice.

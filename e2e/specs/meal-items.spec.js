@@ -200,6 +200,46 @@ test.describe('meal rows linked to items', () => {
     expect(saved.ingredients[0]).toMatchObject({ itemId: oats.id, itemMissing: true, caloriesPerServing: 150 });
   });
 
+  test('deleting an item edited after the meal was saved keeps the totals shown before (AC-5)', async ({
+    signedInPage: page, api, account,
+  }) => {
+    const granola = await seedPantryItem(api, account.token, { ...OATS, name: 'Granola', caloriesPerServing: 100 });
+    const meal = await seedMeal(api, account.token, {
+      name: 'Granola Bowl', servingsPerMeal: 1, ingredients: [linkedRow(granola)],
+    });
+
+    // The item changes after the meal's last save: the meal shows 2 x 250.
+    const edited = await api.put(`/api/ingredient?id=${granola.id}`, {
+      ...auth(account.token), data: { ...OATS, name: 'Granola', caloriesPerServing: 250 },
+    });
+    expect(edited.ok()).toBe(true);
+
+    const card = page.locator('.meal-card', { hasText: 'Granola Bowl' }).locator('.meal-macros');
+    await page.goto('/dashboard');
+    await expect(card).toContainText('500 cal');
+    await page.goto(`/meal/${meal.id}/edit`);
+    const totals = page.locator('.totals-section').first();
+    await expect(totals).toContainText('500');
+    const before = await totals.innerText();
+
+    const deleted = await api.delete(`/api/ingredient?id=${granola.id}`, auth(account.token));
+    expect(deleted.ok()).toBe(true);
+
+    await page.reload();
+    await page.getByRole('button', { name: 'Expand ingredient 1' }).click();
+    const row = page.locator('.ingredient-row');
+    await expect(row.getByText(DELETED)).toBeVisible();
+    await expect(itemValue(row, 'Calories')).toHaveText('250');
+    expect(await totals.innerText()).toBe(before);
+
+    await page.goto('/dashboard');
+    await expect(card).toContainText('500 cal');
+    const saved = await getMeal(api, account, meal.id);
+    expect(saved.ingredients[0]).toMatchObject({
+      itemId: granola.id, itemMissing: true, caloriesPerServing: 250, servingsUsed: 2,
+    });
+  });
+
   test("'Save to items' on a typed-in row creates the item and links the row (AC-6)", async ({
     signedInPage: page, api, account,
   }) => {
