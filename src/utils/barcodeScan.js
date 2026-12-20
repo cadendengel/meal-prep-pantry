@@ -208,3 +208,35 @@ export async function decodeBarcodeFromImage(source) {
   }
   return detectZxing(drawable);
 }
+
+/**
+ * Report whether the browser can open a camera. navigator.mediaDevices is
+ * missing on an http page (not a secure context) and in old browsers.
+ *
+ * @returns {boolean} True when navigator.mediaDevices.getUserMedia exists
+ */
+export function canUseCamera() {
+  return typeof navigator !== 'undefined' && Boolean(navigator)
+    && Boolean(navigator.mediaDevices)
+    && typeof navigator.mediaDevices.getUserMedia === 'function';
+}
+
+/**
+ * The message shown when the camera scanner cannot run.
+ *
+ * @param {Error|DOMException|null|undefined} error - From getUserMedia or the decoder
+ * @returns {string} A sentence that names a way to go on
+ */
+export function cameraErrorMessage(error) {
+  const name = error && error.name;
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return 'Camera access was denied. Use Scan a barcode photo, or type the number.';
+  }
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+    return 'No camera found. Use Scan a barcode photo, or type the number.';
+  }
+  if (error && error.code === 'decoder-load') {
+    return 'The barcode reader could not load. Type the number instead.';
+  }
+  return 'The camera could not start. Use Scan a barcode photo, or type the number.';
+}
