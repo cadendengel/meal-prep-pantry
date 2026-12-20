@@ -194,3 +194,67 @@ describe('buildList: lines follow the primary item', () => {
     expect(rows.map((r) => r.name)).toEqual(['Ok']);
   });
 });
+
+describe('buildList: swapping a line to a backup', () => {
+  const both = new Set(['a', 'b']);
+
+  it('uses the backup name, store, link, amount and cost', () => {
+    const groups = buildList(oatsMeals(), both, { 'item:I1': 'B1' });
+    expect(groups.map((g) => g.store)).toEqual(['Kroger']);
+    const [row] = groups[0].rows;
+    expect(row).toMatchObject({
+      key: 'item:I1', name: 'Oats B', primaryName: 'Oats', store: 'Kroger',
+      productUrl: 'https://www.kroger.com/oats-b', totals: '120 g',
+      swappedFrom: 'Oats', swappedTo: 'B1',
+    });
+    // 3 servings of a $3.00 tub of 10.
+    expect(row.cost).toBeCloseTo(0.9);
+    expect(groups[0].cost).toBeCloseTo(0.9);
+  });
+
+  it("converts the amount into the backup's serving unit", () => {
+    const [row] = allRows(buildList(oatsMeals([OATS_C], []), both, { 'item:I1': 'B2' }));
+    // 120 g is 4.233 oz; 4.233 of 20 one-ounce servings of a $5 bag.
+    expect(row.totals).toMatch(/^4\.23 oz$/);
+    expect(row.cost).toBeCloseTo((120 / 28.349523125 / 20) * 5, 5);
+    expect(row.store).toBe(UNGROUPED);
+    expect(row.productUrl).toBeNull();
+  });
+
+  it('counts the same servings when the units do not convert', () => {
+    const cups = { id: 'B3', name: 'Oat cups', servingSizeQuantity: 1, servingSizeUnit: 'cup', price: 6, servingsPerContainer: 6 };
+    const [row] = allRows(buildList(oatsMeals([cups], []), both, { 'item:I1': 'B3' }));
+    expect(row.totals).toBe('3 cup');
+    expect(row.cost).toBeCloseTo(3);
+  });
+
+  it('counts servings when the backup has no serving size or price', () => {
+    const bare = { id: 'B4', name: 'Bare' };
+    const [row] = allRows(buildList(oatsMeals([bare], []), both, { 'item:I1': 'B4' }));
+    expect(row.totals).toMatch(/^3 serving/);
+    expect(row.cost).toBe(0);
+  });
+
+  it('drops an unsafe backup link and keeps the primary name when the backup has none', () => {
+    const bad = { id: 'B5', name: '  ', productUrl: 'javascript:alert(1)', servingSizeQuantity: 40, servingSizeUnit: 'g' };
+    const [row] = allRows(buildList(oatsMeals([bad], []), both, { 'item:I1': 'B5' }));
+    expect(row.name).toBe('Oats');
+    expect(row.productUrl).toBeNull();
+    expect(row.store).toBe(UNGROUPED);
+  });
+
+  it('ignores a backup id that is not among the line\'s backups', () => {
+    const plain = buildList(oatsMeals(), both);
+    expect(buildList(oatsMeals(), both, { 'item:I1': 'NOPE' })).toEqual(plain);
+    expect(buildList(oatsMeals(), both, { 'item:OTHER': 'B1' })).toEqual(plain);
+    expect(buildList(oatsMeals(), both, null)).toEqual(plain);
+    expect(buildList(oatsMeals(), both, ['B1'])).toEqual(plain);
+  });
+
+  it('does not touch lines that are not swapped', () => {
+    const meals = [...oatsMeals(), meal('c', [ing({ name: 'Flour', servingsUsed: 2, productUrl: 'https://www.heb.com/f' })])];
+    const ids = new Set(['a', 'b', 'c']);
+    const flour = (groups) => allRows(groups).find((r) => r.name === 'Flour');
+    expect(flour(buildList(meals, ids, { 'item:I1': 'B1' }))).toEqual(flour(buildList(meals, ids)));
+  });
+});
