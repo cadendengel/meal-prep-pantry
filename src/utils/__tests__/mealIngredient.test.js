@@ -41,6 +41,10 @@ describe('blankIngredient', () => {
     expect(second.id).not.toBe(first.id);
     expect(MEAL_INGREDIENT_DEFAULTS.name).toBe('');
   });
+
+  it('is not linked to an item', () => {
+    expect(Object.hasOwn(blankIngredient(), 'itemId')).toBe(false);
+  });
 });
 
 describe('fromPantry', () => {
@@ -76,6 +80,7 @@ describe('fromPantry', () => {
       ...fields,
       id: expect.any(String),
       sourceIngredientId: 'pantry-1',
+      itemId: 'pantry-1',
       servingsUsed: null,
     });
     expect(row.id).not.toBe('pantry-1');
@@ -95,6 +100,7 @@ describe('fromPantry', () => {
     servingSizeUnit: 'serving',
     id: expect.any(String),
     sourceIngredientId: 'p1',
+    itemId: 'p1',
   };
 
   it('fills the fields an old item is missing', () => {
@@ -105,6 +111,17 @@ describe('fromPantry', () => {
     const nulls = Object.fromEntries(Object.keys(BLANK).map((field) => [field, null]));
 
     expect(fromPantry({ ...nulls, id: 'p1', name: 'Oats' })).toStrictEqual(emptied);
+  });
+
+  it('links the row to the item, with servingsUsed unset (AC-8)', () => {
+    const row = fromPantry({ id: 'I1', name: 'Oats', caloriesPerServing: 150 });
+
+    expect(row).toMatchObject({
+      itemId: 'I1',
+      sourceIngredientId: 'I1',
+      caloriesPerServing: 150,
+      servingsUsed: null,
+    });
   });
 
   it("copies a missing name as ''", () => {
