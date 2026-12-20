@@ -147,10 +147,8 @@ test.describe('saving a meal', () => {
   });
 
   test('refuses to save an unsafe product URL on a new meal, then saves an https one', async ({
-    signedInPage: page, api, account,
+    signedInPage: page,
   }) => {
-    await seedPantryItem(api, account.token);
-
     const posts = [];
     page.on('request', (r) => {
       if (r.url().includes('/api/meals') && r.method() === 'POST') posts.push(r);
@@ -159,12 +157,12 @@ test.describe('saving a meal', () => {
     await page.goto('/meal/new');
     await fillAndSettle(page.getByLabel('Meal Name'), 'Unsafe Url Meal');
     await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
-    await page.getByRole('button', { name: 'Add items' }).click();
-    await page.getByRole('checkbox').first().check();
-    await page.getByRole('button', { name: /Add 1 to meal/ }).click();
+    // A typed-in row: a row added from items is read-only and has no Product URL input.
+    await page.getByRole('button', { name: '+ Add Ingredient' }).click();
 
     // The new row opens by itself.
     const row = page.locator('.ingredient-row');
+    await fillAndSettle(page.getByLabel('Ingredient 1 name'), 'Typed Row');
     await fillAndSettle(page.getByLabel('Product URL'), 'javascript:alert(1)');
     await expect(row.locator('.field-hint-error')).toHaveText(
       'Use a full http:// or https:// address.'
