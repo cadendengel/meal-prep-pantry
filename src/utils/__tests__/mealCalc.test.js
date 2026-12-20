@@ -10,6 +10,7 @@ import {
   mealCost,
   mealTotals,
   perServing,
+  equivalentServings,
 } from '../mealCalc.js';
 
 describe('macroTotal', () => {
@@ -373,5 +374,59 @@ describe('generateId', () => {
   it('does not collide across many rapid calls', () => {
     const ids = new Set(Array.from({ length: 1000 }, generateId));
     expect(ids.size).toBe(1000);
+  });
+});
+
+describe('equivalentServings', () => {
+  it('converts grams into ounces', () => {
+    const primary = { servingSizeQuantity: 100, servingSizeUnit: 'g' };
+    const backup = { servingSizeQuantity: 1, servingSizeUnit: 'oz' };
+    expect(equivalentServings(primary, backup, 2)).toBeCloseTo(7.05, 2);
+  });
+
+  it('converts cups into grams with the primary density', () => {
+    const primary = { servingSizeQuantity: 1, servingSizeUnit: 'cup', density: 0.5 };
+    const backup = { servingSizeQuantity: 100, servingSizeUnit: 'g' };
+    expect(equivalentServings(primary, backup, 1)).toBeCloseTo(1.18, 2);
+  });
+
+  it('prefers the backup density over the primary density', () => {
+    const primary = { servingSizeQuantity: 1, servingSizeUnit: 'cup', density: 0.5 };
+    const backup = { servingSizeQuantity: 100, servingSizeUnit: 'g', density: 1 };
+    expect(equivalentServings(primary, backup, 1)).toBeCloseTo(2.366, 3);
+  });
+
+  it('divides by the backup size for the same unit, including pieces', () => {
+    expect(equivalentServings(
+      { servingSizeQuantity: 2, servingSizeUnit: 'piece' },
+      { servingSizeQuantity: 4, servingSizeUnit: 'piece' },
+      3,
+    )).toBe(1.5);
+  });
+
+  it('keeps the servings count when the units cannot convert', () => {
+    const backup = { servingSizeQuantity: 100, servingSizeUnit: 'g' };
+    expect(equivalentServings({ servingSizeQuantity: 1, servingSizeUnit: 'piece' }, backup, 3)).toBe(3);
+    expect(equivalentServings({ servingSizeQuantity: 1, servingSizeUnit: 'cup' }, backup, 2)).toBe(2);
+    expect(equivalentServings({ servingSizeQuantity: 1, servingSizeUnit: 'bogus' }, backup, 2)).toBe(2);
+  });
+
+  it('keeps the servings count when a serving size is missing or not positive', () => {
+    const sized = { servingSizeQuantity: 100, servingSizeUnit: 'g' };
+    for (const quantity of [undefined, null, 0, -5, 'abc']) {
+      const unsized = { servingSizeQuantity: quantity, servingSizeUnit: 'g' };
+      expect(equivalentServings(unsized, sized, 2)).toBe(2);
+      expect(equivalentServings(sized, unsized, 2)).toBe(2);
+    }
+    expect(equivalentServings(null, sized, 2)).toBe(2);
+    expect(equivalentServings(sized, undefined, 2)).toBe(2);
+  });
+
+  it('accepts string numbers and treats a bad servings count as 0', () => {
+    const primary = { servingSizeQuantity: '100', servingSizeUnit: 'g' };
+    const backup = { servingSizeQuantity: '50', servingSizeUnit: 'g' };
+    expect(equivalentServings(primary, backup, '2')).toBe(4);
+    expect(equivalentServings({ servingSizeUnit: 'g' }, backup, 'abc')).toBe(0);
+    expect(equivalentServings(primary, backup, undefined)).toBe(0);
   });
 });

@@ -1,7 +1,15 @@
 import { ObjectId } from 'mongodb';
-import { getMealsCollection } from '../lib/mongodb.js';
+import { getMealsCollection, getIngredientsCollection } from '../lib/mongodb.js';
 import { authenticateRequest, sendError, sendSuccess } from '../lib/auth.js';
 import { validateMealPayload, buildMealFields } from '../lib/validation.js';
+import { resolveMealIngredients } from '../lib/mealItems.js';
+
+// The user's items, with id as the _id string, for resolveMealIngredients.
+// The filter carries userId, so another user's item resolves as missing.
+async function loadItems(userId) {
+  const items = await (await getIngredientsCollection()).find({ userId }).toArray();
+  return items.map(({ _id, ...item }) => ({ ...item, id: _id.toString() }));
+}
 
 export default async function handler(req, res) {
   // The front end and the API are served from one origin, so no CORS
@@ -35,10 +43,12 @@ export default async function handler(req, res) {
       }
 
       const { _id, ...mealFields } = meal;
+      const items = await loadItems(userId);
 
       return sendSuccess(res, {
         meal: {
           ...mealFields,
+          ingredients: resolveMealIngredients(mealFields.ingredients, items),
           id: _id.toString(),
         },
       });
@@ -69,10 +79,12 @@ export default async function handler(req, res) {
       }
 
       const { _id, ...mealFields } = updated;
+      const items = await loadItems(userId);
 
       return sendSuccess(res, {
         meal: {
           ...mealFields,
+          ingredients: resolveMealIngredients(mealFields.ingredients, items),
           id: _id.toString(),
         },
       });
