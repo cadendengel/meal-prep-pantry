@@ -194,6 +194,51 @@ test.describe('settings', () => {
     await expect(page.getByLabel('Daily protein (g)')).toHaveValue('180');
   });
 
+  const targetLabels = ['Daily calories', 'Daily protein (g)', 'Daily carbs (g)', 'Daily fat (g)'];
+
+  test('loads a fresh account with no targets as empty fields, also at 390 px', async ({
+    signedInPage: page,
+  }) => {
+    for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/settings');
+      await expect(page.getByLabel('Display name')).toHaveValue('E2E User');
+      for (const label of targetLabels) {
+        await expect(page.getByLabel(label, { exact: true })).toHaveValue('');
+        await page.getByLabel(label, { exact: true }).scrollIntoViewIfNeeded();
+        await expect(page.getByLabel(label, { exact: true })).toBeInViewport({ ratio: 1 });
+      }
+      await expect(page.getByText('Loading settings...')).toHaveCount(0);
+      await expect(page.locator('.toast-error')).toHaveCount(0);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect(overflow, `the form must fit ${viewport.width} px without sideways scrolling`).toBe(0);
+    }
+  });
+
+  test('loads a profile answer with no targets object as empty fields', async ({
+    signedInPage: page,
+  }) => {
+    // Records saved by older versions may come back without targets at all.
+    await page.route('**/api/user/profile', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      const body = await response.json();
+      const { targets, ...user } = body.user;
+      expect(targets, 'the stub must remove a real targets object').toBeTruthy();
+      return route.fulfill({ response, json: { ...body, user } });
+    });
+
+    await page.goto('/settings');
+    await expect(page.getByLabel('Display name')).toHaveValue('E2E User');
+    for (const label of targetLabels) {
+      await expect(page.getByLabel(label, { exact: true })).toHaveValue('');
+    }
+    await expect(page.locator('.error-message')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save settings' })).toBeVisible();
+  });
+
   test('refuses to export when there is nothing to export', async ({ signedInPage: page }) => {
     await page.goto('/settings');
     let downloads = 0;
