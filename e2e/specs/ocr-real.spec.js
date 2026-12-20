@@ -75,7 +75,7 @@ test.describe('real OCR', () => {
     await page.getByRole('button', { name: '+ Add Ingredient' }).click();
     await expect(page.getByLabel('Serving size', { exact: true })).toBeVisible();
 
-    await page.locator('input[type="file"]').first().setInputFiles({
+    await page.locator('.upload-section input[type="file"]').first().setInputFiles({
       name: 'label.png', mimeType: 'image/png', buffer: labelPng,
     });
 
@@ -112,7 +112,7 @@ test.describe('real OCR', () => {
 
     await page.goto('/meal/new');
     await page.getByRole('button', { name: '+ Add Ingredient' }).click();
-    await page.locator('input[type="file"]').first().setInputFiles({
+    await page.locator('.upload-section input[type="file"]').first().setInputFiles({
       name: 'label.png', mimeType: 'image/png', buffer: TINY_PNG,
     });
 
