@@ -143,7 +143,7 @@ test.describe('settings', () => {
     await page.goto('/settings');
     let downloads = 0;
     page.on('download', () => { downloads += 1; });
-    for (const name of ['Export CSV', 'Export JSON', 'Export pantry CSV']) {
+    for (const name of ['Export CSV', 'Export JSON', 'Export items CSV']) {
       await page.getByRole('button', { name }).click();
       await expect(page.locator('.toast-error').last()).toContainText('There is nothing to export yet.');
       await expect(page.getByRole('button', { name })).toBeEnabled();
@@ -178,6 +178,9 @@ test.describe('settings', () => {
       expect(parsed.mealCount).toBe(0);
       expect(parsed.meals).toEqual([]);
       expect(parsed.pantryCount).toBe(2);
+      expect(parsed.itemCount).toBe(2);
+      expect(parsed.items).toHaveLength(parsed.pantry.length);
+      for (const item of parsed.items) expect(item).not.toHaveProperty('userId');
       expect(parsed.pantry.map((p) => p.name).sort()).toEqual(['Pantry Alpha', 'Pantry Beta']);
       for (const item of parsed.pantry) expect(item).not.toHaveProperty('userId');
       await expect(page.locator('.toast-success')).toContainText('Exported 0 meals and 2 pantry items.');
@@ -199,16 +202,34 @@ test.describe('settings', () => {
       await expect(page.locator('.toast-success')).toContainText('Exported 2 meals and 1 pantry item.');
     });
 
-    test('exports the pantry as CSV', async ({ signedInPage: page, api, account }) => {
+    test('exports the items as CSV', async ({ signedInPage: page, api, account }) => {
       await seedPantryItem(api, account.token, { name: 'Export Oats, rolled', price: 4.99 });
       await page.goto('/settings');
 
-      const { file, text } = await download(page, 'Export pantry CSV');
-      expect(file.suggestedFilename()).toMatch(/^pantry-\d{4}-\d{2}-\d{2}\.csv$/);
-      expect(text.split(/\r?\n/)[0]).toMatch(/^Name,Brand,Barcode/);
+      const { file, text } = await download(page, 'Export items CSV');
+      expect(file.suggestedFilename()).toMatch(/^items-\d{4}-\d{2}-\d{2}\.csv$/);
+      expect(text.split(/\r?\n/)[0]).toMatch(/^ID,Name,Brand,Barcode/);
       expect(text).toContain('"Export Oats, rolled"');
       expect(text).toContain('4.99');
-      await expect(page.locator('.toast-success')).toContainText('Exported 1 pantry item.');
+      await expect(page.locator('.toast-success')).toContainText('Exported 1 item.');
+    });
+
+    test('exports two items as items-{date}.csv with their ids first', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Item One' });
+      await seedPantryItem(api, account.token, { name: 'Item Two' });
+      await page.goto('/settings');
+
+      await expect(page.getByRole('button', { name: 'Export items CSV' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Export pantry CSV' })).toHaveCount(0);
+      const { file, text } = await download(page, 'Export items CSV');
+      const today = new Date().toISOString().slice(0, 10);
+      expect(file.suggestedFilename()).toBe(`items-${today}.csv`);
+      const lines = text.split(/\r?\n/).filter(Boolean);
+      expect(lines).toHaveLength(3);
+      for (const line of lines.slice(1)) expect(line).toMatch(/^[^,]+,Item (One|Two),/);
+      await expect(page.locator('.toast-success')).toContainText('Exported 2 items.');
     });
 
     test('points a pantry-only account at the pantry button from Export CSV', async ({
@@ -221,7 +242,7 @@ test.describe('settings', () => {
 
       await page.getByRole('button', { name: 'Export CSV' }).click();
       await expect(page.locator('.toast-error')).toContainText(
-        'You have no meals to export yet. Use Export pantry CSV for your pantry.'
+        'You have no meals to export yet. Use Export items CSV for your items.'
       );
       await expect(page.getByRole('button', { name: 'Export CSV' })).toBeEnabled();
       expect(downloads).toBe(0);
@@ -233,11 +254,11 @@ test.describe('settings', () => {
       await seedMeal(api, account.token, { name: 'Meal Without Pantry' });
       await page.goto('/settings');
 
-      await page.getByRole('button', { name: 'Export pantry CSV' }).click();
+      await page.getByRole('button', { name: 'Export items CSV' }).click();
       await expect(page.locator('.toast-error')).toContainText(
-        'Your pantry is empty, so there is nothing to export.'
+        'Your items list is empty, so there is nothing to export.'
       );
-      await expect(page.getByRole('button', { name: 'Export pantry CSV' })).toBeEnabled();
+      await expect(page.getByRole('button', { name: 'Export items CSV' })).toBeEnabled();
 
       const { text } = await download(page, 'Export CSV');
       expect(text).toContain('Meal Without Pantry');
@@ -254,7 +275,7 @@ test.describe('settings', () => {
 
       await page.getByRole('button', { name: 'Export JSON' }).click();
       await expect(page.locator('.toast-error')).toBeVisible();
-      for (const name of ['Export CSV', 'Export JSON', 'Export pantry CSV']) {
+      for (const name of ['Export CSV', 'Export JSON', 'Export items CSV']) {
         await expect(page.getByRole('button', { name })).toBeEnabled();
       }
       expect(downloads).toBe(0);
@@ -269,9 +290,9 @@ test.describe('settings', () => {
       });
       await page.goto('/settings');
 
-      const { text } = await download(page, 'Export pantry CSV');
+      const { text } = await download(page, 'Export items CSV');
       const lines = text.split(/\r?\n/).filter(Boolean);
-      expect(lines.some((line) => line.startsWith('Old Rice,'))).toBe(true);
+      expect(lines.some((line) => /^[^,]*,Old Rice,/.test(line))).toBe(true);
       expect(text).not.toContain('null');
       expect(text).not.toContain('undefined');
     });
@@ -286,7 +307,7 @@ test.describe('settings', () => {
         'Download every meal and pantry item. CSV opens in a spreadsheet (one file for meals, one for the pantry). JSON keeps the full structure of both.',
         { exact: true }
       )).toBeVisible();
-      for (const name of ['Export CSV', 'Export JSON', 'Export pantry CSV']) {
+      for (const name of ['Export CSV', 'Export JSON', 'Export items CSV']) {
         const button = page.getByRole('button', { name });
         await expect(button).toBeVisible();
         const box = await button.boundingBox();
