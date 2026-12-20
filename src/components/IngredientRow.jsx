@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { parseNutritionLabel, hasValidNutritionData, formatNutritionSummary } from '../utils/nutritionParser.js';
 import { calculateIngredientTotals } from '../utils/mealCalc.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
@@ -36,6 +37,10 @@ const MACRO_FIELDS = [
   ['fatPerServing', 'Fat (g)', '0.1'],
 ];
 
+// A value shown read-only on a linked row. An item saved by an older version
+// can lack any field, so a missing value shows as a dash.
+const shown = (value) => (value === null || value === undefined || value === '' ? '–' : value);
+
 const isMassOrVolume = (u) => dimensionOf(u) === MASS || dimensionOf(u) === VOLUME;
 const MASS_VOLUME_UNITS = listUnits().filter(isMassOrVolume);
 
@@ -66,6 +71,13 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
   }, []);
+
+  // A row linked to an item shows the item's values read-only: the meals API
+  // returns them from the item, and the item is edited on the Items page.
+  // Rows without an itemId (every meal saved before items were linked, and
+  // '+ Add Ingredient' rows) stay editable.
+  const linked = typeof ingredient.itemId === 'string' && ingredient.itemId !== '';
+  const itemMissing = linked && ingredient.itemMissing === true;
 
   // Field ids must be unique per row, so labels bind to the right input.
   const fieldId = (name) => `ing-${ingredient.id}-${name}`;
@@ -250,8 +262,8 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
       // A meal saved by an older version can hold a unit the pantry refuses.
       const created = await createPantryIngredient({ ...ingredient, servingSizeUnit: knownUnit(ingredient.servingSizeUnit) });
       toast.success(`Saved ${ingredient.name} to your pantry.`);
-      // Recorded so the next click finds this item instead of adding another.
-      if (created?.id) onUpdate(ingredient.id, (prev) => ({ ...prev, sourceIngredientId: created.id }));
+      // The row becomes linked to the item it created.
+      if (created?.id) onUpdate(ingredient.id, (prev) => ({ ...prev, sourceIngredientId: created.id, itemId: created.id }));
     } catch (error) {
       toast.error(error.message || 'Could not save to the pantry.');
     } finally {
@@ -282,7 +294,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
         servingSizeUnit: knownUnit(ingredient.servingSizeUnit),
       });
       toast.success(`Updated ${ingredient.name} in your pantry.`);
-      onUpdate(ingredient.id, (prev) => ({ ...prev, sourceIngredientId: match.id }));
+      onUpdate(ingredient.id, (prev) => ({ ...prev, sourceIngredientId: match.id, itemId: match.id }));
     } catch (error) {
       toast.error(error.message || 'Could not update the pantry item.');
     } finally {
@@ -357,18 +369,24 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
 
         <span className="ingredient-number">#{index + 1}</span>
 
-        <label className="visually-hidden" htmlFor={fieldId('name')}>
-          Ingredient {index + 1} name
-        </label>
-        <input
-          id={fieldId('name')}
-          type="text"
-          value={ingredient.name}
-          onChange={(e) => handleFieldChange('name', e.target.value)}
-          placeholder="Ingredient name"
-          className="ingredient-name-input"
-          maxLength={INGREDIENT_NAME_MAX_LENGTH}
-        />
+        {linked ? (
+          <span className="ingredient-name-text">{ingredient.name || 'Unnamed item'}</span>
+        ) : (
+          <>
+            <label className="visually-hidden" htmlFor={fieldId('name')}>
+              Ingredient {index + 1} name
+            </label>
+            <input
+              id={fieldId('name')}
+              type="text"
+              value={ingredient.name}
+              onChange={(e) => handleFieldChange('name', e.target.value)}
+              placeholder="Ingredient name"
+              className="ingredient-name-input"
+              maxLength={INGREDIENT_NAME_MAX_LENGTH}
+            />
+          </>
+        )}
 
         {!isExpanded && (
           <span className="ingredient-summary">
@@ -387,6 +405,61 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
 
       {isExpanded && (
         <div className="ingredient-details" id={`ing-details-${ingredient.id}`}>
+          {linked ? (
+            <>
+              <div className="form-group-label">
+                <h4>Item values</h4>
+              </div>
+              <p className="field-hint item-values-note">
+                {itemMissing
+                  ? 'This item was deleted. The meal keeps its last saved values.'
+                  : <>Values come from this item. Edit it on the <Link to="/pantry">Items page</Link>.</>}
+              </p>
+              <dl className="item-values">
+                <dt>Name</dt>
+                <dd>{shown(ingredient.name)}</dd>
+                {typeof ingredient.brand === 'string' && ingredient.brand.trim() !== '' && (
+                  <>
+                    <dt>Brand</dt>
+                    <dd>{ingredient.brand}</dd>
+                  </>
+                )}
+                <dt>Serving size</dt>
+                <dd>{sizeQuantity > 0 ? `${ingredient.servingSizeQuantity} ${unit}` : '–'}</dd>
+                <dt>Servings per container</dt>
+                <dd>{shown(ingredient.servingsPerContainer)}</dd>
+                {MACRO_FIELDS.map(([field, label]) => (
+                  <React.Fragment key={field}>
+                    <dt>{label}, per serving</dt>
+                    <dd>{shown(ingredient[field])}</dd>
+                  </React.Fragment>
+                ))}
+                <dt>Price per container</dt>
+                <dd>
+                  {typeof ingredient.price === 'number' && Number.isFinite(ingredient.price)
+                    ? `$${ingredient.price.toFixed(2)}`
+                    : '–'}
+                </dd>
+                {isSafeHttpUrl(ingredient.productUrl) && (
+                  <>
+                    <dt>Product</dt>
+                    <dd>
+                      <a href={ingredient.productUrl} target="_blank" rel="noopener noreferrer" className="product-link">
+                        Open<span className="visually-hidden"> {ingredient.name} product page</span>
+                      </a>
+                    </dd>
+                  </>
+                )}
+                {density !== null && (
+                  <>
+                    <dt>Weight of 1 cup (g)</dt>
+                    <dd>{cupWeight}</dd>
+                  </>
+                )}
+              </dl>
+            </>
+          ) : (
+          <>
           <div className="nutrition-label-upload">
             <div className="form-group-label">
               <h4>Fill in the nutrition facts</h4>
@@ -527,6 +600,9 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
             ))}
           </div>
 
+          </>
+          )}
+
           <div className="form-group-label">
             <h4>How much this recipe uses</h4>
           </div>
@@ -583,6 +659,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
             </div>
           </div>
 
+          {!linked && (
           <div className="form-row form-row-2">
             <div className="form-group">
               <label htmlFor={fieldId('price')}>Price per container</label>
@@ -611,6 +688,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
               )}
             </div>
           </div>
+          )}
 
           <div className="form-row form-row-1">
             <div className="form-group">
@@ -631,14 +709,16 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, defaultExpanded 
             <span>{totals.protein.toFixed(1)}g protein</span>
             <span>{totals.carbs.toFixed(1)}g carbs</span>
             <span>{totals.fat.toFixed(1)}g fat</span>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={handleSaveToPantry}
-              disabled={savingToPantry}
-            >
-              {savingToPantry ? 'Saving...' : 'Save to pantry'}
-            </button>
+            {!linked && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleSaveToPantry}
+                disabled={savingToPantry}
+              >
+                {savingToPantry ? 'Saving...' : 'Save to items'}
+              </button>
+            )}
           </div>
         </div>
       )}
