@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { isPlausibleBarcode, barcodeProblem, parseServingSize, toIngredient, lookupBarcode, FIELDS } from '../foodFacts.js';
+import { lookupProduct } from '../api.js';
+
+// lookupBarcode asks the server through api.js; the tests answer for it.
+vi.mock('../api.js', () => ({ lookupProduct: vi.fn() }));
 
 describe('isPlausibleBarcode', () => {
   it('accepts 8 to 14 digits', () => {
@@ -240,32 +244,32 @@ describe('toIngredient density', () => {
 });
 
 describe('lookupBarcode time limit', () => {
-  const MESSAGE = 'Open Food Facts did not answer within 10 seconds. Try again, or enter the values by hand.';
-  const found = { status: 1, product: { product_name: 'Oats', nutriments: {} } };
+  const MESSAGE = 'The product lookup did not answer within 20 seconds. Try again, or enter the values by hand.';
+  const found = { gtin: '09999999999994', product: { name: 'Oats' }, source: 'openfoodfacts', reason: null };
 
-  // Behaves like fetch against a server that never answers: only the signal ends it.
+  // Behaves like a request to a server that never answers: only the signal ends it.
   const untilAborted = (signal) => new Promise((resolve, reject) => {
     if (signal.aborted) reject(signal.reason);
     else signal.addEventListener('abort', () => reject(signal.reason));
   });
-  const hungFetch = (url, { signal }) => untilAborted(signal);
+  const hungLookup = (gtin, { signal }) => untilAborted(signal);
 
   beforeEach(() => {
     vi.useFakeTimers();
+    lookupProduct.mockReset();
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
   });
 
-  it('gives up after 10 seconds by default, and not before', async () => {
-    vi.stubGlobal('fetch', vi.fn(hungFetch));
+  it('gives up after 20 seconds by default, and not before', async () => {
+    lookupProduct.mockImplementation(hungLookup);
     const settled = vi.fn();
     const lookup = lookupBarcode('9999999999994');
     lookup.then(settled, settled);
 
-    await vi.advanceTimersByTimeAsync(9999);
+    await vi.advanceTimersByTimeAsync(19999);
     expect(settled).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(1);
@@ -274,44 +278,28 @@ describe('lookupBarcode time limit', () => {
   });
 
   it('names the time limit it was given', async () => {
-    vi.stubGlobal('fetch', vi.fn(hungFetch));
+    lookupProduct.mockImplementation(hungLookup);
     const rejection = expect(lookupBarcode('9999999999994', { timeoutMs: 3000 }))
       .rejects.toThrow('did not answer within 3 seconds.');
     await vi.advanceTimersByTimeAsync(3000);
     await rejection;
   });
 
-  it('also gives up when the body never arrives', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url, { signal }) => ({
-      ok: true, status: 200, json: () => untilAborted(signal),
-    })));
-    const rejection = expect(lookupBarcode('9999999999994')).rejects.toThrow(MESSAGE);
-    await vi.advanceTimersByTimeAsync(10000);
-    await rejection;
-  });
-
-  it('returns the ingredient and leaves no timer behind when answered in time', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => found })));
+  it('returns the product and leaves no timer behind when answered in time', async () => {
+    lookupProduct.mockResolvedValue(found);
     await expect(lookupBarcode('9999999999994')).resolves.toMatchObject({ name: 'Oats' });
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('keeps the 404, error status and network failure results, with no timer behind', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404 })));
-    await expect(lookupBarcode('9999999999994')).resolves.toBeNull();
-
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })));
-    await expect(lookupBarcode('9999999999994')).rejects.toThrow('Open Food Facts returned 503.');
-
-    const failure = new TypeError('Failed to fetch');
-    vi.stubGlobal('fetch', vi.fn(async () => { throw failure; }));
+  it('passes a server error through, with no timer behind', async () => {
+    const failure = new Error('Internal server error');
+    lookupProduct.mockRejectedValue(failure);
     await expect(lookupBarcode('9999999999994')).rejects.toBe(failure);
-
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it('passes a caller abort through as an AbortError', async () => {
-    vi.stubGlobal('fetch', vi.fn(hungFetch));
+    lookupProduct.mockImplementation(hungLookup);
     const caller = new AbortController();
     const rejection = expect(lookupBarcode('9999999999994', { signal: caller.signal }))
       .rejects.toMatchObject({ name: 'AbortError' });
@@ -321,11 +309,37 @@ describe('lookupBarcode time limit', () => {
   });
 
   it('honours a signal that was aborted before the call', async () => {
-    vi.stubGlobal('fetch', vi.fn(hungFetch));
+    lookupProduct.mockImplementation(hungLookup);
     const caller = new AbortController();
     caller.abort();
     await expect(lookupBarcode('9999999999994', { signal: caller.signal }))
       .rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('lookupBarcode answers', () => {
+  beforeEach(() => {
+    lookupProduct.mockReset();
+  });
+
+  it('says the databases could not be reached when the reason is unavailable', async () => {
+    lookupProduct.mockResolvedValue({ gtin: '09999999999994', product: null, source: null, reason: 'unavailable' });
+    await expect(lookupBarcode('9999999999994'))
+      .rejects.toThrow('The product databases could not be reached. Try again, or enter the values by hand.');
+  });
+
+  it('returns null when no source has the product', async () => {
+    lookupProduct.mockResolvedValue({ gtin: '09999999999994', product: null, source: null, reason: 'not_found' });
+    await expect(lookupBarcode('9999999999994')).resolves.toBeNull();
+  });
+
+  it('returns the product with its source label', async () => {
+    const product = {
+      name: 'Oats', brand: 'Stubbco', caloriesPerServing: 150, perServingSource: 'serving',
+      source: 'openfoodfacts', sourceLabel: 'Open Food Facts', imageUrl: '', hasNutrition: true,
+    };
+    lookupProduct.mockResolvedValue({ gtin: '09999999999994', product, source: 'openfoodfacts', reason: null });
+    await expect(lookupBarcode('9999999999994')).resolves.toEqual({ ...product, barcode: '09999999999994' });
   });
 });
 
@@ -357,44 +371,34 @@ describe('barcodeProblem', () => {
 });
 
 describe('lookupBarcode GTIN handling', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
+  const notFound = { product: null, source: null, reason: 'not_found' };
+
+  beforeEach(() => {
+    lookupProduct.mockReset();
   });
 
   it('rejects a wrong check digit without a request', async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
     await expect(lookupBarcode('9999999999993'))
       .rejects.toThrow('The check digit of 9999999999993 is wrong. Check the number on the package and try again.');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(lookupProduct).not.toHaveBeenCalled();
   });
 
-  it('asks Open Food Facts for the 13-digit EAN', async () => {
-    const fetchMock = vi.fn(async () => ({ ok: false, status: 404 }));
-    vi.stubGlobal('fetch', fetchMock);
+  it('asks the server for the GTIN-14 of 12, 13 and 14 digit codes', async () => {
+    lookupProduct.mockResolvedValue(notFound);
     await lookupBarcode('036000291452');
-    expect(fetchMock.mock.calls[0][0]).toContain('/0036000291452.json');
-  });
-
-  it('asks for all 14 digits when the GTIN-14 does not start with 0', async () => {
-    const fetchMock = vi.fn(async () => ({ ok: false, status: 404 }));
-    vi.stubGlobal('fetch', fetchMock);
+    await lookupBarcode('0036000291452');
     await lookupBarcode('10036000291459');
-    expect(fetchMock.mock.calls[0][0]).toContain('/10036000291459.json');
+    expect(lookupProduct.mock.calls.map(([gtin]) => gtin))
+      .toEqual(['00036000291452', '00036000291452', '10036000291459']);
   });
 
-  it('returns the GTIN-14 of the code it was given, whatever product.code says', async () => {
-    const answer = (product) => vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ status: 1, product }) }));
-
-    vi.stubGlobal('fetch', answer({ product_name: 'Oats', nutriments: {} }));
-    await expect(lookupBarcode('9999999999994')).resolves.toMatchObject({ barcode: '09999999999994' });
-
-    vi.stubGlobal('fetch', answer({ product_name: 'Oats', code: '1234', nutriments: {} }));
+  it('returns the GTIN-14 of the code it was given, whatever product.barcode says', async () => {
+    lookupProduct.mockResolvedValue({ product: { name: 'Oats', barcode: '1234' }, source: 'openfoodfacts', reason: null });
     await expect(lookupBarcode('9999999999994')).resolves.toMatchObject({ barcode: '09999999999994' });
   });
 
   it('names a nameless product after the code it was given', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ status: 1, product: { nutriments: {} } }) })));
+    lookupProduct.mockResolvedValue({ product: { name: '' }, source: 'openfoodfacts', reason: null });
     await expect(lookupBarcode(' 036000291452 ')).resolves.toMatchObject({ name: 'Barcode 036000291452' });
   });
 });
