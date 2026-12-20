@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
@@ -33,30 +33,42 @@ function Settings({ user, onLogout, onProfileChange }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  // Counts profile loads. Only the latest load of a mounted page may apply its
+  // answer, so a late answer (StrictMode's first mount, an older retry, or one
+  // arriving after unmount) never overwrites what the user typed.
+  const latestLoad = useRef(0);
+
   const loadProfile = useCallback(async () => {
+    latestLoad.current += 1;
+    const loadId = latestLoad.current;
     setLoading(true);
     setLoadError('');
     try {
       const profile = await getProfile();
+      if (loadId !== latestLoad.current) return;
       setName(profile.name);
       setTargets({
-        calories: profile.targets.calories ?? '',
-        protein: profile.targets.protein ?? '',
-        carbs: profile.targets.carbs ?? '',
-        fat: profile.targets.fat ?? '',
+        calories: profile.targets?.calories ?? '',
+        protein: profile.targets?.protein ?? '',
+        carbs: profile.targets?.carbs ?? '',
+        fat: profile.targets?.fat ?? '',
       });
     } catch (error) {
+      if (loadId !== latestLoad.current) return;
       // The form must not render when the current values are unknown.
       // A blank form invites the user to save empty targets over the ones
       // already stored.
       setLoadError(error.message || 'Could not load your settings.');
     } finally {
-      setLoading(false);
+      if (loadId === latestLoad.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     loadProfile();
+    return () => {
+      latestLoad.current += 1;
+    };
   }, [loadProfile]);
 
   const handleSave = async (event) => {

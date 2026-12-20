@@ -49,6 +49,61 @@ test.describe('settings', () => {
       .toContainText('50% of protein goal');
   });
 
+  test('a late first profile answer does not overwrite a typed target', async ({
+    signedInPage: page,
+  }) => {
+    // React.StrictMode mounts Settings twice in dev, so two profile GETs run.
+    // Hold the first one until after the user typed, then answer it with a
+    // different protein target.
+    let getCount = 0;
+    let releaseFirst;
+    const firstHeld = new Promise((resolve) => { releaseFirst = resolve; });
+    let firstAnswered;
+    const firstDone = new Promise((resolve) => { firstAnswered = resolve; });
+    const putBodies = [];
+
+    await page.route('**/api/user/profile', async (route) => {
+      const request = route.request();
+      if (request.method() === 'PUT') {
+        putBodies.push(JSON.parse(request.postData()));
+        return route.continue();
+      }
+      getCount += 1;
+      if (getCount > 1) return route.continue();
+      const response = await route.fetch();
+      const body = await response.json();
+      await firstHeld;
+      await route.fulfill({
+        response,
+        json: { ...body, targets: { ...body.targets, protein: 999 } },
+      });
+      firstAnswered();
+    });
+
+    await page.goto('/settings');
+    // The form appears once the latest (second) load has answered.
+    await expect(page.getByLabel('Display name')).toHaveValue('E2E User');
+    await fillAndSettle(page.getByLabel('Daily protein (g)'), '100');
+    await expect(page.getByLabel('Daily protein (g)')).toHaveValue('100');
+
+    // Now let the stale answer (protein 999) arrive, and give React time to
+    // apply it if it were going to.
+    releaseFirst();
+    await firstDone;
+    await page.evaluate(() => new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 200)));
+    }));
+    await expect(page.getByLabel('Daily protein (g)')).toHaveValue('100');
+
+    const save = page.waitForResponse(
+      (r) => r.url().includes('/api/user/profile') && r.request().method() === 'PUT'
+    );
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    expect((await save).status()).toBe(200);
+    expect(putBodies).toHaveLength(1);
+    expect(Number(putBodies[0].targets.protein), 'the typed target must reach the server').toBe(100);
+  });
+
   test('rejects a target that is not a number', async ({ signedInPage: page }) => {
     await page.goto('/settings');
     // The field is type=number, so the browser refuses letters outright.
