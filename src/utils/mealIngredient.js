@@ -4,7 +4,7 @@
 
 import { generateId } from './mealCalc.js';
 import { knownUnit } from './units.js';
-import { sameBarcode } from '../../lib/gtin.js';
+import { sameBarcode, normalizeGtin } from '../../lib/gtin.js';
 
 /**
  * Every field of a meal ingredient besides its ids, with its blank value.
@@ -67,31 +67,56 @@ export function fromPantry(item) {
 }
 
 /**
- * Find the pantry item a meal ingredient row should update.
+ * Find the pantry item a meal ingredient row should update, and why it matches.
  *
- * The item the row was copied from wins; failing that, the first item with
- * the same barcode. Never by name. Rows saved by older versions may have no
- * sourceIngredientId or barcode, or non-string ones.
+ * In order: the item the row was copied from; the first item with the same
+ * barcode (sameBarcode, so 036000291452 and 0036000291452 match); the first
+ * item with the same name, trimmed and ignoring case, unless the row and the
+ * item carry two different valid barcodes (then they are different products).
+ * Rows and items saved by older versions may lack these fields or hold
+ * non-string ones; none of that throws.
  *
- * @param {object} ingredient - Meal ingredient row
+ * @param {object} ingredient - Meal ingredient row, or the pantry form's values
  * @param {object[]} pantryItems - The user's pantry
- * @returns {object|null} The matching pantry item, or null
+ * @returns {{item: object, reason: 'source'|'barcode'|'name'}|null} The match and how it matched, or null
  */
-export function findPantryMatch(ingredient, pantryItems) {
+export function matchPantryItem(ingredient, pantryItems) {
   const items = Array.isArray(pantryItems) ? pantryItems : [];
 
   const sourceId = ingredient?.sourceIngredientId;
   if (typeof sourceId === 'string' && sourceId !== '') {
     const byId = items.find((item) => item?.id === sourceId);
-    if (byId) return byId;
+    if (byId) return { item: byId, reason: 'source' };
   }
 
   const barcode = typeof ingredient?.barcode === 'string' ? ingredient.barcode.trim() : '';
   if (barcode !== '') {
     // sameBarcode: a 14-digit row from a lookup still matches an older 12 or 13 digit item.
     const byBarcode = items.find((item) => typeof item?.barcode === 'string' && sameBarcode(item.barcode, barcode));
-    if (byBarcode) return byBarcode;
+    if (byBarcode) return { item: byBarcode, reason: 'barcode' };
+  }
+
+  const name = typeof ingredient?.name === 'string' ? ingredient.name.trim().toLowerCase() : '';
+  if (name !== '') {
+    const rowGtin = normalizeGtin(barcode);
+    const byName = items.find((item) => {
+      if (typeof item?.name !== 'string' || item.name.trim().toLowerCase() !== name) return false;
+      const itemGtin = normalizeGtin(item.barcode);
+      return !(rowGtin !== null && itemGtin !== null && rowGtin !== itemGtin);
+    });
+    if (byName) return { item: byName, reason: 'name' };
   }
 
   return null;
+}
+
+/**
+ * The pantry item a meal ingredient row should update.
+ *
+ * @param {object} ingredient - Meal ingredient row
+ * @param {object[]} pantryItems - The user's pantry
+ * @returns {object|null} The matching pantry item, or null
+ */
+export function findPantryMatch(ingredient, pantryItems) {
+  return matchPantryItem(ingredient, pantryItems)?.item ?? null;
 }
