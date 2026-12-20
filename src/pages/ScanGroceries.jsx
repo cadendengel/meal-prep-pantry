@@ -9,6 +9,12 @@ import { getPantry, createPantryIngredient, updatePantryIngredient } from '../ut
 import { knownUnit, isValidDensity } from '../utils/units.js';
 import { normalizeGtin, sameBarcode } from '../../lib/gtin.js';
 
+/** Dialog fields that Update fills from the saved item when the lookup has none. */
+const PREFILL_FIELDS = [
+  'name', 'brand', 'packageSize', 'servingSizeQuantity', 'caloriesPerServing',
+  'proteinPerServing', 'carbsPerServing', 'fatPerServing',
+];
+
 /** The product "Add by hand" opens: every value empty, the barcode filled. */
 function emptyProduct(barcode) {
   return {
@@ -88,6 +94,7 @@ function ScanGroceries({ user, onLogout }) {
   const [duplicate, setDuplicate] = useState(null);
   const [notFoundCode, setNotFoundCode] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [refocus, setRefocus] = useState(0);
 
   const loadPantry = async () => {
     const items = await getPantry();
@@ -111,7 +118,15 @@ function ScanGroceries({ user, onLogout }) {
   const chooseUpdate = () => {
     const { product, match } = duplicate;
     setDuplicate(null);
-    setPending({ product, mode: 'update', target: match });
+    // Values the lookup has no answer for show the saved item's, so saving
+    // does not blank them.
+    const prefilled = { ...product };
+    for (const field of PREFILL_FIELDS) {
+      if (prefilled[field] === null || prefilled[field] === undefined || prefilled[field] === '') {
+        prefilled[field] = match?.[field] ?? null;
+      }
+    }
+    setPending({ product: prefilled, mode: 'update', target: match });
   };
 
   const chooseNewSize = () => {
@@ -125,10 +140,15 @@ function ScanGroceries({ user, onLogout }) {
     focusBarcode();
   };
 
-  const focusBarcode = () => {
-    // After the dialog's own focus restore, which runs as it unmounts.
-    setTimeout(() => inputRef.current?.focus(), 0);
-  };
+  const focusBarcode = () => setRefocus((n) => n + 1);
+
+  // Back to the barcode field once no dialog is open and the field is enabled
+  // again; the timeout lets the dialog's own focus restore run first.
+  useEffect(() => {
+    if (refocus === 0 || saving || pending || duplicate) return undefined;
+    const timer = setTimeout(() => inputRef.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [refocus, saving, pending, duplicate]);
 
   const handleConfirm = async (edited) => {
     if (saving || !pending) return;
