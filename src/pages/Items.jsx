@@ -232,9 +232,14 @@ function Items({ user, onLogout }) {
       <main className="main-content">
         <div className="dashboard-header">
           <h2>Items</h2>
-          <button onClick={() => navigate('/dashboard')} className="btn btn-secondary">
-            Back to Meals
-          </button>
+          <div className="meal-actions">
+            <button onClick={() => navigate('/pantry/scan')} className="btn btn-primary">
+              Scan groceries
+            </button>
+            <button onClick={() => navigate('/dashboard')} className="btn btn-secondary">
+              Back to Meals
+            </button>
+          </div>
         </div>
 
         <p className="page-intro">
@@ -421,11 +426,11 @@ function Items({ user, onLogout }) {
         title="Already in your pantry"
         message={`"${duplicate?.item?.name ?? ''}" is already in your pantry (${duplicate?.reason === 'barcode' ? 'same barcode' : 'same name'}). Update it with these values, or add this as a separate item?`}
         confirmLabel={`Update ${duplicate?.item?.name ?? ''}`}
-        extraLabel="Add anyway"
+        secondaryLabel="Add anyway"
         cancelLabel="Cancel"
         tone="primary"
         onConfirm={updateMatch}
-        onExtra={addAnyway}
+        onSecondary={addAnyway}
         onCancel={cancelDuplicate}
       />
 

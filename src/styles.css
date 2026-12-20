@@ -522,6 +522,35 @@ body {
   border-color: #667eea;
 }
 
+/* A linked row's name, read-only. Long names wrap instead of widening a phone screen. */
+.ingredient-name-text {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0;
+  font-size: 1rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* A linked row's item values, shown as label and value pairs. */
+.item-values {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.item-values dt {
+  color: #666;
+  overflow-wrap: anywhere;
+}
+
+.item-values dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
 .ingredient-details {
   margin-top: 1rem;
   padding-top: 1rem;
@@ -1355,4 +1384,35 @@ body {
 
   .meal-view-actions { flex-wrap: wrap; }
   .toast-stack { left: 1rem; right: 1rem; max-width: none; }
+}
+
+/* Scan groceries */
+.scan-session-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.scan-session-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.scan-session-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.scan-session-size {
+  color: #666;
 }

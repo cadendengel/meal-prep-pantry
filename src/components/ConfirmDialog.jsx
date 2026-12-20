@@ -4,8 +4,10 @@ import { useModalFocus } from '../hooks/useModalFocus.js';
 /**
  * A modal confirmation, replacing window.confirm.
  *
- * Traps focus, closes on Escape, and returns focus to the trigger. An optional
- * third button (extraLabel, onExtra) sits between the confirm and cancel buttons.
+ * Traps focus, closes on Escape, and returns focus to the trigger.
+ *
+ * With secondaryLabel and onSecondary both set, a third button sits between
+ * confirm and cancel.
  */
 function ConfirmDialog({
   open,
@@ -14,10 +16,10 @@ function ConfirmDialog({
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   tone = 'danger',
-  extraLabel,
-  onExtra,
   onConfirm,
   onCancel,
+  secondaryLabel,
+  onSecondary,
 }) {
   const dialogRef = useRef(null);
   const confirmRef = useRef(null);
@@ -47,9 +49,9 @@ function ConfirmDialog({
           >
             {confirmLabel}
           </button>
-          {extraLabel && (
-            <button type="button" className="btn btn-secondary" onClick={onExtra}>
-              {extraLabel}
+          {secondaryLabel && onSecondary && (
+            <button type="button" className="btn btn-secondary" onClick={onSecondary}>
+              {secondaryLabel}
             </button>
           )}
           <button type="button" className="btn btn-secondary" onClick={onCancel}>

@@ -35,7 +35,7 @@ function parseText(text) {
  * The fields, mounted only while the dialog is open so each opening starts
  * from the product it was given.
  */
-function ProductConfirmBody({ product, onConfirm, onCancel }) {
+function ProductConfirmBody({ product, onConfirm, onCancel, confirmLabel }) {
   const dialogRef = useRef(null);
   const id = useId();
   const fieldId = (name) => `${id}-${name}`;
@@ -137,7 +137,7 @@ function ProductConfirmBody({ product, onConfirm, onCancel }) {
         </p>
 
         <div className="modal-actions">
-          <button type="button" className="btn btn-primary" onClick={handleConfirm}>Use these values</button>
+          <button type="button" className="btn btn-primary" onClick={handleConfirm}>{confirmLabel}</button>
           <button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel</button>
         </div>
       </div>
@@ -158,11 +158,12 @@ function ProductConfirmBody({ product, onConfirm, onCancel }) {
  * @param {object|null} props.product - Product from lookupBarcode
  * @param {(edited: object) => void} props.onConfirm
  * @param {() => void} props.onCancel - Also called on Escape and a backdrop click
+ * @param {string} [props.confirmLabel] - Text of the confirm button
  */
-function ProductConfirmDialog({ open, product, onConfirm, onCancel }) {
+function ProductConfirmDialog({ open, product, onConfirm, onCancel, confirmLabel = 'Use these values' }) {
   if (!open || !product) return null;
   return createPortal(
-    <ProductConfirmBody product={product} onConfirm={onConfirm} onCancel={onCancel} />,
+    <ProductConfirmBody product={product} onConfirm={onConfirm} onCancel={onCancel} confirmLabel={confirmLabel} />,
     document.body,
   );
 }

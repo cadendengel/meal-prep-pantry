@@ -4,10 +4,10 @@ import { getPantry } from '../utils/api.js';
 import { useToast } from './Toast.jsx';
 
 /**
- * Choose saved ingredients from the pantry and add them to a meal.
+ * Choose items and add them to a meal.
  *
- * The chosen values are copied into the meal, not linked to it. Editing a
- * pantry item later will not rewrite the nutrition of meals already saved.
+ * Each chosen item becomes a row linked to it (fromPantry sets itemId), so
+ * a later edit to the item reaches the meal.
  */
 function IngredientPicker({ open, onAdd, onClose }) {
   const [pantry, setPantry] = useState([]);
@@ -32,7 +32,7 @@ function IngredientPicker({ open, onAdd, onClose }) {
         const rows = await getPantry();
         if (!cancelled) setPantry(rows);
       } catch (error) {
-        if (!cancelled) toast.error(error.message || 'Could not load the pantry.');
+        if (!cancelled) toast.error(error.message || 'Could not load your items.');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -63,7 +63,7 @@ function IngredientPicker({ open, onAdd, onClose }) {
   const handleAdd = () => {
     const chosen = pantry.filter((item) => selected.has(item.id));
     if (chosen.length === 0) {
-      toast.error('Select at least one ingredient.');
+      toast.error('Select at least one item.');
       return;
     }
     onAdd(chosen);
@@ -75,7 +75,7 @@ function IngredientPicker({ open, onAdd, onClose }) {
   return (
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="picker-title" ref={modalRef}>
-        <h3 id="picker-title">Add from pantry</h3>
+        <h3 id="picker-title">Add items</h3>
 
         <div className="form-group">
           <label htmlFor="pantry-search">Search</label>
@@ -90,12 +90,12 @@ function IngredientPicker({ open, onAdd, onClose }) {
         </div>
 
         {loading ? (
-          <div className="loading">Loading pantry...</div>
+          <div className="loading">Loading items...</div>
         ) : filtered.length === 0 ? (
           <p className="empty-state">
             {pantry.length === 0
-              ? 'Your pantry is empty. Save an ingredient from the Pantry page first.'
-              : 'No saved ingredient matches that search.'}
+              ? 'You have no items yet. Save one from the Pantry page first.'
+              : 'No item matches that search.'}
           </p>
         ) : (
           <ul className="picker-list">

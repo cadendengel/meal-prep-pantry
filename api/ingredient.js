@@ -1,7 +1,23 @@
 import { ObjectId } from 'mongodb';
-import { getIngredientsCollection } from '../lib/mongodb.js';
+import { getIngredientsCollection, getMealsCollection } from '../lib/mongodb.js';
 import { authenticateRequest, sendError, sendSuccess } from '../lib/auth.js';
-import { validateIngredientPayload, buildIngredientFields } from '../lib/validation.js';
+import { validateIngredientPayload, buildIngredientFields, buildMealIngredient } from '../lib/validation.js';
+import { snapshotItemInRows } from '../lib/mealItems.js';
+
+// Before an item is deleted, write its current values into every meal row
+// that links to it, so those meals keep the totals they showed (the stored
+// row is otherwise the copy from the meal's last save). Snapshotted rows go
+// through buildMealIngredient, so they are stored as a meal save would.
+async function snapshotItemIntoMeals(userId, id, item) {
+  const meals = await getMealsCollection();
+  const linked = await meals.find({ userId, 'ingredients.itemId': id }).toArray();
+  for (const meal of linked) {
+    const rows = snapshotItemInRows(meal.ingredients, item, id);
+    if (!rows) continue;
+    const ingredients = rows.map((row) => (row && row.itemId === id ? buildMealIngredient(row) : row));
+    await meals.findOneAndUpdate({ _id: meal._id, userId }, { $set: { ingredients } });
+  }
+}
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
@@ -55,6 +71,12 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'DELETE') {
+      const item = await ingredients.findOne({ _id: objectId, userId });
+      if (!item) {
+        return sendError(res, 404, 'Ingredient not found');
+      }
+      await snapshotItemIntoMeals(userId, id, item);
+
       const result = await ingredients.deleteOne({ _id: objectId, userId });
       if (result.deletedCount === 0) {
         return sendError(res, 404, 'Ingredient not found');
