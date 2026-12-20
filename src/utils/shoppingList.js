@@ -2,6 +2,7 @@ import { getStoreFromUrl } from './nutritionParser.js';
 import { ingredientCost, equivalentServings } from './mealCalc.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
 import { sumQuantities, formatQuantity, isValidDensity } from './units.js';
+import { isPlausibleBarcode } from './foodFacts.js';
 
 export const UNGROUPED = 'Other / no link';
 
@@ -22,6 +23,11 @@ function pushQuantity(quantities, servings, sizeQty, unit) {
   }
 }
 
+/** A trimmed barcode when it is 8 to 14 digits, else null. */
+function plausibleBarcode(value) {
+  return isPlausibleBarcode(value) ? value.trim() : null;
+}
+
 /** A line bought as its rows' own (primary) items. */
 function primaryLine(entry) {
   const first = entry.rows[0];
@@ -29,6 +35,8 @@ function primaryLine(entry) {
     name: entry.primaryName,
     store: getStoreFromUrl(first.productUrl) || UNGROUPED,
     productUrl: isSafeHttpUrl(first.productUrl) ? first.productUrl : null,
+    // The first row with a barcode: rows saved before barcodes existed have none.
+    barcode: entry.rows.map((row) => plausibleBarcode(row.barcode)).find(Boolean) || null,
     quantities: [],
     density: null,
     cost: 0,
@@ -61,6 +69,8 @@ function swappedLine(entry, backup) {
     name: (typeof backup.name === 'string' && backup.name.trim()) || entry.primaryName,
     store: getStoreFromUrl(backup.productUrl) || UNGROUPED,
     productUrl: isSafeHttpUrl(backup.productUrl) ? backup.productUrl : null,
+    // The backup's own barcode, never the primary's, so it matches the name shown.
+    barcode: plausibleBarcode(backup.barcode),
     quantities: [],
     density: isValidDensity(backup.density) ? backup.density : null,
     cost: 0,
