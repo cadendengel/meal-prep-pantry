@@ -59,11 +59,11 @@ test.describe('pantry', () => {
   });
 
   test('saves a Package size and shows it on the card, also after a reload', async ({ signedInPage: page }) => {
-    await page.goto('/pantry');
+    await page.goto('/items');
 
     await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Oats');
     await fillAndSettle(page.getByLabel('Package size'), '  18 oz ');
-    await page.getByRole('button', { name: 'Add to pantry' }).click();
+    await page.getByRole('button', { name: 'Add item', exact: true }).click();
     await expect(page.getByText(/Saved Oats/)).toBeVisible();
 
     const card = page.locator('.meal-card').filter({ has: page.getByRole('heading', { name: 'Oats', exact: true }) });
@@ -76,15 +76,16 @@ test.describe('pantry', () => {
   });
 
   test('a lookup without a package size leaves the Package size as typed', async ({ signedInPage: page }) => {
-    await page.goto('/pantry');
+    await page.goto('/items');
 
     await fillAndSettle(page.getByLabel('Package size'), '18 oz');
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
+    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
     await page.getByRole('button', { name: 'Look up' }).click();
 
+    await confirmProduct(page);
     await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
     await expect(page.getByLabel('Package size')).toHaveValue('18 oz');
-    await page.getByRole('button', { name: 'Add to pantry' }).click();
+    await page.getByRole('button', { name: 'Add item', exact: true }).click();
     await expect(page.getByText(/Saved E2E Stub Oats/)).toBeVisible();
   });
 
@@ -92,7 +93,7 @@ test.describe('pantry', () => {
     signedInPage: page, api, account,
   }) => {
     await seedPantryItem(api, account.token, { name: 'Old Rice' });
-    await page.goto('/pantry');
+    await page.goto('/items');
 
     await expect(page.getByRole('heading', { name: 'Old Rice', exact: true })).toBeVisible();
     await expect(page.getByText(/Package:/)).toHaveCount(0);
