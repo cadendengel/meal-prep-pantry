@@ -178,6 +178,8 @@ body {
   padding: 1.5rem;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   transition: transform 0.2s, box-shadow 0.2s;
+  /* A name, brand or note that is one long word must wrap, not widen the card past a phone screen. */
+  overflow-wrap: anywhere;
 }
 
 .meal-card:hover {
