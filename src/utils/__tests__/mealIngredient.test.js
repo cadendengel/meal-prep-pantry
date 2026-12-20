@@ -3,7 +3,7 @@ import { MEAL_INGREDIENT_DEFAULTS, blankIngredient, fromPantry, findPantryMatch 
 import { buildIngredientFields, buildMealIngredient } from '../../../lib/validation.js';
 
 // Stored on a pantry item and deliberately not copied into a meal.
-const PANTRY_ONLY_FIELDS = ['brand', 'updatedAt'];
+const PANTRY_ONLY_FIELDS = ['brand', 'packageSize', 'updatedAt'];
 
 // Written out rather than read from MEAL_INGREDIENT_DEFAULTS, so a changed default fails.
 const BLANK = {
