@@ -23,7 +23,7 @@ test.describe('pantry', () => {
   test('fills the form from a barcode lookup', async ({ signedInPage: page }) => {
     await page.goto('/pantry');
 
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
+    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
     await page.getByRole('button', { name: 'Look up' }).click();
 
     await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
@@ -32,6 +32,28 @@ test.describe('pantry', () => {
     await expect(page.getByLabel('Brand')).toHaveValue('Stubbco');
     await expect(page.getByLabel('Calories')).toHaveValue('150');
     await expect(page.getByLabel('Serving size', { exact: true })).toHaveValue('40');
+    // The lookup saves the barcode in its 14-digit GTIN form.
+    await expect(page.locator('#pantry-barcode')).toHaveValue('09999999999994');
+  });
+
+  test('reports a wrong check digit without asking Open Food Facts', async ({ signedInPage: page }) => {
+    let requests = 0;
+    await page.route('**/world.openfoodfacts.org/**', (route) => {
+      requests += 1;
+      return route.fulfill({ json: OFF_PRODUCT });
+    });
+    await page.goto('/pantry');
+
+    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999993');
+    await page.getByRole('button', { name: 'Look up' }).click();
+
+    await expect(page.locator('.toast-error')).toContainText(
+      'The check digit of 9999999999993 is wrong. Check the number on the package and try again.'
+    );
+    await page.waitForTimeout(500);
+    expect(requests).toBe(0);
+    expect(await page.getByText(/No product found/).count()).toBe(0);
+    expect(await page.getByText(/Found E2E Stub Oats/).count()).toBe(0);
   });
 
   test('recovers when Open Food Facts did not answer a barcode lookup', async ({ signedInPage: page }) => {
@@ -39,7 +61,7 @@ test.describe('pantry', () => {
     await page.route('**/world.openfoodfacts.org/**', () => {});
     await page.goto('/pantry');
 
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
+    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
     await page.getByRole('button', { name: 'Look up' }).click();
 
     await expect(page.locator('.toast-error'))
@@ -52,6 +74,11 @@ test.describe('pantry', () => {
     await fillAndSettle(page.getByLabel('Barcode').first(), '123');
     await page.getByRole('button', { name: 'Look up' }).click();
     await expect(page.locator('.toast-error')).toContainText(/8 to 14 digits/);
+
+    await fillAndSettle(page.getByLabel('Barcode').first(), '1234567890');
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await expect(page.locator('.toast-error').filter({ hasText: 'Enter a barcode of 8, 12, 13 or 14 digits.' }))
+      .toBeVisible();
   });
 
   test('warns about a product URL that is not http', async ({ signedInPage: page }) => {
@@ -283,7 +310,7 @@ test.describe('pantry', () => {
 
     test('leaves the cup weight empty when the lookup has no density', async ({ signedInPage: page }) => {
       await page.goto('/pantry');
-      await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
+      await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
       await page.getByRole('button', { name: 'Look up' }).click();
       await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
       await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('');
@@ -562,7 +589,8 @@ test.describe('save to pantry from a meal row', () => {
     const seeded = await seedPantryItem(api, account.token);
     const meal = await seedMeal(api, account.token, {
       ingredients: [{
-        id: 'seed-1', name: 'Peanut Butter Row', barcode: '9999999999999', caloriesPerServing: 180, servingsUsed: 1,
+        // The 14-digit form a lookup saves; the seeded item holds the 13-digit form.
+        id: 'seed-1', name: 'Peanut Butter Row', barcode: '09999999999994', caloriesPerServing: 180, servingsUsed: 1,
       }],
     });
     const writes = recordPantryWrites(page);

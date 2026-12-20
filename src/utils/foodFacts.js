@@ -11,6 +11,7 @@
  */
 
 import { densityFromServing, servingAmounts, isPlausibleDensity, parseServingSize, dimensionOf, isCountUnit } from './units.js';
+import { normalizeGtin, lookupCode } from '../../lib/gtin.js';
 
 export { parseServingSize };
 
@@ -25,6 +26,26 @@ export const FIELDS = 'product_name,brands,serving_size,serving_quantity,quantit
  */
 export function isPlausibleBarcode(value) {
   return typeof value === 'string' && /^\d{8,14}$/.test(value.trim());
+}
+
+/**
+ * Say what is wrong with a barcode before it is looked up.
+ *
+ * @param {string} code - Candidate barcode
+ * @returns {string | null} A message for the user, or null for a valid code
+ */
+export function barcodeProblem(code) {
+  if (!isPlausibleBarcode(code)) {
+    return 'That does not look like a barcode. Expect 8 to 14 digits.';
+  }
+  const trimmed = code.trim();
+  if (![8, 12, 13, 14].includes(trimmed.length)) {
+    return 'Enter a barcode of 8, 12, 13 or 14 digits.';
+  }
+  if (normalizeGtin(trimmed) === null) {
+    return `The check digit of ${trimmed} is wrong. Check the number on the package and try again.`;
+  }
+  return null;
 }
 
 function firstNumber(...values) {
@@ -144,16 +165,16 @@ export function toIngredient(product) {
  * The request is abandoned after `timeoutMs`, so a server that never
  * answers cannot leave the caller waiting.
  *
- * @param {string} barcode - Product barcode
+ * @param {string} barcode - Product barcode (EAN-8, UPC-A, EAN-13 or GTIN-14)
  * @param {{signal?: AbortSignal, timeoutMs?: number}} [options] - Abort signal and time limit
- * @returns {Promise<object | null>} Ingredient fields, or null when not found
+ * @returns {Promise<object | null>} Ingredient fields with a GTIN-14 barcode, or null when not found
  */
 export async function lookupBarcode(barcode, { signal, timeoutMs = 10000 } = {}) {
-  if (!isPlausibleBarcode(barcode)) {
-    throw new Error('That does not look like a barcode. Expect 8 to 14 digits.');
-  }
+  const problem = barcodeProblem(barcode);
+  if (problem) throw new Error(problem);
 
-  const url = `${ENDPOINT}/${encodeURIComponent(barcode.trim())}.json?fields=${FIELDS}`;
+  const gtin = normalizeGtin(barcode);
+  const url = `${ENDPOINT}/${encodeURIComponent(lookupCode(gtin))}.json?fields=${FIELDS}`;
   // One controller serves both the time limit and the caller's signal.
   // AbortSignal.any and AbortSignal.timeout are missing from older browsers.
   const controller = new AbortController();
@@ -194,9 +215,11 @@ export async function lookupBarcode(barcode, { signal, timeoutMs = 10000 } = {})
   if (data.status !== 1 || !data.product) return null;
 
   const ingredient = toIngredient(data.product);
+  // One form for every barcode the app saves from a lookup: the GTIN-14.
+  ingredient.barcode = gtin;
   if (!ingredient.name) {
     // A product with no name is not useful to show.
-    ingredient.name = `Barcode ${barcode}`;
+    ingredient.name = `Barcode ${barcode.trim()}`;
   }
   return ingredient;
 }

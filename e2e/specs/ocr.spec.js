@@ -440,7 +440,7 @@ test.describe('editing the row while a result is on its way', () => {
       await route.fulfill({ json: OFF_PRODUCT });
     });
     await addIngredientRow(page);
-    await fillAndSettle(page.getByLabel('Barcode'), '9999999999999');
+    await fillAndSettle(page.getByLabel('Barcode'), '9999999999994');
     await page.getByRole('button', { name: 'Look up' }).click();
     const busy = page.getByRole('button', { name: 'Looking up...' });
     await expect(busy).toBeVisible();
@@ -504,7 +504,7 @@ test.describe('editing the row while a result is on its way', () => {
     const hasAnswered = await delayOffResponse(page);
 
     await addIngredientRow(page);
-    await fillAndSettle(page.getByLabel('Barcode'), '9999999999999');
+    await fillAndSettle(page.getByLabel('Barcode'), '9999999999994');
     await page.getByRole('button', { name: 'Look up' }).click();
     await expect(page.getByRole('button', { name: 'Looking up...' })).toBeVisible();
 
@@ -523,7 +523,7 @@ test.describe('editing the row while a result is on its way', () => {
     await delayOffResponse(page);
 
     await addIngredientRow(page);
-    await fillAndSettle(page.getByLabel('Barcode'), '9999999999999');
+    await fillAndSettle(page.getByLabel('Barcode'), '9999999999994');
     await page.getByRole('button', { name: 'Look up' }).click();
     await expect(page.getByRole('button', { name: 'Looking up...' })).toBeVisible();
 

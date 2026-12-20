@@ -60,7 +60,7 @@ test.describe('filling the density', () => {
       json: { ...OFF_PRODUCT, product: { ...OFF_PRODUCT.product, serving_size: '1 cup (240 g)' } },
     }));
     await addIngredientRow(page);
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
+    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
     await page.getByRole('button', { name: 'Look up' }).click();
 
     await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('240');
@@ -70,7 +70,7 @@ test.describe('filling the density', () => {
     await addIngredientRow(page);
     await fillAndSettle(page.getByLabel('Weight of 1 cup (g)'), '118.3');
     // The fixture's stub product has a "40 g" serving: no density.
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
+    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
     await page.getByRole('button', { name: 'Look up' }).click();
 
     await expect(page.getByLabel('Calories')).toHaveValue('150');
@@ -94,7 +94,7 @@ test.describe('filling the serving size', () => {
       json: { ...OFF_PRODUCT, product: { ...OFF_PRODUCT.product, serving_size: '1/2 cup (60 g)' } },
     }));
     await addIngredientRow(page);
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999999');
+    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
     await page.getByRole('button', { name: 'Look up' }).click();
 
     await expect(page.getByLabel('Calories')).toHaveValue('150');
