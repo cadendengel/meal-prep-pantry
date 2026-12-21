@@ -1,5 +1,5 @@
 import {
-  test, expect, fillAndSettle, productDialog, stubOats, stubProduct, uniqueGtin,
+  test, expect, fillAndSettle, productDialog, stubOats, stubProduct, uniqueGtin, setOcrResult, getOcrCalls, OCR_FULL_LABEL, TINY_PNG,
 } from '../fixtures.js';
 
 /**
@@ -27,8 +27,28 @@ const PER_100G_PRODUCT = {
 /** A product with a name and no nutriments at all. */
 const NO_NUTRITION_PRODUCT = {
   status: 1,
-  product: { code: '5555555555550', product_name: 'E2E Bare Product', nutriments: {} },
+  product: { code: '5555555555550', product_name: 'E2E Plain Label Beans', brands: 'Bareco' },
 };
+
+/** Program NO_NUTRITION_PRODUCT under a fresh code and return the code. */
+async function stubNoNutrition(api) {
+  const code = uniqueGtin();
+  await stubProduct(api, 'off', code, { body: { ...NO_NUTRITION_PRODUCT, product: { ...NO_NUTRITION_PRODUCT.product, code } } });
+  return code;
+}
+
+const NO_NUTRITION_TEXT = 'No nutrition facts in the product databases for this item.';
+
+/**
+ * Upload a label photo through the dialog's own file input. The dialog is
+ * portaled to the end of <body>, so on /meal/new a page-wide
+ * input[type=file].first() would hit the ingredient row's input instead.
+ */
+async function scanLabelInDialog(dialog) {
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'label.png', mimeType: 'image/png', buffer: TINY_PNG,
+  });
+}
 
 async function lookUpInPantry(page, barcode) {
   await page.goto('/items');
@@ -58,6 +78,10 @@ test.describe('barcode lookup confirm dialog', () => {
     await expect(dialog.getByRole('img')).toHaveCount(0);
     // 150 kcal against 155 from 4/4/9 is within 15%.
     await expect(dialog.getByText(/differ from protein/)).toHaveCount(0);
+    // Nutrition was found, so no no-nutrition message, but the label scan
+    // is still offered to replace the database numbers.
+    await expect(dialog.getByText(NO_NUTRITION_TEXT)).toHaveCount(0);
+    await expect(dialog.getByText('Scan the nutrition label')).toBeVisible();
 
     await expect(page.locator('#pantry-name')).toHaveValue('');
     await expect(page.locator('.toast-success')).toHaveCount(0);
@@ -134,18 +158,17 @@ test.describe('barcode lookup confirm dialog', () => {
   });
 
   test('a product with no nutrition sets no serving size and does not claim per 100 g', async ({ signedInPage: page, api }) => {
-    const code = uniqueGtin();
-    await stubProduct(api, 'off', code, { body: { ...NO_NUTRITION_PRODUCT, product: { ...NO_NUTRITION_PRODUCT.product, code } } });
+    const code = await stubNoNutrition(api);
     const dialog = await lookUpInPantry(page, code);
 
-    await expect(dialog.getByText('The product lists no nutrition values.')).toBeVisible();
+    await expect(dialog.getByText(NO_NUTRITION_TEXT)).toBeVisible();
     await expect(dialog.getByText(/per 100/)).toHaveCount(0);
     await expect(dialog.getByLabel('Serving size')).toHaveValue('');
     await expect(dialog.getByLabel('Calories')).toHaveValue('');
 
     await dialog.getByRole('button', { name: 'Use these values' }).click();
     const toast = page.locator('.toast-success');
-    await expect(toast).toContainText('Found E2E Bare Product in Open Food Facts. Check the numbers before saving.');
+    await expect(toast).toContainText('Found E2E Plain Label Beans in Open Food Facts. Check the numbers before saving.');
     await expect(toast).not.toContainText('per 100');
     await expect(page.locator('#pantry-servingSizeQuantity')).toHaveValue('');
   });
@@ -198,5 +221,108 @@ test.describe('barcode lookup confirm dialog', () => {
     await expect(useButton).toBeInViewport();
     await useButton.click();
     await expect(page.locator('#pantry-name')).toHaveValue('E2E Stub Oats');
+  });
+
+  test('a product without nutrition gets it from a label photo', async ({ signedInPage: page, api }) => {
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error));
+    const code = await stubNoNutrition(api);
+    const dialog = await lookUpInPantry(page, code);
+
+    await expect(dialog.getByText(NO_NUTRITION_TEXT)).toBeVisible();
+    await expect(dialog.getByText(/Values are per 100/)).toHaveCount(0);
+    await expect(dialog.getByLabel('Calories')).toHaveValue('');
+    await expect(dialog.getByLabel('Name')).toBeFocused();
+
+    await setOcrResult(page, { text: OCR_FULL_LABEL, delayMs: 1500 });
+    await scanLabelInDialog(dialog);
+    await expect(dialog.getByText(/Reading label\.\.\. \d+%/)).toBeVisible();
+
+    await expect(dialog.getByLabel('Calories')).toHaveValue('170');
+    await expect(dialog.getByLabel('Protein (g)')).toHaveValue('6');
+    await expect(dialog.getByLabel('Carbs (g)')).toHaveValue('29');
+    await expect(dialog.getByLabel('Fat (g)')).toHaveValue('3');
+    await expect(dialog.getByLabel('Serving size')).toHaveValue('45');
+    await expect(dialog.getByLabel('Unit')).toHaveValue('g');
+    await expect(dialog.getByText(/^Source: .* \+ label photo$/)).toBeVisible();
+    await expect(dialog.getByText('Values are per serving.')).toBeVisible();
+    await expect(dialog.getByText(NO_NUTRITION_TEXT)).toHaveCount(0);
+    expect((await getOcrCalls(page)).map((c) => c.type)).toContain('terminate');
+
+    await dialog.getByRole('button', { name: 'Use these values' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#pantry-name')).toHaveValue('E2E Plain Label Beans');
+    await expect(page.locator('#pantry-caloriesPerServing')).toHaveValue('170');
+    await expect(page.locator('#pantry-servingsPerContainer')).toHaveValue('8');
+    // The label made the values per serving: no "per 100 g" note.
+    await expect(page.locator('.toast-success')).toContainText('Found E2E Plain Label Beans');
+    await expect(page.locator('.toast-success')).not.toContainText('per 100 g');
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('an unreadable label leaves Calories empty', async ({ signedInPage: page, api }) => {
+    const code = await stubNoNutrition(api);
+    const dialog = await lookUpInPantry(page, code);
+
+    await setOcrResult(page, { text: 'A photo of a cat, with no numbers in it' });
+    await scanLabelInDialog(dialog);
+
+    await expect(page.locator('.toast-error')).toContainText('Could not read nutrition values from that image');
+    await expect(dialog.getByLabel('Calories')).toHaveValue('');
+    await expect(dialog.getByText(NO_NUTRITION_TEXT)).toBeVisible();
+    await expect(dialog.getByText(/\+ label photo/)).toHaveCount(0);
+    expect((await getOcrCalls(page)).map((c) => c.type)).toContain('terminate');
+    // The scan button is back for another try.
+    await expect(dialog.getByText('Scan the nutrition label')).toBeVisible();
+  });
+
+  test('Cancel during a label scan drops the result', async ({ signedInPage: page, api }) => {
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error));
+    const code = await stubNoNutrition(api);
+    const dialog = await lookUpInPantry(page, code);
+
+    await setOcrResult(page, { text: OCR_FULL_LABEL, delayMs: 1500 });
+    await scanLabelInDialog(dialog);
+    await expect(dialog.getByText(/Reading label/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+
+    await expect.poll(async () => (await getOcrCalls(page)).map((c) => c.type), { intervals: [50] })
+      .toContain('terminate');
+    await page.waitForTimeout(500);
+    expect(await page.locator('.toast-error, .toast-success').count()).toBe(0);
+    await expect(page.locator('#pantry-caloriesPerServing')).toHaveValue('');
+    expect(pageErrors).toEqual([]);
+
+    // The next lookup opens a clean dialog.
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await expect(dialog.getByText(NO_NUTRITION_TEXT)).toBeVisible();
+    await expect(dialog.getByLabel('Calories')).toHaveValue('');
+  });
+
+  test('label scan fills a meal ingredient row', async ({ signedInPage: page, api }) => {
+    const code = await stubNoNutrition(api);
+    await page.goto('/meal/new');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Label Meal');
+    await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
+    await page.getByRole('button', { name: '+ Add Ingredient' }).click();
+
+    await fillAndSettle(page.getByLabel('Barcode'), code);
+    await page.getByRole('button', { name: 'Look up' }).click();
+    const dialog = productDialog(page);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(NO_NUTRITION_TEXT)).toBeVisible();
+
+    await setOcrResult(page, { text: OCR_FULL_LABEL });
+    await scanLabelInDialog(dialog);
+    await expect(dialog.getByLabel('Calories')).toHaveValue('170');
+
+    await dialog.getByRole('button', { name: 'Use these values' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByLabel('Ingredient 1 name')).toHaveValue('E2E Plain Label Beans');
+    await expect(page.getByLabel('Calories')).toHaveValue('170');
+    await expect(page.getByLabel('Serving size', { exact: true })).toHaveValue('45');
+    await expect(page.getByLabel('Servings per container')).toHaveValue('8');
   });
 });

@@ -19,9 +19,10 @@ How a product's identity and nutrition get into the app, whatever store it is bo
 | Manual entry | ✅ | everything | always the fallback |
 | Typed barcode → Open Food Facts | ✅ | name, brand, serving, macros, density | free, no key; thin for US store brands and produce; often per 100 g only |
 | Camera barcode scan | ✅ | the barcode | BarcodeDetector on Chrome/Edge on Android and macOS; ZXing (WebAssembly) everywhere else, including iPhone Safari, which has no working BarcodeDetector; needs https; Permissions-Policy camera=(self) |
-| Photo of a barcode (upload) | 🟡 | the barcode | same decoders as the camera scan |
-| Label photo → OCR (Tesseract) | ✅ | macros, serving | least accurate; runs in the browser |
-| Pasted label text | ✅ | macros, serving | |
+| Photo of a barcode (upload) | ✅ | the barcode | same decoders as the camera scan |
+| Label photo → OCR (Tesseract) | ✅ | serving, servings per container, macros | least accurate; runs in the browser (meal ingredient rows) |
+| Pasted label text | ✅ | serving, servings per container, macros | meal ingredient rows |
+| Barcode + label photo (OCR fills nutrition the databases lack) | ✅ | barcode names the product, OCR fills serving, servings per container and macros | in the barcode "Check the product" dialog (Pantry and meal rows); offered first when the databases have no nutrition; the photo is not saved and the result is not written to any shared cache |
 | USDA FoodData Central (Branded Foods) | 🟡 | name, brand, serving, macros, by GTIN/UPC | free API key (api.data.gov); strong US branded coverage |
 | UPCitemdb (free plan) | ❓ | name, brand, image, size; recorded price range | no sign-up; 100 requests/day, 6/minute; search capped lower (20 or 40/day, sources disagree); no nutrition |
 | Barcode + label photo combined | 🟡 | barcode names the product, OCR fills the numbers | for products the databases lack |
