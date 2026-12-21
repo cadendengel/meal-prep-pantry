@@ -73,13 +73,18 @@ async function addBackups(page, rowName, names) {
   await expect(dialog).toHaveCount(0);
 }
 
-async function pickerNames(page, rowName) {
+/**
+ * Open the picker and check it lists exactly the expected names. The picker
+ * has no .loading marker before its fetch begins, so wait for the list itself
+ * to settle instead of for the marker to be absent.
+ */
+async function expectPickerNames(page, rowName, expected) {
   await row(page).getByRole('button', { name: `Add backup for ${rowName}`, exact: true }).click();
   const dialog = page.getByRole('dialog', { name: `Add backup items for ${rowName}` });
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('.loading')).toHaveCount(0);
-  const names = (await dialog.locator('.picker-name').allInnerTexts()).map((t) => t.split(' · ')[0].trim());
-  return { dialog, names };
+  await expect.poll(async () => (await dialog.locator('.picker-name').allInnerTexts())
+    .map((t) => t.split(' · ')[0].trim()).sort()).toEqual([...expected].sort());
+  return dialog;
 }
 
 async function saveEdit(page) {
@@ -119,14 +124,12 @@ test.describe('backup items on linked meal rows', () => {
     const contributes = await row(page).locator('.ingredient-totals').innerText();
 
     // The picker lists everything but the row's own item, including items other rows use.
-    let picker = await pickerNames(page, 'Oats');
-    expect(picker.names.sort()).toEqual(['Oats B', 'Oats C', 'Rice']);
-    await picker.dialog.getByRole('button', { name: 'Cancel' }).click();
+    let picker = await expectPickerNames(page, 'Oats', ['Oats B', 'Oats C', 'Rice']);
+    await picker.getByRole('button', { name: 'Cancel' }).click();
 
     await addBackups(page, 'Oats', ['Oats B']);
-    picker = await pickerNames(page, 'Oats');
-    expect(picker.names.sort()).toEqual(['Oats C', 'Rice']);
-    await picker.dialog.getByRole('button', { name: 'Cancel' }).click();
+    picker = await expectPickerNames(page, 'Oats', ['Oats C', 'Rice']);
+    await picker.getByRole('button', { name: 'Cancel' }).click();
 
     // Oats C has twice the calories: the meal's totals stay the primary's.
     await addBackups(page, 'Oats', ['Oats C']);
