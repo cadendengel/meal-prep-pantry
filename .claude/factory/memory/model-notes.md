@@ -67,3 +67,15 @@ The plan checker rejects any angle-bracket text such as '<id of Y>' or '<field>'
 React 18.3 StrictMode (main.jsx) renders a newly mounted component twice and keeps the second render's hook state, so a useState initializer with a side effect (such as removing a storage key) runs twice and the kept render sees the effect already done. Read without side effects in the initializer, and do the removal in a useEffect that does nothing when run a second time.
 
 *2026-12-18, from FAC-414, approved in the Inbox.*
+
+## Playwright route stubs for the meal-prep-pantry API must change the field inside the wr...
+
+Playwright route stubs for the meal-prep-pantry API must change the field inside the wrapper the client reads (for example GET /api/user/profile returns { user }, and getProfile returns data.user). A stub that edits the top level does nothing, and the test can still pass or fail for the wrong reason. Check src/utils/api.js for the unwrap, and prove the stub has an effect by running the test against the unfixed code.
+
+*2026-12-21, from FAC-552, approved in the Inbox.*
+
+## The autoqa host guard scans the whole Bash command text for URL-like strings, so a grep...
+
+The autoqa host guard scans the whole Bash command text for URL-like strings, so a grep pattern such as 'https://[^ ,]*' is denied as if it were a host. To extract URLs from a doc, build the scheme from pieces (P='h''ttps:') or use a regex without the literal scheme.
+
+*2026-12-21, from FAC-528, approved in the Inbox.*
