@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
+import StoreSearchLinks from '../components/StoreSearchLinks.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { getMeals } from '../utils/api.js';
 import { buildList } from '../utils/shoppingList.js';
 import { downloadText, datedFilename } from '../utils/exportData.js';
+import { storeIdFromUrl } from '../utils/storeSearch.js';
 
 function ShoppingList({ user, onLogout }) {
   const navigate = useNavigate();
@@ -177,6 +179,13 @@ function ShoppingList({ user, onLogout }) {
                               </select>
                             </span>
                           )}
+                          <StoreSearchLinks
+                            key={row.swappedTo ?? 'primary'}
+                            name={row.name}
+                            brand=""
+                            barcode={row.barcode}
+                            defaultStore={storeIdFromUrl(row.productUrl)}
+                          />
                           {row.productUrl && (
                             <a href={row.productUrl} target="_blank" rel="noopener noreferrer" className="product-link">
                               Open

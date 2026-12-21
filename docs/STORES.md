@@ -8,7 +8,7 @@ charge); a paid-only source is listed as ❌ with the reason.
 Legend: ✅ in the app · 🟡 planned (a card exists) · ❓ exists, not yet verified (terms, limits or
 behaviour) · ❌ no free, official route known.
 
-Last updated: 2026-12-20 (first version, from desk research; nothing below ❓ has been tried yet). Link → store: the real domains of the Kroger banners, Whole Foods, Aldi, Trader Joe's, Piggly Wiggly and Meijer are now recognised (FAC-526).
+Last updated: 2026-12-20 (first version, from desk research; nothing below ❓ has been tried yet). Search link: every store with a site search has one (FAC-527). Link → store: the real domains of the Kroger banners, Whole Foods, Aldi, Trader Joe's, Piggly Wiggly and Meijer are now recognised (FAC-526).
 
 ## Store-independent input methods
 
@@ -33,28 +33,35 @@ How a product's identity and nutrition get into the app, whatever store it is bo
 Columns:
 - **Link → store**: a pasted product URL is recognised as this store (src/utils/nutritionParser.js storeMap).
 - **Search link**: the app can open the store's own search for a barcode or name (no API).
+  Built by src/utils/storeSearch.js (SEARCH_STORES, buildStoreSearchUrl) and shown on /items (Pantry) cards and
+  /shopping-list rows: 'Search name' searches brand and name; 'Search barcode' searches the barcode's digits and
+  shows only for an 8 to 14 digit code (many store sites do not find products by UPC). The store picker starts on
+  the store of the item's Product URL, else the store last picked. Templates checked in a headless browser on
+  2026-12-20: Whole Foods, Publix, Aldi, Sprouts and Wegmans land on results; Costco and Sam's Club redirect to
+  the template used; Target, Safeway, Vons and Albertsons open their search page; the Kroger banners, Walmart,
+  H-E-B, Amazon, Trader Joe's and Meijer refuse headless browsers, so their templates are not yet confirmed.
 - **Exact product**: an official, free way to find this store's product for a barcode.
 - **Price**: an official, free way to read this store's price.
 - **Add to cart**: an official, free way to put items in the user's cart (web or app).
 
 | Store | Link → store | Search link | Exact product | Price | Add to cart | Notes |
 |---|---|---|---|---|---|---|
-| Kroger family (Kroger, Ralphs, Fred Meyer, King Soopers, Fry's, Smith's, QFC, Harris Teeter, Dillons, Mariano's, ...) | ✅ kroger.com, ralphs.com, fredmeyer.com, kingsoopers.com, frysfood.com, smithsfoodanddrug.com, qfc.com, harristeeter.com, dillons.com, marianos.com | 🟡 | ❓ Kroger Products API | ❓ per store location | ❓ Kroger Cart API (user signs in with Kroger, OAuth) | free developer account; ~10,000 product calls/day reported; checkout stays in Kroger's app/site. Best "real" integration candidate |
-| Walmart | ✅ | 🟡 | ❓ Walmart affiliate API (needs program approval) | ❓ same | ❓ affiliate add-to-cart URL | verify approval terms are free |
-| Target | ✅ | 🟡 | ❌ | ❌ | ❌ | no public API |
-| H-E-B | ✅ | 🟡 | ❌ | ❌ | ❌ | no public API; also on Instacart? verify |
-| Costco | ✅ | 🟡 | ❌ | ❌ | ❌ | via Instacart in many areas |
-| Sam's Club | ✅ | 🟡 | ❌ | ❌ | ❌ | |
-| Amazon / Amazon Fresh | ✅ | 🟡 | ❓ Product Advertising API (needs an Associates account with sales) | ❓ same | ❓ cart-add URL | verify the free terms |
-| Whole Foods | ✅ wholefoodsmarket.com (also whole-foods-market.com, whole-foods.com, wholefoods.com) | 🟡 | ❌ | ❌ | via Amazon ❓ | |
-| Albertsons family (Safeway, Vons, Albertsons, ...) | ✅ safeway, vons, albertsons | 🟡 | ❌ | ❌ | ❌ | via Instacart |
-| Aldi | ✅ aldi.us (also aldi.com) | 🟡 | ❌ | ❌ | ❌ | via Instacart |
-| Publix | ✅ | 🟡 | ❌ | ❌ | ❌ | via Instacart |
-| Trader Joe's | ✅ traderjoes.com (also trader-joes.com) | 🟡 | ❌ | ❌ | ❌ | no online ordering |
-| Sprouts | ✅ | 🟡 | ❌ | ❌ | ❌ | via Instacart |
-| Wegmans | ✅ | 🟡 | ❌ | ❌ | ❌ | |
-| Piggly Wiggly | ✅ pigglywiggly.com (also piggly-wiggly.com) | 🟡 | ❌ | ❌ | ❌ | |
-| Meijer | ✅ meijer.com | 🟡 | ❌ | ❌ | ❌ | |
+| Kroger family (Kroger, Ralphs, Fred Meyer, King Soopers, Fry's, Smith's, QFC, Harris Teeter, Dillons, Mariano's, ...) | ✅ kroger.com, ralphs.com, fredmeyer.com, kingsoopers.com, frysfood.com, smithsfoodanddrug.com, qfc.com, harristeeter.com, dillons.com, marianos.com | ✅ each banner on its own domain | ❓ Kroger Products API | ❓ per store location | ❓ Kroger Cart API (user signs in with Kroger, OAuth) | free developer account; ~10,000 product calls/day reported; checkout stays in Kroger's app/site. Best "real" integration candidate |
+| Walmart | ✅ | ✅ | ❓ Walmart affiliate API (needs program approval) | ❓ same | ❓ affiliate add-to-cart URL | verify approval terms are free |
+| Target | ✅ | ✅ | ❌ | ❌ | ❌ | no public API |
+| H-E-B | ✅ | ✅ | ❌ | ❌ | ❌ | no public API; also on Instacart? verify |
+| Costco | ✅ | ✅ | ❌ | ❌ | ❌ | via Instacart in many areas |
+| Sam's Club | ✅ | ✅ | ❌ | ❌ | ❌ | |
+| Amazon / Amazon Fresh | ✅ | ✅ | ❓ Product Advertising API (needs an Associates account with sales) | ❓ same | ❓ cart-add URL | verify the free terms |
+| Whole Foods | ✅ wholefoodsmarket.com (also whole-foods-market.com, whole-foods.com, wholefoods.com) | ✅ | ❌ | ❌ | via Amazon ❓ | |
+| Albertsons family (Safeway, Vons, Albertsons, ...) | ✅ safeway, vons, albertsons | ✅ Safeway, Vons, Albertsons | ❌ | ❌ | ❌ | via Instacart |
+| Aldi | ✅ aldi.us (also aldi.com) | ✅ | ❌ | ❌ | ❌ | via Instacart |
+| Publix | ✅ | ✅ | ❌ | ❌ | ❌ | via Instacart |
+| Trader Joe's | ✅ traderjoes.com (also trader-joes.com) | ✅ | ❌ | ❌ | ❌ | no online ordering |
+| Sprouts | ✅ | ✅ | ❌ | ❌ | ❌ | via Instacart |
+| Wegmans | ✅ | ✅ | ❌ | ❌ | ❌ | |
+| Piggly Wiggly | ✅ pigglywiggly.com (also piggly-wiggly.com) | ❌ independent franchise sites, no shared search | ❌ | ❌ | ❌ | |
+| Meijer | ✅ meijer.com | ✅ | ❌ | ❌ | ❌ | |
 | Instacart (many stores) | ✅ | n/a | ❌ | ❌ | ❓ Developer Platform "shopping list page" link: user picks the store and checks out | pricing and terms unverified; an API key may unlock one endpoint at first |
 | DoorDash | ✅ | n/a | ❌ | ❌ | ❌ | |
 

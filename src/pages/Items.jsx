@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
 import BarcodeLookup from '../components/BarcodeLookup.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import StoreSearchLinks from '../components/StoreSearchLinks.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { getPantry, createPantryIngredient, updatePantryIngredient } from '../utils/api.js';
 import { useItemDelete } from '../hooks/useItemDelete.js';
@@ -21,6 +22,7 @@ import {
 import { reportInvalidField } from '../utils/formValidation.js';
 import { matchPantryItem } from '../utils/mealIngredient.js';
 import { sortItems, ITEM_SORTS, DEFAULT_ITEM_SORT } from '../utils/sortItems.js';
+import { storeIdFromUrl } from '../utils/storeSearch.js';
 
 const EMPTY = {
   name: '', brand: '', barcode: '', packageSize: '',
@@ -415,6 +417,12 @@ function Items({ user, onLogout }) {
                   {item.price != null && <span>${Number(item.price).toFixed(2)} per container</span>}
                   {hasDensity(item.density) && <span>1 cup ≈ {cupWeightFromDensity(item.density)} g</span>}
                 </div>
+                <StoreSearchLinks
+                  name={item.name}
+                  brand={item.brand}
+                  barcode={item.barcode}
+                  defaultStore={storeIdFromUrl(item.productUrl)}
+                />
                 <div className="meal-actions">
                   <button onClick={() => navigate(`/items/${encodeURIComponent(item.id)}`)} className="btn btn-secondary">
                     View

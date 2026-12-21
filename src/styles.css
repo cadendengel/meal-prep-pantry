@@ -1337,6 +1337,18 @@ body {
 }
 .buy-instead label { font-weight: 400; color: #4b5563; margin: 0; white-space: nowrap; }
 .buy-instead select { min-width: 0; max-width: 100%; width: auto; }
+/* Store picker and search links (StoreSearchLinks): wraps inside a phone screen. */
+.store-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  max-width: 100%;
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+}
+.store-search select { min-width: 0; max-width: 100%; width: auto; }
+.shopping-item .store-search { margin: 0; }
 .store-cost { font-weight: 600; color: #047857; }
 
 /* ==========================================================================
@@ -1494,6 +1506,7 @@ body {
   .picker-macros { grid-area: macros; text-align: left; }
   .buy-instead { order: 1; flex-basis: 100%; padding: 0 0.9rem 0.7rem; box-sizing: border-box; }
   .buy-instead select { flex: 1; }
+  .shopping-item .store-search { order: 1; flex-basis: 100%; padding: 0 0.9rem 0.7rem; box-sizing: border-box; }
 
   .meal-view-actions { flex-wrap: wrap; }
   .toast-stack { left: 1rem; right: 1rem; max-width: none; }
