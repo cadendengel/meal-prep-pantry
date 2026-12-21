@@ -11,7 +11,7 @@ function AppNav({ user, onLogout }) {
 
   const links = [
     { to: '/dashboard', label: 'Meals' },
-    { to: '/pantry', label: 'Pantry' },
+    { to: '/items', label: 'Items' },
     { to: '/shopping-list', label: 'Shopping List' },
     { to: '/settings', label: 'Settings' },
   ];

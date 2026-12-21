@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
 import BarcodeLookup from '../components/BarcodeLookup.jsx';
@@ -16,7 +16,8 @@ import {
   PRODUCT_URL_MAX_LENGTH,
 } from '../../lib/fieldLimits.js';
 import { reportInvalidField } from '../utils/formValidation.js';
-import { sortByName } from '../utils/sortByName.js';
+import { matchPantryItem } from '../utils/mealIngredient.js';
+import { sortItems, ITEM_SORTS, DEFAULT_ITEM_SORT } from '../utils/sortItems.js';
 
 const EMPTY = {
   name: '', brand: '', barcode: '', packageSize: '',
@@ -45,16 +46,19 @@ const NUMERIC_FIELDS = [
   ['price', 'Price per container', '0.01'],
 ];
 
-function Pantry({ user, onLogout }) {
+function Items({ user, onLogout }) {
   const navigate = useNavigate();
   const toast = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [sortKey, setSortKey] = useState(DEFAULT_ITEM_SORT);
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
+  // An item the form would duplicate: { item, reason, payload } while the dialog asks.
+  const [duplicate, setDuplicate] = useState(null);
 
   useEffect(() => { load(); }, []);
 
@@ -63,7 +67,7 @@ function Pantry({ user, onLogout }) {
       setLoading(true);
       setItems(await getPantry());
     } catch (error) {
-      toast.error(error.message || 'Could not load the pantry.');
+      toast.error(error.message || 'Could not load your items.');
     } finally {
       setLoading(false);
     }
@@ -72,10 +76,13 @@ function Pantry({ user, onLogout }) {
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return items;
+    const text = (v) => (typeof v === 'string' ? v.toLowerCase() : '');
     return items.filter((i) =>
-      i.name.toLowerCase().includes(term) || (i.brand || '').toLowerCase().includes(term)
+      [i?.name, i?.brand, i?.barcode].some((v) => text(v).includes(term))
     );
   }, [items, search]);
+
+  const visible = useMemo(() => sortItems(filtered, sortKey), [filtered, sortKey]);
 
   const setField = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
 
@@ -114,7 +121,7 @@ function Pantry({ user, onLogout }) {
     event.preventDefault();
 
     if (!form.name.trim()) {
-      toast.error('Ingredient name is required.');
+      toast.error('Item name is required.');
       return;
     }
     if (form.productUrl && form.productUrl.trim() && !isSafeHttpUrl(form.productUrl.trim())) {
@@ -129,20 +136,77 @@ function Pantry({ user, onLogout }) {
       density: Number.isFinite(grams) && grams > 0 ? grams / ML_PER_CUP : null,
     };
 
+    if (!editingId) {
+      // Adding: ask before creating a second copy of an item that is already saved.
+      const match = matchPantryItem(payload, items);
+      if (match) {
+        setDuplicate({ ...match, payload });
+        return;
+      }
+    }
+
     setSaving(true);
     try {
       if (editingId) {
         const updated = await updatePantryIngredient(editingId, payload);
-        setItems((current) => sortByName(current.map((i) => (i.id === editingId ? updated : i))));
+        setItems((current) => current.map((i) => (i.id === editingId ? updated : i)));
         toast.success(`Updated ${updated.name}.`);
       } else {
         const created = await createPantryIngredient(payload);
-        setItems((current) => sortByName([...current, created]));
-        toast.success(`Saved ${created.name} to the pantry.`);
+        setItems((current) => [...current, created]);
+        toast.success(`Saved ${created.name}.`);
       }
       resetForm();
     } catch (error) {
-      toast.error(error.message || 'Could not save the ingredient.');
+      toast.error(error.message || 'Could not save the item.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Stable, because ConfirmDialog re-runs its focus effect when onCancel changes. Cancel leaves the form as it is.
+  const cancelDuplicate = useCallback(() => setDuplicate(null), []);
+
+  const addAnyway = async () => {
+    const { payload } = duplicate;
+    setDuplicate(null);
+    setSaving(true);
+    try {
+      const created = await createPantryIngredient(payload);
+      setItems((current) => [...current, created]);
+      toast.success(`Saved ${created.name}.`);
+      resetForm();
+    } catch (error) {
+      toast.error(error.message || 'Could not save the item.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const updateMatch = async () => {
+    const { item, payload } = duplicate;
+    setDuplicate(null);
+    // PUT replaces every field, so the form's filled values go over the item's own.
+    // A blank form field keeps what the item has (its price, say); the unit only
+    // follows the form when the form gives a serving size.
+    const filled = Object.fromEntries(
+      Object.entries(payload).filter(([field, value]) => (
+        value !== '' && value !== null && value !== undefined
+        && !(field === 'servingSizeUnit' && String(payload.servingSizeQuantity).trim() === '')
+      ))
+    );
+    setSaving(true);
+    try {
+      const updated = await updatePantryIngredient(item.id, {
+        ...item,
+        ...filled,
+        servingSizeUnit: knownUnit(filled.servingSizeUnit ?? item.servingSizeUnit),
+      });
+      setItems((current) => current.map((i) => (i.id === item.id ? updated : i)));
+      toast.success(`Updated ${updated.name}.`);
+      resetForm();
+    } catch (error) {
+      toast.error(error.message || 'Could not update the item.');
     } finally {
       setSaving(false);
     }
@@ -157,7 +221,7 @@ function Pantry({ user, onLogout }) {
       if (editingId === item.id) resetForm();
       toast.success(`Removed ${item.name}.`);
     } catch (error) {
-      toast.error(error.message || 'Could not delete the ingredient.');
+      toast.error(error.message || 'Could not delete the item.');
     }
   };
 
@@ -167,10 +231,15 @@ function Pantry({ user, onLogout }) {
 
       <main className="main-content">
         <div className="dashboard-header">
-          <h2>Pantry</h2>
-          <button onClick={() => navigate('/dashboard')} className="btn btn-secondary">
-            Back to Meals
-          </button>
+          <h2>Items</h2>
+          <div className="meal-actions">
+            <button onClick={() => navigate('/pantry/scan')} className="btn btn-primary">
+              Scan groceries
+            </button>
+            <button onClick={() => navigate('/dashboard')} className="btn btn-secondary">
+              Back to Meals
+            </button>
+          </div>
         </div>
 
         <p className="page-intro">
@@ -180,7 +249,7 @@ function Pantry({ user, onLogout }) {
 
         <form onSubmit={handleSubmit} onInvalidCapture={reportInvalidField(toast)} className="meal-form">
           <div className="form-section">
-            <h3>{editingId ? 'Edit ingredient' : 'Add an ingredient'}</h3>
+            <h3>{editingId ? 'Edit item' : 'Add an item'}</h3>
 
             {!editingId && <BarcodeLookup onFound={applyLookup} disabled={saving} />}
 
@@ -286,7 +355,7 @@ function Pantry({ user, onLogout }) {
 
             <div className="form-actions">
               <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? 'Saving...' : editingId ? 'Save changes' : 'Add to pantry'}
+                {saving ? 'Saving...' : editingId ? 'Save changes' : 'Add item'}
               </button>
               {editingId && (
                 <button type="button" className="btn btn-secondary" onClick={resetForm} disabled={saving}>
@@ -298,24 +367,33 @@ function Pantry({ user, onLogout }) {
         </form>
 
         <div className="dashboard-header">
-          <h3>Saved ingredients ({items.length})</h3>
+          <h3>Your items ({items.length})</h3>
         </div>
 
-        <div className="search-box">
-          <label className="visually-hidden" htmlFor="pantry-search-list">Search saved ingredients</label>
-          <input id="pantry-search-list" type="text" placeholder="Search saved ingredients..."
-            value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="filter-bar">
+          <div className="search-box">
+            <label className="visually-hidden" htmlFor="pantry-search-list">Search items</label>
+            <input id="pantry-search-list" type="text" placeholder="Search items"
+              value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+
+          <div className="form-group filter-sort">
+            <label htmlFor="items-sort">Sort by</label>
+            <select id="items-sort" value={sortKey} onChange={(e) => setSortKey(e.target.value)}>
+              {ITEM_SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+            </select>
+          </div>
         </div>
 
         {loading ? (
-          <div className="loading">Loading pantry...</div>
+          <div className="loading">Loading items...</div>
         ) : filtered.length === 0 ? (
           <p className="empty-state">
-            {items.length === 0 ? 'Nothing saved yet. Add your first ingredient above.' : 'No match for that search.'}
+            {items.length === 0 ? 'Nothing saved yet. Add your first item above.' : 'No match for that search.'}
           </p>
         ) : (
           <div className="meals-grid">
-            {filtered.map((item) => (
+            {visible.map((item) => (
               <div key={item.id} className="meal-card">
                 <h3>{item.name}</h3>
                 {item.brand && <p className="meal-notes">{item.brand}</p>}
@@ -344,9 +422,22 @@ function Pantry({ user, onLogout }) {
       </main>
 
       <ConfirmDialog
+        open={duplicate !== null}
+        title="Already in your pantry"
+        message={`"${duplicate?.item?.name ?? ''}" is already in your pantry (${duplicate?.reason === 'barcode' ? 'same barcode' : 'same name'}). Update it with these values, or add this as a separate item?`}
+        confirmLabel={`Update ${duplicate?.item?.name ?? ''}`}
+        secondaryLabel="Add anyway"
+        cancelLabel="Cancel"
+        tone="primary"
+        onConfirm={updateMatch}
+        onSecondary={addAnyway}
+        onCancel={cancelDuplicate}
+      />
+
+      <ConfirmDialog
         open={pendingDelete !== null}
-        title="Delete ingredient"
-        message={`Remove "${pendingDelete?.name}" from your pantry? Meals that already use it keep their own copy.`}
+        title="Delete item"
+        message={`Remove "${pendingDelete?.name}" from your items? Meals that already use it keep their own copy.`}
         confirmLabel="Delete"
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
@@ -355,4 +446,4 @@ function Pantry({ user, onLogout }) {
   );
 }
 
-export default Pantry;
+export default Items;

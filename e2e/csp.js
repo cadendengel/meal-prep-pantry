@@ -50,7 +50,7 @@ export function devCsp() {
  * violations.
  *
  * Call it before the navigation that must be covered. Other routes, such as
- * the Open Food Facts stub, keep answering: non-document requests fall back
+ * the product image stub, keep answering: non-document requests fall back
  * to them.
  *
  * @param {import('@playwright/test').Page} page - The page under test

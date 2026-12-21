@@ -1,6 +1,6 @@
 import {
   test, expect, seedPantryItem, setOcrResult, getOcrCalls, uploadLabelImage, OCR_FULL_LABEL, TINY_PNG, fillAndSettle,
-  OFF_PRODUCT, confirmProduct, productDialog,
+  confirmProduct, productDialog, stubOats,
 } from '../fixtures.js';
 
 /**
@@ -433,14 +433,13 @@ test.describe('editing the row while a result is on its way', () => {
     await expect(page.getByLabel('Fat (g)')).toHaveValue('3');
   });
 
-  test('keeps the price typed during a barcode lookup, and takes the confirmed name', async ({ signedInPage: page }) => {
-    // Registered after the fixture's route, so it takes priority.
-    await page.route('**/world.openfoodfacts.org/**', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      await route.fulfill({ json: OFF_PRODUCT });
-    });
+  test('keeps the price typed during a barcode lookup, and takes the confirmed name', async ({
+    signedInPage: page, api,
+  }) => {
+    // The stub answers the server after 2 seconds, so the row can be edited meanwhile.
+    const code = await stubOats(api, {}, { delayMs: 2000 });
     await addIngredientRow(page);
-    await fillAndSettle(page.getByLabel('Barcode'), '9999999999994');
+    await fillAndSettle(page.getByLabel('Barcode'), code);
     await page.getByRole('button', { name: 'Look up' }).click();
     const busy = page.getByRole('button', { name: 'Looking up...' });
     await expect(busy).toBeVisible();
@@ -467,7 +466,7 @@ test.describe('editing the row while a result is on its way', () => {
     await expect(page.getByText(/Reading label/)).toBeVisible();
 
     await page.getByRole('button', { name: 'Delete ingredient 1' }).click();
-    const empty = page.getByText('No ingredients yet. Add one from your pantry, or create a new one.');
+    const empty = page.getByText('No ingredients yet. Add your items, or create a new ingredient.');
     await expect(empty).toBeVisible();
     // The scan is still running: it has not reached the end of its work.
     expect((await getOcrCalls(page)).map((c) => c.type)).not.toContain('terminate');
@@ -487,26 +486,28 @@ test.describe('editing the row while a result is on its way', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  // The Open Food Facts response arrives after a delay, so the row can be
-  // changed while the lookup runs.
-  const delayOffResponse = async (page) => {
+  // The product stub answers the server after a delay, so the row can be
+  // changed while the lookup runs. hasAnswered turns true once the browser
+  // has the /api/product response, so the one second wait below starts as
+  // the result lands.
+  const delayedLookup = async (page, api) => {
+    const code = await stubOats(api, {}, { delayMs: 2000 });
     let answered = false;
-    await page.route('**/world.openfoodfacts.org/**', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      // Before fulfilling, so the one second wait below starts as the result lands.
-      answered = true;
-      await route.fulfill({ json: OFF_PRODUCT });
+    page.on('response', (response) => {
+      if (response.url().includes('/api/product')) answered = true;
     });
-    return () => answered;
+    return { code, hasAnswered: () => answered };
   };
 
-  test('shows no success message when the row is deleted during a barcode lookup', async ({ signedInPage: page }) => {
+  test('shows no success message when the row is deleted during a barcode lookup', async ({
+    signedInPage: page, api,
+  }) => {
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
-    const hasAnswered = await delayOffResponse(page);
+    const { code, hasAnswered } = await delayedLookup(page, api);
 
     await addIngredientRow(page);
-    await fillAndSettle(page.getByLabel('Barcode'), '9999999999994');
+    await fillAndSettle(page.getByLabel('Barcode'), code);
     await page.getByRole('button', { name: 'Look up' }).click();
     await expect(page.getByRole('button', { name: 'Looking up...' })).toBeVisible();
 
@@ -525,13 +526,15 @@ test.describe('editing the row while a result is on its way', () => {
   // The lookup lives in the row's body, so collapsing the row ends it; the
   // product dialog needs the user, so the result is dropped rather than
   // applied unseen.
-  test('drops the result when the row is collapsed during a barcode lookup', async ({ signedInPage: page }) => {
+  test('drops the result when the row is collapsed during a barcode lookup', async ({
+    signedInPage: page, api,
+  }) => {
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
-    const hasAnswered = await delayOffResponse(page);
+    const { code, hasAnswered } = await delayedLookup(page, api);
 
     await addIngredientRow(page);
-    await fillAndSettle(page.getByLabel('Barcode'), '9999999999994');
+    await fillAndSettle(page.getByLabel('Barcode'), code);
     await page.getByRole('button', { name: 'Look up' }).click();
     await expect(page.getByRole('button', { name: 'Looking up...' })).toBeVisible();
 

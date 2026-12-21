@@ -76,7 +76,7 @@ test.describe('meal cost', () => {
   }) => {
     await seedPantryItem(api, account.token, { price: 10, servingsPerContainer: 20 });
     await page.goto('/meal/new');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     await page.getByRole('checkbox').first().check();
     await page.getByRole('button', { name: /Add 1 to meal/ }).click();
 
