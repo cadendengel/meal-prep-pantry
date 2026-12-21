@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import MacroTotals from '../components/MacroTotals.jsx';
 import AppNav from '../components/AppNav.jsx';
-import { getStoreFromUrl } from '../utils/nutritionParser.js';
+import { itemStore } from '../utils/nutritionParser.js';
 import { getMeal } from '../utils/api.js';
 import {
   calculateIngredientTotals, displayServings, displayText, backupDiffers,
@@ -130,7 +130,7 @@ function MealView({ user, onLogout, targets }) {
       switch (sortBy) {
         case 'name': return (ingredient.name || '').toLowerCase();
         case 'amount': return Number(ingredient.servingsUsed) || 0;
-        case 'store': return (getStoreFromUrl(ingredient.productUrl) || '').toLowerCase();
+        case 'store': return (itemStore(ingredient) || '').toLowerCase();
         case 'price': return Number(ingredient.price) || 0;
         default: return totals[sortBy] ?? 0;
       }
@@ -257,7 +257,7 @@ function MealView({ user, onLogout, targets }) {
                             <div className="serving-detail">({servingSizeLabel(ingredient)})</div>
                           )}
                         </td>
-                        <td>{getStoreFromUrl(ingredient.productUrl) || '-'}</td>
+                        <td>{itemStore(ingredient) || '-'}</td>
                         <td>
                           {totals.calories.toFixed(1)}
                           {hundred && <div className="serving-detail">{hundred.calories.toFixed(0)} per {hundred.basis}</div>}
@@ -297,7 +297,7 @@ function MealView({ user, onLogout, targets }) {
                     <div className="ingredient-card-amount">
                       {ingredient.servingsUsed ?? 0} servings
                       {servingSizeLabel(ingredient) && ` (${servingSizeLabel(ingredient)})`}
-                      {getStoreFromUrl(ingredient.productUrl) && ` · ${getStoreFromUrl(ingredient.productUrl)}`}
+                      {itemStore(ingredient) && ` · ${itemStore(ingredient)}`}
                     </div>
                     <div className="meal-macros">
                       <span><strong>{totals.calories.toFixed(0)}</strong> cal</span>
