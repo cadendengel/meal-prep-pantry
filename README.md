@@ -6,7 +6,7 @@ A cloud-based meal builder. It tracks meals, ingredients and macros, with links 
 
 - Create and manage meals with per-ingredient tracking
 - A pantry of saved ingredients. Enter an ingredient once, then reuse it in any meal
-- Barcode lookup through Open Food Facts, OCR label scanning, or pasted label text
+- Barcode lookup through Open Food Facts (and, from the server, USDA FoodData Central and UPCitemdb), OCR label scanning, or pasted label text
 - Scan groceries mode (/pantry/scan): save item after item, and choose update or new size when a barcode is already saved
 - Automatic macro totals (calories, protein, carbs, fat), per meal and per serving
 - Daily macro targets, with each meal shown as a share of them
@@ -194,6 +194,9 @@ npm run preview
      (previews and staging set it to `mealprep_staging`)
    - `MAIL_FROM_NAME` — display name on the From header. Defaults to
      `Meal Prep Pantry`
+   - `FDC_API_KEY` — a free api.data.gov key for USDA FoodData Central, the
+     second barcode source. Without it FoodData Central is skipped. Keep it in
+     Vercel only, never in the repository
    - `KROGER_CLIENT_ID` and `KROGER_CLIENT_SECRET` — Kroger store search and
      prices (see Install). Kept on the server only
 
@@ -330,7 +333,7 @@ meal-prep-pantry/
 │   │   └── profile.js        # GET, PUT name and daily targets
 │   ├── ingredient.js         # GET, PUT, DELETE one pantry item by ?id=
 │   ├── meal.js               # GET, PUT, DELETE one meal by ?id=
-│   └── product.js            # GET one product by ?gtin= from the shared products cache or Open Food Facts; Kroger stores by ?zip= and a price by ?upc=&locationId= (signed-in users; the 12th function, Vercel Hobby's limit)
+│   └── product.js            # GET one product by ?gtin= from the shared products cache or the sources in productLookup.js (Open Food Facts, FoodData Central, UPCitemdb); Kroger stores by ?zip= and a price by ?upc=&locationId= (signed-in users; the 12th function, Vercel Hobby's limit)
 ├── lib/                      # Server-side shared code
 │   ├── auth.js               # JWT sign, verify, response helpers
 │   ├── kroger.js             # Kroger API client: app token, stores near a ZIP (findLocations), a UPC's price at a store (getProductAtLocation)
@@ -339,7 +342,7 @@ meal-prep-pantry/
 │   ├── mealItems.js          # Resolves meal rows linked to items
 │   ├── migrateMealItems.js   # Plans linking old meal rows to items (planMigration)
 │   ├── mongodb.js            # Connection and index creation
-│   ├── productLookup.js      # Product lookup by GTIN-14: the ordered sources (Open Food Facts), the Product shape, and the products cache rules (getProduct)
+│   ├── productLookup.js      # Product lookup by GTIN-14: the ordered sources (Open Food Facts, USDA FoodData Central, UPCitemdb), the Product shape, and the products cache rules (getProduct)
 │   ├── passwordRules.js      # Password length limits shared by the API and the front end (MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES)
 │   ├── rateLimit.js          # Client IP lookup (getClientKey) for the per-IP limits
 │   ├── rateLimitStore.js     # Fixed-window rate limiter with counters in MongoDB (consumeWindow, resetWindow), so login, sign-up, password-reset, change-password and delete-account limits hold across serverless instances
@@ -424,6 +427,10 @@ meal-prep-pantry/
 - Mass and volume convert into each other only for ingredients that have a density. Meals
   and pantry items without one still show grams and cups separately.
 - Open Food Facts coverage is good for packaged groceries and thin for fresh produce.
+- USDA FoodData Central is asked only when `FDC_API_KEY` is set, and covers US branded foods only.
+- UPCitemdb's free trial allows 6 lookups a minute and 100 a day, shared by all users. Past
+  that, a lookup that reaches it answers 'unavailable' until the window resets. It gives a
+  name, brand, image and package size but no nutrition.
 - Gmail caps a free account near 500 recipients per day. Password resets sit far below that, but it is not a bulk sending path.
 - There is no pagination on the dashboard.
 - The PWA has a manifest and an icon but no offline service worker yet.

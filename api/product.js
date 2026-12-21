@@ -1,4 +1,4 @@
-import { getProductsCollection } from '../lib/mongodb.js';
+import { getProductsCollection, getRateLimitsCollection } from '../lib/mongodb.js';
 import { authenticateRequest, sendError, sendSuccess } from '../lib/auth.js';
 import { validateGtinQuery, validateZipQuery, validateKrogerPriceQuery } from '../lib/validation.js';
 import { normalizeGtin } from '../lib/gtin.js';
@@ -6,7 +6,8 @@ import { getProduct } from '../lib/productLookup.js';
 import { lookupLocations, lookupPrice } from '../lib/krogerLookup.js';
 
 // GET /api/product?gtin={digits}: one product by barcode, from the shared
-// products cache or, when that is missing or old, from Open Food Facts.
+// products cache or, when that is missing or old, from the sources in
+// lib/productLookup.js (Open Food Facts, FoodData Central, UPCitemdb).
 // Answers {gtin, product, source, cached, stale, reason}; see getProduct.
 //
 // GET /api/product?zip={5 digits}: Kroger stores near a ZIP code, {locations}.
@@ -64,6 +65,7 @@ export default async function handler(req, res) {
     const gtin = normalizeGtin(rawGtin);
     const { product, source, cached, stale, reason } = await getProduct(gtin, {
       collection: await getProductsCollection(),
+      rateLimits: await getRateLimitsCollection(),
     });
 
     return sendSuccess(res, { gtin, product, source, cached, stale, reason });
