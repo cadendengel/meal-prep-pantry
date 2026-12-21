@@ -514,6 +514,9 @@ body {
 
 .section-header h3 {
   margin-bottom: 0;
+  /* A store name can be 60 characters with no spaces. */
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Ingredient Row */
@@ -1500,6 +1503,7 @@ body {
   color: #6b7280;
   font-size: 0.875rem;
   margin-bottom: 0.4rem;
+  overflow-wrap: anywhere;
 }
 
 /* ==========================================================================

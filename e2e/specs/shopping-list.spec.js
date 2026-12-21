@@ -42,7 +42,7 @@ test.describe('shopping list', () => {
     await page.goto('/shopping-list');
     await page.getByRole('checkbox').first().check();
 
-    await expect(page.getByRole('heading', { name: 'HEB' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'H-E-B' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Amazon' })).toBeVisible();
     await expect(page.getByRole('heading', { name: /Other \/ no link/ })).toBeVisible();
 
@@ -309,7 +309,7 @@ async function readDownload(download) {
 }
 
 /**
- * Seed item Oats (HEB, $4.00 for 10 x 40 g) with backup Oats B (Kroger,
+ * Seed item Oats (H-E-B, $4.00 for 10 x 40 g) with backup Oats B (Kroger,
  * $3.00 for 10 x 40 g), and two meals using Oats for 2 and 1 servings.
  */
 async function seedOatsMeals(api, token) {
@@ -357,7 +357,7 @@ test.describe('shopping list with items and backups', () => {
     await expect(row.locator('.shopping-qty')).toHaveText(' — 120 g');
     await expect(row).toContainText('$0.90');
     await expect(row.getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://www.kroger.com/oats-b');
-    await expect(page.getByRole('heading', { name: 'HEB' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'H-E-B' })).toHaveCount(0);
     // $1.20 less the $0.30 saved.
     await expect(page.locator('.macro-totals')).toContainText('$0.90');
 
@@ -367,13 +367,13 @@ test.describe('shopping list with items and backups', () => {
     expect(lines).toContain('## Kroger');
     expect(lines).toContain('- Oats B (swapped from Oats) — 120 g ($0.90)');
     expect(lines.some((l) => l.startsWith('- Oats —'))).toBe(false);
-    expect(lines).not.toContain('## HEB');
+    expect(lines).not.toContain('## H-E-B');
     expect(lines).toContain('Estimated total: $0.90');
 
     // Back to the primary.
     await page.locator('.shopping-item', { hasText: 'Oats B' }).getByLabel('Buy instead')
       .selectOption({ label: 'Primary: Oats' });
-    await expect(page.getByRole('heading', { name: 'HEB' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'H-E-B' })).toBeVisible();
     await expect(page.locator('.macro-totals')).toContainText('$1.20');
   });
 
@@ -390,7 +390,7 @@ test.describe('shopping list with items and backups', () => {
     await expect(row.locator('.picker-name')).toHaveText(/^Oats — 120 g/);
     await expect(row.locator('.swap-note')).toHaveCount(0);
     await expect(row.getByLabel('Buy instead').locator('option:checked')).toHaveText('Primary: Oats');
-    await expect(page.getByRole('heading', { name: 'HEB' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'H-E-B' })).toBeVisible();
   });
 
   test('an old meal builds its lines without a Buy instead select', async ({

@@ -8,7 +8,7 @@ charge); a paid-only source is listed as ❌ with the reason.
 Legend: ✅ in the app · 🟡 planned (a card exists) · ❓ exists, not yet verified (terms, limits or
 behaviour) · ❌ no free, official route known.
 
-Last updated: 2026-12-21 (Kroger exact product and price by UPC per store, FAC-530). 2026-12-20: first version, from desk research; nothing below ❓ has been tried yet. Walmart, Amazon / Amazon Fresh, Whole Foods and Instacart terms read from the programs' own pages (see Verified under Stores; FAC-528). Search link: every store with a site search has one (FAC-527). Link → store: the real domains of the Kroger banners, Whole Foods, Aldi, Trader Joe's, Piggly Wiggly and Meijer are now recognised (FAC-526).
+Last updated: 2026-12-21 (Store chosen per item, FAC-532; Kroger exact product and price by UPC per store, FAC-530). 2026-12-20: first version, from desk research; nothing below ❓ has been tried yet. Walmart, Amazon / Amazon Fresh, Whole Foods and Instacart terms read from the programs' own pages (see Verified under Stores; FAC-528). Search link: every store with a site search has one (FAC-527). Link → store: the real domains of the Kroger banners, Whole Foods, Aldi, Trader Joe's, Piggly Wiggly and Meijer are now recognised (FAC-526).
 
 ## Store-independent input methods
 
@@ -31,7 +31,7 @@ How a product's identity and nutrition get into the app, whatever store it is bo
 ## Stores
 
 Columns:
-- **Link → store**: a pasted product URL is recognised as this store (src/utils/nutritionParser.js storeMap).
+- **Link → store**: a pasted product URL is recognised as this store (src/utils/nutritionParser.js STORE_MAP).
 - **Search link**: the app can open the store's own search for a barcode or name (no API).
   Built by src/utils/storeSearch.js (SEARCH_STORES, buildStoreSearchUrl) and shown on /items (Pantry) cards and
   /shopping-list rows: 'Search name' searches brand and name; 'Search barcode' searches the barcode's digits and
@@ -80,7 +80,7 @@ Read from each program owner's own pages. Nothing is built on any of them; no ac
 | Method | Status | Notes |
 |---|---|---|
 | Price you enter, remembered per item per store | 🟡 | builds a personal price history; "cheapest place I've bought this" |
-| Store chosen per item (not only from a URL) | 🟡 | lets the shopping list group items with no link |
+| Store chosen per item (not only from a URL) | ✅ | a Store box on each item, filled from the Product URL when blank; the shopping list and meal page use it, else the link's store |
 
 ## Sources
 

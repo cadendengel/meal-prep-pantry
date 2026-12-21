@@ -44,7 +44,7 @@ export function mealsToCsv(meals) {
   const header = [
     'Meal', 'Servings Per Meal', 'Ingredient', 'Item ID', 'Backup Item IDs', 'Serving Size', 'Serving Unit',
     'Servings Used', 'Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)',
-    'Price', 'Store URL', 'Notes',
+    'Price', 'Store URL', 'Store', 'Notes',
   ];
 
   const rows = [header];
@@ -52,7 +52,7 @@ export function mealsToCsv(meals) {
   for (const meal of meals) {
     const ingredients = Array.isArray(meal.ingredients) ? meal.ingredients : [];
     if (ingredients.length === 0) {
-      rows.push([meal.name, meal.servingsPerMeal, '(no ingredients)', '', '', '', '', '', '', '', '', '', '', '', meal.notes || '']);
+      rows.push([meal.name, meal.servingsPerMeal, '(no ingredients)', '', '', '', '', '', '', '', '', '', '', '', '', meal.notes || '']);
       continue;
     }
     for (const ingredient of ingredients) {
@@ -72,6 +72,7 @@ export function mealsToCsv(meals) {
         totals.fat.toFixed(1),
         ingredient.price ?? '',
         ingredient.productUrl || '',
+        ingredient.store || '',
         ingredient.notes || '',
       ]);
     }
@@ -98,7 +99,7 @@ export function pantryToCsv(items) {
   const header = [
     'ID', 'Name', 'Brand', 'Barcode', 'Package size', 'Serving Size', 'Serving Unit',
     'Servings Per Container', 'Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)',
-    'Price', 'Cup Weight (g)', 'Store URL', 'Notes',
+    'Price', 'Cup Weight (g)', 'Store URL', 'Store', 'Notes',
   ];
 
   const rows = [header];
@@ -121,6 +122,7 @@ export function pantryToCsv(items) {
       item.price,
       cupWeightCell(item.density),
       item.productUrl,
+      item.store,
       item.notes,
     ].map((value) => (typeof value === 'number' && !Number.isFinite(value) ? '' : value)));
   }

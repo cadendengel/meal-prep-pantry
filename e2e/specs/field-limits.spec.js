@@ -49,6 +49,7 @@ test.describe('field limits', () => {
     expect(
       await fillAndMeasure(row.getByLabel('Product URL', { exact: true }), `https://example.com/${'p'.repeat(2080)}`)
     ).toBe(2048);
+    expect(await fillAndMeasure(row.getByLabel('Store', { exact: true }), 's'.repeat(80))).toBe(60);
     expect(await fillAndMeasure(row.getByLabel('Notes', { exact: true }), 'x'.repeat(1200))).toBe(1000);
   });
 
@@ -64,6 +65,7 @@ test.describe('field limits', () => {
     expect(
       await fillAndMeasure(form.getByLabel('Product URL', { exact: true }), `https://example.com/${'p'.repeat(2080)}`)
     ).toBe(2048);
+    expect(await fillAndMeasure(form.getByLabel('Store', { exact: true }), 's'.repeat(80))).toBe(60);
     expect(await fillAndMeasure(form.getByLabel('Notes', { exact: true }), 'x'.repeat(1200))).toBe(1000);
   });
 

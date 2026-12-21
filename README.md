@@ -17,7 +17,7 @@ A cloud-based meal builder. It tracks meals, ingredients and macros, with links 
 - Cost tracking, both store cost and the portion actually used
 - Sortable ingredient table on desktop, cards on mobile
 - CSV and JSON export
-- Store detection from a product URL (HEB, Walmart, Sam's Club and others)
+- A store per item, typed in or detected from its product URL (H-E-B, Walmart, Sam's Club and others)
 - JWT authentication with bcrypt password hashing, and password reset by email
 - Installable as a PWA
 
@@ -296,7 +296,7 @@ On Items, choose "Scan groceries" (or open `/pantry/scan`). Type or scan a barco
 
 ### Product links
 
-Enter a full `http://` or `https://` product URL. The app derives the store name from the host and shows an "Open" link on the meal view. Other URL schemes are rejected. Adding items to a cart is manual. [docs/STORES.md](docs/STORES.md) lists the supported stores and input methods and is updated by every store or input-method change.
+Enter a full `http://` or `https://` product URL. The app shows an "Open" link on the meal view. Leaving the Product URL box fills a blank Store with the name derived from the host; a store you typed is kept. The shopping list and the meal view use the item's Store, or the URL's store when it has none. Other URL schemes are rejected. Adding items to a cart is manual. [docs/STORES.md](docs/STORES.md) lists the supported stores and input methods and is updated by every store or input-method change.
 
 ## Data storage
 
