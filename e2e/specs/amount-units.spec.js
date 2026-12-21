@@ -1,6 +1,6 @@
 import {
-  test, expect, seedMeal, setOcrResult, uploadLabelImage, fillAndSettle, OFF_PRODUCT,
-  confirmProduct,
+  test, expect, seedMeal, setOcrResult, uploadLabelImage, fillAndSettle,
+  confirmProduct, stubOats,
 } from '../fixtures.js';
 
 /**
@@ -55,24 +55,22 @@ test.describe('filling the density', () => {
     await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('240');
   });
 
-  test('a barcode lookup fills the cup weight when the product has one', async ({ signedInPage: page }) => {
-    // Registered after the fixture's route, so it takes priority.
-    await page.route('**/world.openfoodfacts.org/**', (route) => route.fulfill({
-      json: { ...OFF_PRODUCT, product: { ...OFF_PRODUCT.product, serving_size: '1 cup (240 g)' } },
-    }));
+  test('a barcode lookup fills the cup weight when the product has one', async ({ signedInPage: page, api }) => {
+    const code = await stubOats(api, { serving_size: '1 cup (240 g)' });
     await addIngredientRow(page);
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
+    await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
     await confirmProduct(page);
 
     await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('240');
   });
 
-  test('a barcode lookup without a density keeps the entered cup weight', async ({ signedInPage: page }) => {
+  test('a barcode lookup without a density keeps the entered cup weight', async ({ signedInPage: page, api }) => {
+    // The stub product has a "40 g" serving: no density.
+    const code = await stubOats(api);
     await addIngredientRow(page);
     await fillAndSettle(page.getByLabel('Weight of 1 cup (g)'), '118.3');
-    // The fixture's stub product has a "40 g" serving: no density.
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
+    await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
     await confirmProduct(page);
 
@@ -92,12 +90,10 @@ test.describe('filling the serving size', () => {
     await expect(page.getByLabel('Unit', { exact: true })).toHaveValue('tbsp');
   });
 
-  test('a barcode lookup fills a fractional cup', async ({ signedInPage: page }) => {
-    await page.route('**/world.openfoodfacts.org/**', (route) => route.fulfill({
-      json: { ...OFF_PRODUCT, product: { ...OFF_PRODUCT.product, serving_size: '1/2 cup (60 g)' } },
-    }));
+  test('a barcode lookup fills a fractional cup', async ({ signedInPage: page, api }) => {
+    const code = await stubOats(api, { serving_size: '1/2 cup (60 g)' });
     await addIngredientRow(page);
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
+    await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
     await confirmProduct(page);
 

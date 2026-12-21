@@ -5,8 +5,9 @@ import AppNav from '../components/AppNav.jsx';
 import { getStoreFromUrl } from '../utils/nutritionParser.js';
 import { getMeal } from '../utils/api.js';
 import {
-  calculateIngredientTotals, displayServings, displayText,
+  calculateIngredientTotals, displayServings, displayText, backupDiffers,
 } from '../utils/mealCalc.js';
+import { rowBackups } from '../utils/mealIngredient.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
 import { convert, isCountUnit } from '../utils/units.js';
 import { mealsToCsv, downloadText, datedFilename } from '../utils/exportData.js';
@@ -51,6 +52,39 @@ function per100(ingredient) {
     calories: (Number(ingredient.caloriesPerServing) || 0) * factor,
     protein: (Number(ingredient.proteinPerServing) || 0) * factor,
   };
+}
+
+/**
+ * A linked ingredient's backups in order, noting any whose macros for the
+ * same amount differ a lot from the primary's, and a note when the primary
+ * item was deleted. Rows saved before items existed show nothing.
+ */
+function BackupNotes({ ingredient }) {
+  const backups = rowBackups(ingredient);
+  const primaryName = displayText(ingredient.name) || 'the item';
+  return (
+    <>
+      {ingredient.itemMissing === true && (
+        <div className="serving-detail">Item deleted; showing last saved values.</div>
+      )}
+      {backups.length > 0 && (
+        <div className="ingredient-backups">
+          <span>Backups:</span>
+          <ol>
+            {backups.map((backup) => (
+              <li key={backup.id}>
+                {displayText(backup.name) || 'Unnamed item'}
+                {displayText(backup.brand) && ` · ${backup.brand}`}
+                {backupDiffers(ingredient, backup, ingredient.servingsUsed) && (
+                  <> <span className="backup-note">macros differ a lot from {primaryName}</span></>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </>
+  );
 }
 
 function MealView({ user, onLogout, targets }) {
@@ -215,6 +249,7 @@ function MealView({ user, onLogout, targets }) {
                         <th scope="row" className="row-header">
                           {ingredient.name}
                           {displayText(ingredient.notes) && <div className="ingredient-notes">{ingredient.notes}</div>}
+                          <BackupNotes ingredient={ingredient} />
                         </th>
                         <td>
                           {ingredient.servingsUsed ?? 0} servings
@@ -276,6 +311,7 @@ function MealView({ user, onLogout, targets }) {
                       </div>
                     )}
                     {displayText(ingredient.notes) && <div className="ingredient-notes">{ingredient.notes}</div>}
+                    <BackupNotes ingredient={ingredient} />
                     {isSafeHttpUrl(ingredient.productUrl) && (
                       <a href={ingredient.productUrl} target="_blank" rel="noopener noreferrer" className="product-link">
                         Open product page

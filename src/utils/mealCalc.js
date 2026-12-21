@@ -271,3 +271,30 @@ export function equivalentServings(primary, backup, servingsUsed) {
   if (converted === null || !Number.isFinite(converted)) return fallback;
   return converted / backupQty;
 }
+
+/**
+ * Whether a backup item's macros differ a lot from the primary's for the
+ * same amount used.
+ *
+ * The primary is taken at servingsUsed and the backup at the equivalent
+ * servings (equivalentServings). A macro differs a lot when the gap is at
+ * least 20% of the primary's value and at least 5 (kcal or g). Missing
+ * values count as 0.
+ *
+ * @param {object} primary - The row's primary item values
+ * @param {object} backup - A backup item's values
+ * @param {number | string} servingsUsed - Servings of primary the meal uses
+ * @returns {boolean} True when any of calories, protein, carbs or fat differs a lot
+ */
+export function backupDiffers(primary, backup, servingsUsed) {
+  const a = calculateIngredientTotals({ ...primary, servingsUsed });
+  const b = calculateIngredientTotals({
+    ...backup,
+    servingsUsed: equivalentServings(primary, backup, servingsUsed),
+  });
+  return ['calories', 'protein', 'carbs', 'fat'].some((key) => {
+    const diff = Math.abs(b[key] - a[key]);
+    // diff * 5 >= |a| is "at least 20%", written without 0.2 to avoid float error.
+    return diff >= 5 && diff * 5 >= Math.abs(a[key]);
+  });
+}

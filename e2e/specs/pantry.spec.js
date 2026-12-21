@@ -1,6 +1,6 @@
 import {
   test, expect, seedPantryItem, seedMeal, PANTRY_ITEM, OFF_PRODUCT, fillAndSettle, uniqueClientIp,
-  confirmProduct,
+  confirmProduct, stubProduct, stubOats, uniqueGtin,
 } from '../fixtures.js';
 
 test.describe('pantry', () => {
@@ -21,28 +21,37 @@ test.describe('pantry', () => {
     await expect(page.getByRole('heading', { name: /Your items \(1\)/ })).toBeVisible();
   });
 
-  test('fills the form from a barcode lookup', async ({ signedInPage: page }) => {
+  test('fills the form from a barcode lookup', async ({ signedInPage: page, api }) => {
+    const code = await stubOats(api);
+    const requested = [];
+    page.on('request', (request) => requested.push(request.url()));
     await page.goto('/items');
 
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
+    await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
     await confirmProduct(page);
 
-    await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
+    // The toast names the database the server found the product in.
+    await expect(page.locator('.toast-success')).toContainText(
+      'Found E2E Stub Oats in Open Food Facts. Check the numbers before saving.'
+    );
     await expect(page.getByLabel('Name', { exact: false }).first()).toHaveValue('E2E Stub Oats');
     // Only the first brand is kept.
     await expect(page.getByLabel('Brand')).toHaveValue('Stubbco');
     await expect(page.getByLabel('Calories')).toHaveValue('150');
     await expect(page.getByLabel('Serving size', { exact: true })).toHaveValue('40');
     // The lookup saves the barcode in its 14-digit GTIN form.
-    await expect(page.locator('#pantry-barcode')).toHaveValue('09999999999994');
+    await expect(page.locator('#pantry-barcode')).toHaveValue(`0${code}`);
+
+    // The browser asks only the app's own server, never a product database.
+    expect(requested.filter((url) => /openfoodfacts\.org/.test(url))).toEqual([]);
+    expect(requested.filter((url) => url.includes(`/api/product?gtin=0${code}`))).toHaveLength(1);
   });
 
-  test('reports a wrong check digit without asking Open Food Facts', async ({ signedInPage: page }) => {
+  test('reports a wrong check digit without asking the server', async ({ signedInPage: page }) => {
     let requests = 0;
-    await page.route('**/world.openfoodfacts.org/**', (route) => {
-      requests += 1;
-      return route.fulfill({ json: OFF_PRODUCT });
+    page.on('request', (request) => {
+      if (request.url().includes('/api/product')) requests += 1;
     });
     await page.goto('/items');
 
@@ -75,14 +84,13 @@ test.describe('pantry', () => {
     await expect(page.getByLabel('Package size')).toHaveValue('18 oz');
   });
 
-  test('a lookup without a package size leaves the Package size as typed', async ({ signedInPage: page }) => {
+  test('a lookup without a package size leaves the Package size as typed', async ({ signedInPage: page, api }) => {
+    const code = await stubOats(api);
     await page.goto('/items');
 
     await fillAndSettle(page.getByLabel('Package size'), '18 oz');
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
+    await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
-    await confirmProduct(page);
-
     await confirmProduct(page);
     await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
     await expect(page.getByLabel('Package size')).toHaveValue('18 oz');
@@ -106,16 +114,37 @@ test.describe('pantry', () => {
     await expect(page.getByText(/Package:/)).toHaveCount(0);
   });
 
-  test('recovers when Open Food Facts did not answer a barcode lookup', async ({ signedInPage: page }) => {
-    // Neither fulfilled nor continued: the request hangs.
-    await page.route('**/world.openfoodfacts.org/**', () => {});
+  test('says the product databases could not be reached when Open Food Facts does not answer', async ({
+    signedInPage: page, api,
+  }) => {
+    // Slower than the server's 5-second limit per source, so the server
+    // gives up and answers reason 'unavailable'.
+    const code = uniqueGtin();
+    await stubProduct(api, 'off', code, { body: { ...OFF_PRODUCT, product: { ...OFF_PRODUCT.product, code } }, delayMs: 8000 });
     await page.goto('/items');
 
-    await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
+    await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
 
-    await expect(page.locator('.toast-error'))
-      .toContainText('did not answer within 10 seconds', { timeout: 15_000 });
+    await expect(page.locator('.toast-error')).toContainText(
+      'The product databases could not be reached. Try again, or enter the values by hand.',
+      { timeout: 15_000 }
+    );
+    await expect(page.getByRole('button', { name: 'Look up' })).toBeEnabled();
+    expect(await page.getByText(/No product found/).count()).toBe(0);
+  });
+
+  test('says no product was found for a code no database knows', async ({ signedInPage: page }) => {
+    // Not programmed in the stub, so every source answers 404.
+    const code = uniqueGtin();
+    await page.goto('/items');
+
+    await fillAndSettle(page.getByLabel('Barcode').first(), code);
+    await page.getByRole('button', { name: 'Look up' }).click();
+
+    await expect(page.locator('.toast-error')).toContainText(
+      `No product found for ${code}. Enter the values by hand, or scan the label.`
+    );
     await expect(page.getByRole('button', { name: 'Look up' })).toBeEnabled();
   });
 
@@ -237,6 +266,114 @@ test.describe('pantry', () => {
     await expect(page.getByText('Nothing saved yet')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Private Item' })).toHaveCount(0);
   });
+  test.describe('Already in your pantry', () => {
+    const auth = (token) => ({ headers: { authorization: `Bearer ${token}` } });
+    const list = async (api, token) =>
+      (await (await api.get('/api/ingredients', auth(token))).json()).ingredients;
+    const dialog = (page) => page.getByRole('alertdialog', { name: 'Already in your pantry' });
+    const add = (page) => page.getByRole('button', { name: 'Add item', exact: true }).click();
+    const fillForm = async (page, { name, barcode, calories }) => {
+      await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), name);
+      if (barcode) await fillAndSettle(page.locator('#pantry-barcode'), barcode);
+      if (calories) await fillAndSettle(page.getByLabel('Calories'), calories);
+    };
+
+    test('asks with same barcode when the 12-digit form of a saved 13-digit barcode is added', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Cola', barcode: '0036000291452' });
+      await page.goto('/items');
+      await fillForm(page, { name: 'Cola Zero', barcode: '036000291452' });
+      await add(page);
+
+      await expect(dialog(page)).toBeVisible();
+      await expect(dialog(page)).toContainText('"Cola"');
+      await expect(dialog(page)).toContainText('same barcode');
+      expect(await list(api, account.token)).toHaveLength(1);
+    });
+
+    test('asks with same name when oats is added and Oats is saved without a barcode', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Oats', barcode: '' });
+      await page.goto('/items');
+      await fillForm(page, { name: 'oats' });
+      await add(page);
+
+      await expect(dialog(page)).toBeVisible();
+      await expect(dialog(page)).toContainText('"Oats"');
+      await expect(dialog(page)).toContainText('same name');
+      expect(await list(api, account.token)).toHaveLength(1);
+    });
+
+    test('saves a second item with no prompt when the different barcode belongs to another product', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Oats', barcode: '8888888888888' });
+      await page.goto('/items');
+      await fillForm(page, { name: 'Oats', barcode: '9999999999994' });
+      await add(page);
+
+      await expect(page.getByText('Saved Oats.')).toBeVisible();
+      expect(await dialog(page).count()).toBe(0);
+      expect(await list(api, account.token)).toHaveLength(2);
+    });
+
+    test('Update changes the matched item with the form values and keeps its old price', async ({
+      signedInPage: page, api, account,
+    }) => {
+      const seeded = await seedPantryItem(api, account.token, {
+        name: 'Cola', barcode: '0036000291452', price: 2.5, caloriesPerServing: 100, brand: 'Fizzco',
+      });
+      await page.goto('/items');
+      await fillForm(page, { name: 'Cola', barcode: '036000291452', calories: '120' });
+      await add(page);
+
+      const put = page.waitForResponse((r) => r.url().includes('/api/ingredient?id=') && r.request().method() === 'PUT');
+      await dialog(page).getByRole('button', { name: 'Update Cola' }).click();
+      expect((await put).status()).toBe(200);
+      await expect(page.getByText('Updated Cola.')).toBeVisible();
+      await expect(dialog(page)).toHaveCount(0);
+
+      const items = await list(api, account.token);
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({ id: seeded.id, caloriesPerServing: 120, price: 2.5, brand: 'Fizzco' });
+      await expect(page.getByRole('heading', { name: /Your items \(1\)/ })).toBeVisible();
+      await expect(page.getByLabel('Calories')).toHaveValue('');
+    });
+
+    test('Add anyway saves a second item', async ({ signedInPage: page, api, account }) => {
+      await seedPantryItem(api, account.token, { name: 'Cola', barcode: '0036000291452' });
+      await page.goto('/items');
+      await fillForm(page, { name: 'Cola', barcode: '036000291452' });
+      await add(page);
+
+      const post = page.waitForResponse((r) => r.url().endsWith('/api/ingredients') && r.request().method() === 'POST');
+      await dialog(page).getByRole('button', { name: 'Add anyway' }).click();
+      expect((await post).status()).toBe(201);
+      await expect(page.getByText('Saved Cola.')).toBeVisible();
+      expect(await list(api, account.token)).toHaveLength(2);
+      await expect(page.getByRole('heading', { name: /Your items \(2\)/ })).toBeVisible();
+    });
+
+    test('Cancel saves nothing and keeps the form filled', async ({ signedInPage: page, api, account }) => {
+      await seedPantryItem(api, account.token, { name: 'Cola', barcode: '0036000291452' });
+      await page.goto('/items');
+      await fillForm(page, { name: 'Cola Zero', barcode: '036000291452', calories: '120' });
+      const writes = [];
+      page.on('request', (r) => { if (r.url().includes('/api/ingredient') && r.method() !== 'GET') writes.push(r.url()); });
+      await add(page);
+
+      await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(page.getByLabel('Name', { exact: false }).first()).toHaveValue('Cola Zero');
+      await expect(page.locator('#pantry-barcode')).toHaveValue('036000291452');
+      await expect(page.getByLabel('Calories')).toHaveValue('120');
+      expect(writes).toEqual([]);
+      expect(await list(api, account.token)).toHaveLength(1);
+    });
+  });
+
   test.describe('density (weight of 1 cup)', () => {
     const auth = (token) => ({ headers: { authorization: `Bearer ${token}` } });
     const pantryList = async (api, token) =>
@@ -338,31 +475,25 @@ test.describe('pantry', () => {
       await expect(card(page, 'Real Serving').locator('.meal-meta')).toContainText('per 32 g');
     });
 
-    test('fills the cup weight from the barcode lookup', async ({ signedInPage: page }) => {
-      await page.route('**/world.openfoodfacts.org/**', (route) => route.fulfill({
-        json: {
-          status: 1,
-          product: {
-            ...OFF_PRODUCT.product,
-            code: '8888888888888',
-            product_name: 'E2E Stub Milk',
-            serving_size: '1 cup (240 ml)',
-            serving_quantity: 228,
-            serving_quantity_unit: 'g',
-          },
-        },
-      }));
+    test('fills the cup weight from the barcode lookup', async ({ signedInPage: page, api }) => {
+      const code = await stubOats(api, {
+        product_name: 'E2E Stub Milk',
+        serving_size: '1 cup (240 ml)',
+        serving_quantity: 228,
+        serving_quantity_unit: 'g',
+      });
       await page.goto('/items');
-      await fillAndSettle(page.getByLabel('Barcode').first(), '8888888888888');
+      await fillAndSettle(page.getByLabel('Barcode').first(), code);
       await page.getByRole('button', { name: 'Look up' }).click();
       await confirmProduct(page);
       await expect(page.getByText(/Found E2E Stub Milk/)).toBeVisible();
       await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('224.8');
     });
 
-    test('leaves the cup weight empty when the lookup has no density', async ({ signedInPage: page }) => {
+    test('leaves the cup weight empty when the lookup has no density', async ({ signedInPage: page, api }) => {
+      const code = await stubOats(api);
       await page.goto('/items');
-      await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999994');
+      await fillAndSettle(page.getByLabel('Barcode').first(), code);
       await page.getByRole('button', { name: 'Look up' }).click();
       await confirmProduct(page);
       await expect(page.getByText(/Found E2E Stub Oats/)).toBeVisible();
@@ -376,7 +507,7 @@ test.describe('pantry', () => {
       await page.goto('/meal/new');
       await fillAndSettle(page.getByLabel('Meal Name'), 'Density Meal');
       await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
-      await page.getByRole('button', { name: 'Add from pantry' }).click();
+      await page.getByRole('button', { name: 'Add items' }).click();
       await page.getByRole('checkbox').first().check();
       await page.getByRole('button', { name: /Add 1 to meal/ }).click();
       await fillAndSettle(page.getByLabel('Amount used', { exact: true }), '50');
@@ -396,10 +527,13 @@ test.describe('pantry', () => {
     }) => {
       await seedPantryItem(api, account.token, { name: 'Sugar', density: 0.5 });
       await page.goto('/meal/new');
-      await page.getByRole('button', { name: 'Add from pantry' }).click();
+      await page.getByRole('button', { name: 'Add items' }).click();
       await page.getByRole('checkbox').first().check();
       await page.getByRole('button', { name: /Add 1 to meal/ }).click();
-      await expect(page.getByLabel('Weight of 1 cup (g)')).toHaveValue('118.3');
+      // A row added from items shows the item's cup weight as text.
+      const cupWeight = page.locator('.item-values dt', { hasText: 'Weight of 1 cup (g)' })
+        .locator('xpath=following-sibling::dd[1]');
+      await expect(cupWeight).toHaveText('118.3');
     });
 
     test('fits a phone', async ({ signedInPage: page }) => {
@@ -461,7 +595,7 @@ test.describe('serving units', () => {
     await page.goto('/meal/new');
     await fillAndSettle(page.getByLabel('Meal Name'), 'Old Unit Meal');
     await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     await page.getByRole('checkbox').first().check();
     await page.getByRole('button', { name: /Add 1 to meal/ }).click();
 
@@ -471,7 +605,9 @@ test.describe('serving units', () => {
     await page.getByRole('button', { name: 'Save Meal' }).click();
     const response = await save;
     expect(response.status()).toBe(201);
-    expect((await response.json()).meal.ingredients[0].servingSizeUnit).toBe('serving');
+    // The row is sent with a unit the API accepts. The response resolves the
+    // linked row from the stored item, which holds 'g'.
+    expect(response.request().postDataJSON().ingredients[0].servingSizeUnit).toBe('serving');
   });
 
   test('opens an item stored with an unknown unit as serving and saves it', async ({
@@ -504,7 +640,7 @@ test.describe('serving units', () => {
       (r) => r.url().includes('/api/ingredients') && r.request().method() === 'POST'
     );
     await page.getByRole('button', { name: 'Expand ingredient 1' }).click();
-    await page.getByRole('button', { name: 'Save to pantry' }).click();
+    await page.getByRole('button', { name: 'Save to items' }).click();
     const response = await save;
     expect(response.status()).toBe(201);
     expect((await response.json()).ingredient.servingSizeUnit).toBe('serving');
@@ -526,12 +662,35 @@ test.describe('save to pantry from a meal row', () => {
     return writes;
   }
 
-  async function addFromPantry(page) {
-    await page.goto('/meal/new');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
-    await page.getByRole('checkbox').first().check();
-    await page.getByRole('button', { name: /Add 1 to meal/ }).click();
+  /**
+   * Open a meal saved before rows were linked: its row records the item it
+   * was copied from (sourceIngredientId) but has no itemId, so it stays
+   * editable and offers 'Save to items'. A row added with 'Add items' now is
+   * linked and has no such button.
+   */
+  async function openUnlinkedRow(page, api, account, item) {
+    const meal = await seedMeal(api, account.token, {
+      ingredients: [{
+        id: 'seed-1',
+        name: item.name,
+        sourceIngredientId: item.id,
+        servingSizeQuantity: item.servingSizeQuantity,
+        servingSizeUnit: item.servingSizeUnit,
+        caloriesPerServing: item.caloriesPerServing,
+        servingsUsed: 1,
+      }],
+    });
+    await page.goto(`/meal/${meal.id}/edit`);
+    await page.getByRole('button', { name: 'Expand ingredient 1' }).click();
     await expect(page.getByLabel('Calories')).toBeVisible();
+    return meal;
+  }
+
+  // The row turned into a linked row: read-only, with no save button.
+  async function expectLinked(page) {
+    await expect(page.getByText('Values come from this item. Edit it on the Items page.')).toBeVisible();
+    await expect(page.getByLabel('Calories')).toHaveCount(0);
+    await expect(saveButton(page)).toHaveCount(0);
   }
 
   async function pantryItems(api, account) {
@@ -546,13 +705,13 @@ test.describe('save to pantry from a meal row', () => {
   }
 
   const dialog = (page) => page.getByRole('alertdialog', { name: 'Update pantry item' });
-  const saveButton = (page) => page.getByRole('button', { name: 'Save to pantry' });
+  const saveButton = (page) => page.getByRole('button', { name: 'Save to items' });
 
   test('updates the pantry item a row was added from and keeps its brand', async ({
     signedInPage: page, api, account,
   }) => {
     const seeded = await seedPantryItem(api, account.token);
-    await addFromPantry(page);
+    await openUnlinkedRow(page, api, account, seeded);
     await fillAndSettle(page.getByLabel('Calories'), '200');
     const writes = recordPantryWrites(page);
 
@@ -570,6 +729,7 @@ test.describe('save to pantry from a meal row', () => {
     await expect(page.getByText('Updated E2E Peanut Butter in your pantry.')).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
     expect(writes.filter((w) => w.startsWith('POST'))).toEqual([]);
+    await expectLinked(page);
 
     const items = await pantryItems(api, account);
     expect(items).toHaveLength(1);
@@ -582,8 +742,8 @@ test.describe('save to pantry from a meal row', () => {
   });
 
   test('changes nothing when the update is cancelled', async ({ signedInPage: page, api, account }) => {
-    await seedPantryItem(api, account.token);
-    await addFromPantry(page);
+    const seeded = await seedPantryItem(api, account.token);
+    await openUnlinkedRow(page, api, account, seeded);
     await fillAndSettle(page.getByLabel('Calories'), '200');
     const writes = recordPantryWrites(page);
 
@@ -593,6 +753,8 @@ test.describe('save to pantry from a meal row', () => {
     await expect(saveButton(page)).toBeEnabled();
     await dialog(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog(page)).toHaveCount(0);
+    // Still unlinked and editable.
+    await expect(page.getByLabel('Calories')).toHaveValue('200');
 
     expect(writes).toEqual([]);
     const items = await pantryItems(api, account);
@@ -600,7 +762,7 @@ test.describe('save to pantry from a meal row', () => {
     expect(items[0].caloriesPerServing).toBe(190);
   });
 
-  test('creates a typed-in row once and updates it on the second click', async ({
+  test('creates a typed-in row once and links the row to the new item', async ({
     signedInPage: page, api, account,
   }) => {
     await page.goto('/meal/new');
@@ -617,20 +779,12 @@ test.describe('save to pantry from a meal row', () => {
     expect(created.status()).toBe(201);
     const createdId = (await created.json()).ingredient.id;
     await expect(page.getByText('Saved Fresh Oats to your pantry.')).toBeVisible();
-    await expect(saveButton(page)).toBeEnabled();
+    // Linked now, so a second click cannot add a copy.
+    await expectLinked(page);
+    await expect(page.locator('.ingredient-name-text')).toHaveText('Fresh Oats');
 
-    await saveButton(page).click();
-    await expect(dialog(page)).toContainText('"Fresh Oats"');
-    const put = page.waitForResponse(
-      (r) => r.url().includes('/api/ingredient?id=') && r.request().method() === 'PUT'
-    );
-    await dialog(page).getByRole('button', { name: 'Update' }).click();
-    const updated = await put;
-    expect(updated.status()).toBe(200);
-    expect(updated.url()).toContain(`id=${encodeURIComponent(createdId)}`);
-    await expect(page.getByText('Updated Fresh Oats in your pantry.')).toBeVisible();
-
-    expect(writes.filter((w) => w.startsWith('POST'))).toHaveLength(1);
+    expect(writes).toHaveLength(1);
+    expect(createdId).toMatch(/^[0-9a-f]{24}$/);
     const items = await pantryItems(api, account);
     expect(items.filter((i) => i.name === 'Fresh Oats')).toHaveLength(1);
 
@@ -664,6 +818,27 @@ test.describe('save to pantry from a meal row', () => {
     expect(await pantryItems(api, account)).toHaveLength(1);
   });
 
+  test('offers the pantry item with the row\'s name when it has no barcode', async ({ signedInPage: page, api, account }) => {
+    const seeded = await seedPantryItem(api, account.token, { name: 'Rolled Oats', barcode: '' });
+    const meal = await seedMeal(api, account.token, {
+      ingredients: [{ id: 'seed-1', name: 'rolled oats', caloriesPerServing: 150, servingsUsed: 1 }],
+    });
+    const writes = recordPantryWrites(page);
+
+    await page.goto(`/meal/${meal.id}/edit`);
+    await page.getByRole('button', { name: 'Expand ingredient 1' }).click();
+    await saveButton(page).click();
+    await expect(dialog(page)).toContainText('"Rolled Oats"');
+
+    const put = page.waitForResponse(
+      (r) => r.url().includes('/api/ingredient?id=') && r.request().method() === 'PUT'
+    );
+    await dialog(page).getByRole('button', { name: 'Update' }).click();
+    expect((await put).url()).toContain(`id=${encodeURIComponent(seeded.id)}`);
+    expect(writes.filter((w) => w.startsWith('POST'))).toEqual([]);
+    expect(await pantryItems(api, account)).toHaveLength(1);
+  });
+
   test('creates the item again when the row\'s source was deleted, and links the new one', async ({
     signedInPage: page, api, account,
   }) => {
@@ -690,19 +865,21 @@ test.describe('save to pantry from a meal row', () => {
     expect(createdId).not.toBe(gone.id);
     await expect(page.getByText('Saved Gone Item to your pantry.')).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
+    await expectLinked(page);
 
-    await saveButton(page).click();
-    await expect(dialog(page)).toContainText('"Gone Item"');
+    // Saving the meal stores the link to the new item.
     const put = page.waitForResponse(
-      (r) => r.url().includes('/api/ingredient?id=') && r.request().method() === 'PUT'
+      (r) => r.url().includes('/api/meal?id=') && r.request().method() === 'PUT'
     );
-    await dialog(page).getByRole('button', { name: 'Update' }).click();
-    expect((await put).url()).toContain(`id=${encodeURIComponent(createdId)}`);
+    await page.getByRole('button', { name: 'Save Meal' }).click();
+    expect((await put).status()).toBe(200);
+    const { meal: saved } = await (await api.get(`/api/meal?id=${meal.id}`, auth(account.token))).json();
+    expect(saved.ingredients[0]).toMatchObject({ itemId: createdId, sourceIngredientId: createdId });
   });
 
   test('sends no save when the pantry lookup fails', async ({ signedInPage: page, api, account }) => {
-    await seedPantryItem(api, account.token);
-    await addFromPantry(page);
+    const seeded = await seedPantryItem(api, account.token);
+    await openUnlinkedRow(page, api, account, seeded);
     await page.route('**/api/ingredients', (route) => (
       route.request().method() === 'GET'
         ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Pantry is down' }) })
@@ -719,8 +896,8 @@ test.describe('save to pantry from a meal row', () => {
 
   test('fits the update dialog on a phone', async ({ signedInPage: page, api, account }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await seedPantryItem(api, account.token);
-    await addFromPantry(page);
+    const seeded = await seedPantryItem(api, account.token);
+    await openUnlinkedRow(page, api, account, seeded);
     await saveButton(page).click();
     await expect(dialog(page)).toBeVisible();
 

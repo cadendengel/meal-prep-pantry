@@ -60,9 +60,15 @@ is exercised here too. The handlers are the real ones, not stubs.
   RFC 2606 and can never receive mail.
 - **Mail is never sent.** The runner clears `GMAIL_USER` and
   `GMAIL_APP_PASSWORD`, so the mailer logs instead of sending.
-- **Open Food Facts is stubbed.** The `signedInPage` fixture intercepts it,
-  so barcode tests do not depend on the network or on someone else's data
-  staying the same.
+- **The product databases are stubbed on the server.** Lookups go through
+  `/api/product`, so `page.route` cannot stub them. `e2e/product-stub-plugin.js`
+  answers the server instead (run.js points `OFF_API_BASE` and friends at it),
+  and a test programs its answer with `stubProduct` or `stubOats` before the
+  lookup. Barcode tests then do not depend on the network or on someone
+  else's data staying the same.
+- **One barcode per test.** The server caches each answer for the whole run,
+  "not found" included, so take a fresh code from `uniqueGtin()` for every
+  stubbed answer, and never reuse one with a different answer.
 - **Seed through the API, assert through the UI.** A test about the
   shopping list should not fail because meal creation broke. Setup uses
   `seedMeal` and `seedPantryItem`; the browser is used for the behaviour
@@ -94,6 +100,7 @@ is exercised here too. The handlers are the real ones, not stubs.
 | `auth.spec.js` | Register, login, logout, route guards, expired token recovery, corrupt storage, reset entry points |
 | `pantry.spec.js` | Ingredient CRUD, barcode fill, search, URL validation, cross-account isolation |
 | `barcode-confirm.spec.js` | The "Check the product" dialog after a barcode lookup: edits, calorie warning, Cancel, per-100 g, meal rows, 390 px |
+| `scan-groceries.spec.js` | /pantry/scan: two saves in a row, the 'Already in your pantry' prompt (Update keeps price, Add as a new size), Add by hand, old barcodes, signed out, 390 px |
 | `shopping-list.spec.js` | Store grouping, combining across meals, unit conversion, prorated cost, link safety |
 | `dashboard.spec.js` | Per-serving macros, sort, filter, duplicate, delete, goal share |
 | `meal-view.spec.js` | Totals, targets, per-100 g, CSV export, link safety |

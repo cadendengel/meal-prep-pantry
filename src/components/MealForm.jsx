@@ -6,16 +6,19 @@ import { useToast } from './Toast.jsx';
 import { calculateMealServingSize } from '../utils/mealCalc.js';
 import { formatQuantity } from '../utils/units.js';
 import { reportInvalidField } from '../utils/formValidation.js';
-import { blankIngredient, fromPantry } from '../utils/mealIngredient.js';
+import { blankIngredient, fromPantry, rowBackups } from '../utils/mealIngredient.js';
 import {
   MEAL_NAME_MAX_LENGTH,
   MEAL_NOTES_MAX_LENGTH,
   MEAL_MAX_INGREDIENTS,
+  MEAL_MAX_BACKUP_ITEMS,
 } from '../../lib/fieldLimits.js';
 
 function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targets }) {
   const [formData, setFormData] = useState(meal);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // The row whose backups are being chosen, or null.
+  const [backupTargetId, setBackupTargetId] = useState(null);
   const [scaleTo, setScaleTo] = useState('');
   // Rows added in this session start open, so a new ingredient is ready
   // to type into rather than needing a click first.
@@ -53,7 +56,7 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
       return next;
     });
     update((prev) => ({ ...prev, ingredients: [...prev.ingredients, ...created] }));
-    toast.success(`Added ${created.length} ingredient${created.length === 1 ? '' : 's'}. Set how much each recipe uses.`);
+    toast.success(`Added ${created.length} item${created.length === 1 ? '' : 's'}. Set how much each recipe uses.`);
   };
 
   // `updated` is the new row, or a function of the current row. A scan or
@@ -67,6 +70,31 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
         return typeof updated === 'function' ? updated(ing) : updated;
       }),
     }));
+  };
+
+  const backupTarget = backupTargetId
+    ? formData.ingredients.find((ing) => ing.id === backupTargetId) || null
+    : null;
+
+  const handleAddBackups = (items) => {
+    if (!backupTarget) return;
+    // Checked here, not inside the updater, which must stay pure.
+    if (rowBackups(backupTarget).length + items.length > MEAL_MAX_BACKUP_ITEMS) {
+      toast.error(`A row can have at most ${MEAL_MAX_BACKUP_ITEMS} backup items. Remove some before adding more.`);
+      return;
+    }
+    handleUpdateIngredient(backupTarget.id, (prev) => {
+      const current = rowBackups(prev);
+      const seen = new Set([prev.itemId, ...current.map((b) => b.id)]);
+      const added = [];
+      for (const item of items) {
+        if (!item || typeof item.id !== 'string' || seen.has(item.id)) continue;
+        seen.add(item.id);
+        added.push(item);
+      }
+      const next = [...current, ...added];
+      return { ...prev, backups: next, backupItemIds: next.map((b) => b.id) };
+    });
   };
 
   const handleDeleteIngredient = (id) => {
@@ -219,7 +247,7 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
               className="btn btn-secondary"
               disabled={atIngredientLimit}
             >
-              Add from pantry
+              Add items
             </button>
             <button
               type="button"
@@ -237,7 +265,7 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
 
         {formData.ingredients.length === 0 ? (
           <p className="empty-state">
-            No ingredients yet. Add one from your pantry, or create a new one.
+            No ingredients yet. Add your items, or create a new ingredient.
           </p>
         ) : (
           <div className="ingredients-list">
@@ -248,6 +276,7 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
                 index={index}
                 onUpdate={handleUpdateIngredient}
                 onDelete={handleDeleteIngredient}
+                onAddBackups={setBackupTargetId}
                 defaultExpanded={autoExpandIds.has(ingredient.id)}
               />
             ))}
@@ -274,6 +303,20 @@ function MealForm({ meal, onSave, onCancel, saving = false, onDirtyChange, targe
       onAdd={handleAddFromPantry}
       onClose={() => setPickerOpen(false)}
     />
+    {/* One instance per row, mounted only while open, so each opening starts
+        with nothing checked. Also outside the form. */}
+    {backupTarget && (
+      <IngredientPicker
+        key={backupTarget.id}
+        open
+        title={`Add backup items for ${backupTarget.name || 'this item'}`}
+        actionLabel="as backups"
+        excludeIds={[backupTarget.itemId, ...rowBackups(backupTarget).map((b) => b.id)]}
+        keepPickOrder
+        onAdd={handleAddBackups}
+        onClose={() => setBackupTargetId(null)}
+      />
+    )}
     </>
   );
 }

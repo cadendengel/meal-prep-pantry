@@ -6,7 +6,9 @@
 
 import { sortByName } from './sortByName.js';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+// import.meta.env is Vite's; plain Node (Vercel functions import this module
+// through foodFacts.js) has no env object there.
+const API_BASE_URL = import.meta.env?.VITE_API_URL || '/api';
 
 const TOKEN_KEY = 'token';
 const USER_KEY = 'user';
@@ -336,6 +338,18 @@ export async function findPantryByBarcode(barcode) {
 export async function getPantryIngredient(id) {
   const data = await apiRequest(`/ingredient?id=${encodeURIComponent(id)}`, { method: 'GET' });
   return data.ingredient;
+}
+
+/**
+ * Look a product up by GTIN on the server (GET /api/product).
+ *
+ * @param {string} gtin - A GTIN (8 to 14 digits)
+ * @param {{signal?: AbortSignal}} [options] - Abort signal
+ * @returns {Promise<{gtin: string, product: object | null, source: string | null, cached: boolean, stale: boolean, reason: string | null}>}
+ *   The response body; reason is 'not_found' or 'unavailable' when product is null
+ */
+export async function lookupProduct(gtin, { signal } = {}) {
+  return apiRequest(`/product?gtin=${encodeURIComponent(gtin)}`, { method: 'GET', signal });
 }
 
 /**

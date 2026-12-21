@@ -39,13 +39,22 @@ test.describe('accessibility', () => {
   }) => {
     await seedPantryItem(api, account.token);
     await page.goto('/meal/new');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     await page.getByRole('checkbox').first().check();
     await page.getByRole('button', { name: /Add 1 to meal/ }).click();
 
-    // The row auto-expands, so its fields are on screen.
-    for (const label of ['Serving size', 'Calories', 'Protein (g)', 'Servings used', 'Notes']) {
-      await expect(page.getByLabel(label, { exact: true }).first()).toBeVisible();
+    // The row auto-expands. A row linked to an item shows its values as
+    // text, so only the amount fields and notes are inputs.
+    const linked = page.locator('.ingredient-row').first();
+    for (const label of ['Amount used (g)', 'Servings used', 'Notes']) {
+      await expect(linked.getByLabel(label, { exact: true })).toBeVisible();
+    }
+
+    // A typed-in row has every field.
+    await page.getByRole('button', { name: '+ Add Ingredient' }).click();
+    const typed = page.locator('.ingredient-row').nth(1);
+    for (const label of ['Ingredient 2 name', 'Serving size', 'Calories', 'Protein (g)', 'Servings used', 'Notes']) {
+      await expect(typed.getByLabel(label, { exact: true })).toBeVisible();
     }
   });
 
@@ -69,8 +78,8 @@ test.describe('accessibility', () => {
     await expect(labelled).toHaveCount(2);
     await expect(labelled.nth(0)).toBeVisible();
     await expect(labelled.nth(1)).toBeVisible();
-    const first = rows.nth(0).locator('.barcode-lookup input');
-    const second = rows.nth(1).locator('.barcode-lookup input');
+    const first = rows.nth(0).locator('.barcode-lookup input[type="text"]');
+    const second = rows.nth(1).locator('.barcode-lookup input[type="text"]');
     expect(await first.getAttribute('id')).not.toBe(await second.getAttribute('id'));
 
     const duplicated = await page.evaluate(() => {
@@ -126,7 +135,7 @@ test.describe('accessibility', () => {
   test('the expand toggle reports its state', async ({ signedInPage: page, api, account }) => {
     await seedPantryItem(api, account.token);
     await page.goto('/meal/new');
-    await page.getByRole('button', { name: 'Add from pantry' }).click();
+    await page.getByRole('button', { name: 'Add items' }).click();
     await page.getByRole('checkbox').first().check();
     await page.getByRole('button', { name: /Add 1 to meal/ }).click();
 
@@ -191,7 +200,7 @@ test.describe('accessibility', () => {
     const mealName = page.locator('#meal-name');
     await mealName.fill('Picker Focus Test');
 
-    const trigger = page.getByRole('button', { name: 'Add from pantry' });
+    const trigger = page.getByRole('button', { name: 'Add items' });
     await trigger.click();
 
     const dialog = page.getByRole('dialog');
