@@ -340,3 +340,34 @@ describe('getPantry', () => {
     await expect(api.findPantryByBarcode('123')).resolves.toMatchObject({ id: '1', name: 'Zucchini' });
   });
 });
+
+describe('lookupProduct', () => {
+  it('calls GET /api/product with the GTIN and the signal, and returns the body', async () => {
+    store.set('token', 'tok-123');
+    const body = { gtin: '09999999999994', product: { name: 'Oats' }, source: 'openfoodfacts', cached: false, stale: false, reason: null };
+    globalThis.fetch = vi.fn(async () => jsonResponse(200, body));
+    const controller = new AbortController();
+
+    await expect(api.lookupProduct('09999999999994', { signal: controller.signal })).resolves.toEqual(body);
+
+    const [url, config] = globalThis.fetch.mock.calls[0];
+    expect(url).toBe('/api/product?gtin=09999999999994');
+    expect(config.method).toBe('GET');
+    expect(config.signal).toBe(controller.signal);
+    expect(config.headers.Authorization).toBe('Bearer tok-123');
+  });
+
+  it('ends the session on a 401, as other calls do', async () => {
+    store.set('token', 'expired-token');
+    api.saveCurrentUser({ id: '1', name: 'Ada', email: 'a@b.co' });
+    const listener = vi.fn();
+    api.onSessionExpired(listener);
+    globalThis.fetch = vi.fn(async () => jsonResponse(401, { error: 'Unauthorized' }));
+
+    const err = await api.lookupProduct('09999999999994').catch((e) => e);
+
+    expect(err.sessionExpired).toBe(true);
+    expect(store.has('token')).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MEAL_INGREDIENT_DEFAULTS, blankIngredient, fromPantry, findPantryMatch } from '../mealIngredient.js';
+import { MEAL_INGREDIENT_DEFAULTS, blankIngredient, fromPantry, findPantryMatch, matchPantryItem, rowBackups } from '../mealIngredient.js';
 import { buildIngredientFields, buildMealIngredient } from '../../../lib/validation.js';
 
 // Stored on a pantry item and deliberately not copied into a meal.
@@ -41,6 +41,10 @@ describe('blankIngredient', () => {
     expect(second.id).not.toBe(first.id);
     expect(MEAL_INGREDIENT_DEFAULTS.name).toBe('');
   });
+
+  it('is not linked to an item', () => {
+    expect(Object.hasOwn(blankIngredient(), 'itemId')).toBe(false);
+  });
 });
 
 describe('fromPantry', () => {
@@ -76,6 +80,7 @@ describe('fromPantry', () => {
       ...fields,
       id: expect.any(String),
       sourceIngredientId: 'pantry-1',
+      itemId: 'pantry-1',
       servingsUsed: null,
     });
     expect(row.id).not.toBe('pantry-1');
@@ -95,6 +100,7 @@ describe('fromPantry', () => {
     servingSizeUnit: 'serving',
     id: expect.any(String),
     sourceIngredientId: 'p1',
+    itemId: 'p1',
   };
 
   it('fills the fields an old item is missing', () => {
@@ -105,6 +111,17 @@ describe('fromPantry', () => {
     const nulls = Object.fromEntries(Object.keys(BLANK).map((field) => [field, null]));
 
     expect(fromPantry({ ...nulls, id: 'p1', name: 'Oats' })).toStrictEqual(emptied);
+  });
+
+  it('links the row to the item, with servingsUsed unset (AC-8)', () => {
+    const row = fromPantry({ id: 'I1', name: 'Oats', caloriesPerServing: 150 });
+
+    expect(row).toMatchObject({
+      itemId: 'I1',
+      sourceIngredientId: 'I1',
+      caloriesPerServing: 150,
+      servingsUsed: null,
+    });
   });
 
   it("copies a missing name as ''", () => {
@@ -194,8 +211,8 @@ describe('findPantryMatch', () => {
     expect(findPantryMatch({ barcode: '   ' }, [...pantry, { id: 'p5', barcode: '' }, { id: 'p6', barcode: '  ' }])).toBeNull();
   });
 
-  it('returns null for a row with no barcode or sourceIngredientId fields', () => {
-    expect(findPantryMatch({ name: 'Peanut Butter' }, pantry)).toBeNull();
+  it('returns null for a row with no barcode, sourceIngredientId or name fields', () => {
+    expect(findPantryMatch({ caloriesPerServing: 100 }, pantry)).toBeNull();
   });
 
   it('returns null for sourceIngredientId null or not a string', () => {
@@ -216,5 +233,92 @@ describe('findPantryMatch', () => {
 
   it('never matches items without a barcode field', () => {
     expect(findPantryMatch({ barcode: 'undefined' }, [noBarcode])).toBeNull();
+  });
+});
+
+describe('matchPantryItem', () => {
+  it('reports how the item matched', () => {
+    const items = [{ id: 'a', name: 'Cola', barcode: '0036000291452' }, { id: 'b', name: 'Oats' }];
+    expect(matchPantryItem({ sourceIngredientId: 'b', name: 'x' }, items)).toEqual({ item: items[1], reason: 'source' });
+    expect(matchPantryItem({ barcode: '036000291452' }, items)).toEqual({ item: items[0], reason: 'barcode' });
+    expect(matchPantryItem({ name: 'oats' }, items)).toEqual({ item: items[1], reason: 'name' });
+    expect(matchPantryItem({ name: 'Rice' }, items)).toBeNull();
+  });
+
+  it('matches 036000291452 to 0036000291452 in either direction', () => {
+    const items = [{ id: 'a', name: 'Cola', barcode: '0036000291452' }];
+    expect(matchPantryItem({ barcode: '036000291452' }, items).reason).toBe('barcode');
+    expect(matchPantryItem({ barcode: '0036000291452' }, [{ id: 'b', barcode: '036000291452' }]).reason).toBe('barcode');
+  });
+
+  it('prefers a barcode match over an earlier name match', () => {
+    const sameName = { id: 'a', name: 'Oats' };
+    const sameCode = { id: 'b', name: 'Other', barcode: '9999999999994' };
+    expect(matchPantryItem({ name: 'Oats', barcode: '09999999999994' }, [sameName, sameCode]))
+      .toEqual({ item: sameCode, reason: 'barcode' });
+  });
+
+  it('prefers the source id over a barcode and a name match', () => {
+    const source = { id: 's', name: 'Different', barcode: '8888888888888' };
+    const other = { id: 'o', name: 'Oats', barcode: '9999999999994' };
+    expect(matchPantryItem({ sourceIngredientId: 's', name: 'Oats', barcode: '9999999999994' }, [other, source]).item).toBe(source);
+  });
+
+  describe('name fallback', () => {
+    it('compares trimmed and ignoring case', () => {
+      const item = { id: 'a', name: '  Rolled OATS ' };
+      expect(matchPantryItem({ name: ' rolled oats' }, [item])).toEqual({ item, reason: 'name' });
+    });
+
+    it('matches when neither side has a barcode', () => {
+      expect(matchPantryItem({ name: 'oats', barcode: '' }, [{ id: 'a', name: 'Oats' }]).reason).toBe('name');
+    });
+
+    it('matches when only one side has a valid barcode', () => {
+      expect(matchPantryItem({ name: 'Oats', barcode: '9999999999994' }, [{ id: 'a', name: 'Oats' }]).reason).toBe('name');
+      expect(matchPantryItem({ name: 'Oats' }, [{ id: 'a', name: 'Oats', barcode: '8888888888888' }]).reason).toBe('name');
+    });
+
+    it('matches when a barcode is not a valid GTIN', () => {
+      expect(matchPantryItem({ name: 'Oats', barcode: '123' }, [{ id: 'a', name: 'Oats', barcode: '9999999999994' }]).reason).toBe('name');
+      expect(matchPantryItem({ name: 'Oats', barcode: '9999999999994' }, [{ id: 'a', name: 'Oats', barcode: 'junk' }]).reason).toBe('name');
+    });
+
+    it('does not match two different valid barcodes', () => {
+      expect(matchPantryItem({ name: 'Oats', barcode: '9999999999994' }, [{ id: 'a', name: 'Oats', barcode: '8888888888888' }])).toBeNull();
+    });
+
+    it('skips a conflicting item and takes the next one with the name', () => {
+      const conflict = { id: 'a', name: 'Oats', barcode: '8888888888888' };
+      const free = { id: 'b', name: 'oats' };
+      expect(matchPantryItem({ name: 'Oats', barcode: '9999999999994' }, [conflict, free]).item).toBe(free);
+    });
+
+    it('never matches a blank name', () => {
+      expect(matchPantryItem({ name: '  ' }, [{ id: 'a', name: '' }, { id: 'b', name: ' ' }])).toBeNull();
+    });
+  });
+
+  it('does not throw on null, missing or non-string fields from older records', () => {
+    const items = [null, undefined, { id: 'a', name: null, barcode: null }, { id: 'b', name: 5, barcode: 7 }, { id: 'c' }, 'junk'];
+    expect(matchPantryItem({ name: null, barcode: null, sourceIngredientId: null }, items)).toBeNull();
+    expect(matchPantryItem({ name: 5, barcode: 7 }, items)).toBeNull();
+    expect(matchPantryItem({ name: 'Oats', barcode: '9999999999994' }, items)).toBeNull();
+    expect(matchPantryItem(null, null)).toBeNull();
+  });
+});
+
+describe('rowBackups', () => {
+  it('returns the backups in order', () => {
+    const backups = [{ id: 'b', name: 'B' }, { id: 'a', name: 'A' }];
+    expect(rowBackups({ backups })).toEqual(backups);
+  });
+
+  it('is empty for rows saved before backups existed or with a bad shape', () => {
+    expect(rowBackups({})).toEqual([]);
+    expect(rowBackups(null)).toEqual([]);
+    expect(rowBackups({ backups: null })).toEqual([]);
+    expect(rowBackups({ backups: 'x' })).toEqual([]);
+    expect(rowBackups({ backups: [null, 'x', { name: 'no id' }, { id: 5 }, { id: 'ok' }] })).toEqual([{ id: 'ok' }]);
   });
 });
