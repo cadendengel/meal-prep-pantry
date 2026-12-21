@@ -481,3 +481,147 @@ npm run test:e2e fails at once with 'vite:command-lock: Found another Vite dev p
 In autoqa runs, Bash commands whose text contains a third-party hostname (even world.openfoodfacts.org inside JSON criteria, or a literal 'https://' grep pattern) are denied by host_guard.py; write matrix init/set-many/note JSON with the Write tool and pass it via '< file' on stdin.
 
 *2026-12-18, from FAC-387, approved in the Inbox.*
+
+## npm run test:e2e refuses to start while npm run serve:qa is running from the same check...
+
+npm run test:e2e refuses to start while npm run serve:qa is running from the same checkout (vite:command-lock: 'Found another Vite dev process'), and running npx playwright test directly skips the server e2e/run.js starts, so every test fails with ECONNREFUSED. Stop serve:qa first, then use npm run test:e2e with a free E2E_PORT.
+
+*2026-12-21, from FAC-507, approved in the Inbox.*
+
+## After 'git merge' in a factory worktree, read the whole output or run 'git diff --name-...
+
+After 'git merge' in a factory worktree, read the whole output or run 'git diff --name-only --diff-filter=U' before 'git add -A': piping the merge output through tail hid a second conflicted file, and its conflict markers were committed and only surfaced when the full e2e suite failed to parse csp.spec.js.
+
+*2026-12-21, from FAC-508, approved in the Inbox.*
+
+## Python io.open without encoding='utf-8' on this Windows machine writes new non-ASCII ch...
+
+Python io.open without encoding='utf-8' on this Windows machine writes new non-ASCII characters (e.g. '·') as cp1252 bytes, and vite build then fails with 'stream did not contain valid UTF-8'. Always pass encoding='utf-8' (plus newline='') when editing source files with Python.
+
+*2026-12-21, from FAC-511, approved in the Inbox.*
+
+## npm run test:e2e fails every test with ECONNREFUSED while npm run serve:qa is running f...
+
+npm run test:e2e fails every test with ECONNREFUSED while npm run serve:qa is running from the same checkout: Vite's command lock refuses a second dev server ('Found another Vite dev process'). Stop serve:qa before running e2e, or do the browser checks and the e2e run one after the other.
+
+*2026-12-21, from FAC-507, approved in the Inbox.*
+
+## A phone-overflow e2e check can pass even with the wrapping CSS removed if the long test...
+
+A phone-overflow e2e check can pass even with the wrapping CSS removed if the long test string has hyphens or spaces, because browsers break lines there anyway. Use an unbroken string (e.g. 'Supercalifragilisticexpialidocious'.repeat(2)) and confirm that the check fails with the CSS removed.
+
+*2026-12-21, from FAC-509, approved in the Inbox.*
+
+## Symptom: an e2e test never sees the 'Check the product' dialog or 'Found ...' toast aft...
+
+Symptom: an e2e test never sees the 'Check the product' dialog or 'Found ...' toast after Look up. Cause: the stub barcode has a wrong GTIN check digit (9999999999999, 7777777777777), which the lookup rejects before calling Open Food Facts. Fix: use 9999999999994 or 7777777777772. Also, specs from cards cut before the Pantry-to-Items rename keep the old labels ('Add to pantry', 'Saved ingredients') and need updating after a merge.
+
+*2026-12-21, from FAC-508, approved in the Inbox.*
+
+## Symptom: e2e barcode specs wait for 'Found E2E Stub ...' and never see it. Cause: /api/...
+
+Symptom: e2e barcode specs wait for 'Found E2E Stub ...' and never see it. Cause: /api/product validates check digits, and stub barcodes such as 9999999999999 or 7777777777777 are invalid (valid: 9999999999994, 7777777777772, 8888888888888); lookups in specs also need confirmProduct(page) because of the confirm dialog. Fix: use valid-check-digit barcodes and call confirmProduct after clicking Look up.
+
+*2026-12-21, from FAC-515, approved in the Inbox.*
+
+## After merging dev into a card branch that renames a page, specs added on dev still use...
+
+After merging dev into a card branch that renames a page, specs added on dev still use the old URL, button text and heading, and may use barcodes with invalid check digits (9999999999999, 7777777777777) that lookups now reject. Grep the newly merged specs for the old names and rerun them with `npm run test:e2e -- <spec>` before pushing.
+
+*2026-12-21, from FAC-507, approved in the Inbox.*
+
+## Running npm run serve:qa while npm run test:e2e is going in the same checkout fails wit...
+
+Running npm run serve:qa while npm run test:e2e is going in the same checkout fails with Vite's 'Found another Vite dev process for this project' command lock, even on a different E2E_PORT. Wait for the e2e run to finish before starting the app.
+
+*2026-12-21, from FAC-550, approved in the Inbox.*
+
+## A phone-width test (AC-9 style) that only makes the page's main record long misses over...
+
+A phone-width test (AC-9 style) that only makes the page's main record long misses overflow from related records it lists (meal names in the item view's used-in list, also shown in the delete dialog). Seed every user-entered string the screen renders at its API maximum with no spaces (e.g. 'M'.repeat(200) for meal names) and give each container that shows one overflow-wrap: anywhere and min-width: 0.
+
+*2026-12-21, from FAC-508, approved in the Inbox.*
+
+## Running `npm run test:e2e` while `npm run serve:qa` is up in the same checkout fails at...
+
+Running `npm run test:e2e` while `npm run serve:qa` is up in the same checkout fails at once with vite:command-lock ('Found another Vite dev process for this project'), even on a different E2E_PORT; stop serve:qa first. Several runs' in-memory mongods share the machine, so find your own DB by a record only you wrote before touching one, and never stop a mongod by port guesswork.
+
+*2026-12-21, from FAC-509, approved in the Inbox.*
+
+## In meal-prep-pantry, running npm run test:e2e while npm run serve:qa is up from the sam...
+
+In meal-prep-pantry, running npm run test:e2e while npm run serve:qa is up from the same checkout fails at once with a 'vite:command-lock' configureServer error, even on a different E2E_PORT. Stop the QA server first, then run the specs.
+
+*2026-12-21, from FAC-508, approved in the Inbox.*
+
+## Symptom: a meal row linked to an item (itemId) shows different totals once the item is...
+
+Symptom: a meal row linked to an item (itemId) shows different totals once the item is deleted. Cause: the stored row is only the copy from the meal's last save, while reads show the item's current values. Fix: before deleting the item, write its current values into every linked row (api/ingredient.js DELETE, snapshotItemInRows). Any value derived from a linked record must be snapshotted when the link breaks.
+
+*2026-12-21, from FAC-509, approved in the Inbox.*
+
+## Python edits of README.md on this Windows machine fail to match text with em-dashes unl...
+
+Python edits of README.md on this Windows machine fail to match text with em-dashes unless the file is opened with encoding='utf-8' (the default codepage is cp1252); a multi-file edit script that asserts mid-way can leave earlier files written and later ones not, so check git diff --stat before committing.
+
+*2026-12-21, from FAC-517, approved in the Inbox.*
+
+## Symptom: a decoder wrapper's unit tests pass but real photos are dropped (FAC-520: UPC-...
+
+Symptom: a decoder wrapper's unit tests pass but real photos are dropped (FAC-520: UPC-E). Cause: the test mocked the library's output in an assumed shape (8-digit UPC-E) while zxing-wasm 3.1.9 returns it pre-expanded as 13 digits. Fix: capture real output by running the real reader in node (vi.importActual plus wasmBinary from node_modules) on a fixture the library's writer generated, and assert on that, not on a hand-written mock.
+
+*2026-12-21, from FAC-520, approved in the Inbox.*
+
+## npm run test:e2e fails at startup with 'vite:command-lock ... Found another Vite dev pr...
+
+npm run test:e2e fails at startup with 'vite:command-lock ... Found another Vite dev process for this project' while npm run serve:qa is running from the same checkout, even with a different E2E_PORT. Stop serve:qa (its node, vite and mongod processes) before running the e2e specs.
+
+*2026-12-21, from FAC-509, approved in the Inbox.*
+
+## Symptom: npm run build fails with '[UNLOADABLE_DEPENDENCY] Could not load X.jsx ... str...
+
+Symptom: npm run build fails with '[UNLOADABLE_DEPENDENCY] Could not load X.jsx ... stream did not contain valid UTF-8' after a scripted edit. Cause: Python's open() on this Windows host defaults to cp1252, so inserted non-ASCII text (such as the middle dot) is written as a single cp1252 byte. Fix: open files with encoding='utf-8', newline=''; do not repair with a bare byte regex, because emoji such as U+1F4F7 end in the same byte.
+
+*2026-12-21, from FAC-510, approved in the Inbox.*
+
+## npm run test:e2e cannot run while npm run serve:qa is up from the same checkout, even o...
+
+npm run test:e2e cannot run while npm run serve:qa is up from the same checkout, even on another E2E_PORT: Vite's command lock refuses with 'Found another Vite dev process for this project'. Stop serve:qa first.
+
+*2026-12-21, from FAC-517, approved in the Inbox.*
+
+## npm run test:e2e fails at startup with 'vite:command-lock ... Found another Vite dev pr...
+
+npm run test:e2e fails at startup with 'vite:command-lock ... Found another Vite dev process for this project' while npm run serve:qa from the same checkout is running, even on a different E2E_PORT; stop the serve:qa server before running the e2e suite.
+
+*2026-12-21, from FAC-524, approved in the Inbox.*
+
+## Symptom: a spec merged from another card times out waiting for the 'Check the product'...
+
+Symptom: a spec merged from another card times out waiting for the 'Check the product' dialog after FAC-516. Cause: it still stubs world.openfoodfacts.org with page.route, which the browser no longer calls. Fix: program the server stub with stubProduct(api, 'off', ean13, {body}) in beforeEach.
+
+*2026-12-21, from FAC-552, approved in the Inbox.*
+
+## Symptom: e2e lookup tests show 'No product found for <code>' and the 'Check the product...
+
+Symptom: e2e lookup tests show 'No product found for <code>' and the 'Check the product' dialog never opens. Cause: since FAC-516 product lookups run on the server (/api/product), so page.route stubs of openfoodfacts.org do nothing. Fix: program the answer with stubProduct(api, 'off', code, {body}) from e2e/fixtures.js, using the 13-digit EAN (UPC-E photos arrive as 13 digits such as 0042100005264). Check specs from other cards merged into dev for old page.route product stubs.
+
+*2026-12-21, from FAC-520, approved in the Inbox.*
+
+## A Python script that edits docs/STORES.md fails with UnicodeDecodeError ('charmap' code...
+
+A Python script that edits docs/STORES.md fails with UnicodeDecodeError ('charmap' codec) on this Windows machine, because the file has emoji and Python's default encoding is cp1252. Open the file with encoding='utf-8' (and newline='' for CRLF), or set PYTHONUTF8=1.
+
+*2026-12-21, from FAC-521, approved in the Inbox.*
+
+## npm run test:e2e fails to start with 'vite:command-lock: Found another Vite dev process...
+
+npm run test:e2e fails to start with 'vite:command-lock: Found another Vite dev process for this project' while npm run serve:qa runs from the same checkout, even on another E2E_PORT; stop serve:qa before running e2e in that checkout, or run e2e from a separate worktree.
+
+*2026-12-21, from FAC-554, approved in the Inbox.*
+
+## Vite 8 in this repo has a command lock: a second `npm run serve:qa` from the same check...
+
+Vite 8 in this repo has a command lock: a second `npm run serve:qa` from the same checkout fails with 'vite:command-lock ... Found another Vite dev process for this project' while another serve:qa from that checkout is running, even on a different E2E_PORT. Stop the earlier server first; if it is not yours, another session is using the checkout.
+
+*2026-12-21, from FAC-530, approved in the Inbox.*

@@ -107,6 +107,28 @@ export function isValidDensity(d) {
   return typeof d === 'number' && Number.isFinite(d) && d > 0;
 }
 
+/**
+ * Report whether a stored density is usable, accepting numeric strings
+ * that older records may hold.
+ *
+ * @param {*} density - Stored density in grams per millilitre
+ * @returns {boolean} True for a finite value greater than 0
+ */
+export function hasDensity(density) {
+  return density !== null && density !== undefined && density !== ''
+    && Number.isFinite(Number(density)) && Number(density) > 0;
+}
+
+/**
+ * Grams in 1 cup for a stored density, to 1 decimal.
+ *
+ * @param {*} density - Stored density in grams per millilitre
+ * @returns {string} The grams, or '' when there is no usable density
+ */
+export function cupWeightFromDensity(density) {
+  return hasDensity(density) ? String(Math.round(Number(density) * ML_PER_CUP * 10) / 10) : '';
+}
+
 function isMassVolumePair(a, b) {
   return (a === MASS && b === VOLUME) || (a === VOLUME && b === MASS);
 }

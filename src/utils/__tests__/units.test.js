@@ -3,7 +3,7 @@ import {
   convert, canConvert, dimensionOf, isCountUnit, toBase, systemOf,
   pickDisplayUnit, sumQuantities, formatQuantity, listUnits, MASS, VOLUME,
   isValidDensity, densityFromServing, servingAmounts, ML_PER_CUP, knownUnit,
-  parseServingSize,
+  parseServingSize, hasDensity, cupWeightFromDensity,
 } from '../units.js';
 
 describe('ML_PER_CUP', () => {
@@ -424,6 +424,20 @@ describe('knownUnit', () => {
   it('reads anything else an old record may hold as serving', () => {
     for (const unit of ['bucket', 'G', '', null, undefined, 5, ['g'], 'constructor']) {
       expect(knownUnit(unit)).toBe('serving');
+    }
+  });
+});
+
+describe('cupWeightFromDensity', () => {
+  it('gives grams in 1 cup to 1 decimal', () => {
+    expect(cupWeightFromDensity(0.4)).toBe('94.6');
+    expect(cupWeightFromDensity('0.4')).toBe('94.6');
+  });
+
+  it('gives an empty string for no usable density', () => {
+    for (const d of [null, undefined, '', 0, -1, 'abc', NaN]) {
+      expect(cupWeightFromDensity(d)).toBe('');
+      expect(hasDensity(d)).toBe(false);
     }
   });
 });

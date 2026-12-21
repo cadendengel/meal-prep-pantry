@@ -320,6 +320,25 @@ describe('deleteAccount', () => {
   });
 });
 
+describe('getPantryIngredient', () => {
+  beforeEach(() => {
+    store.set('token', 'tok-123');
+  });
+
+  it('gets one item by its encoded id', async () => {
+    globalThis.fetch = vi.fn(async () => jsonResponse(200, { ingredient: { id: 'a b/c', name: 'Oats' } }));
+    await expect(api.getPantryIngredient('a b/c')).resolves.toEqual({ id: 'a b/c', name: 'Oats' });
+    const [url, config] = globalThis.fetch.mock.calls[0];
+    expect(url).toBe('/api/ingredient?id=a%20b%2Fc');
+    expect(config.method).toBe('GET');
+  });
+
+  it('rejects when the item is not found', async () => {
+    globalThis.fetch = vi.fn(async () => jsonResponse(404, { error: 'Ingredient not found' }));
+    await expect(api.getPantryIngredient('x')).rejects.toThrow('Ingredient not found');
+  });
+});
+
 describe('getPantry', () => {
   it('returns the list sorted by name, ignoring case, whatever order the API sends', async () => {
     globalThis.fetch = vi.fn(async () =>
@@ -369,5 +388,90 @@ describe('lookupProduct', () => {
     expect(err.sessionExpired).toBe(true);
     expect(store.has('token')).toBe(false);
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('findKrogerStores', () => {
+  it('calls GET /api/product with the ZIP and returns the locations', async () => {
+    store.set('token', 'tok-123');
+    const locations = [{ locationId: '01400943', chain: 'KROGER', name: 'Kroger Downtown', address: '100 Main St', city: 'Cincinnati', state: 'OH', zipCode: '45202' }];
+    globalThis.fetch = vi.fn(async () => jsonResponse(200, { locations }));
+
+    await expect(api.findKrogerStores('45202')).resolves.toEqual(locations);
+
+    const [url, config] = globalThis.fetch.mock.calls[0];
+    expect(url).toBe('/api/product?zip=45202');
+    expect(config.method).toBe('GET');
+    expect(config.headers.Authorization).toBe('Bearer tok-123');
+  });
+
+  it('returns an empty list when locations is missing', async () => {
+    store.set('token', 'tok-123');
+    globalThis.fetch = vi.fn(async () => jsonResponse(200, {}));
+    await expect(api.findKrogerStores('45202')).resolves.toEqual([]);
+  });
+
+  it('encodes the ZIP', async () => {
+    store.set('token', 'tok-123');
+    globalThis.fetch = vi.fn(async () => jsonResponse(200, { locations: [] }));
+    await api.findKrogerStores('45&x=1');
+    expect(globalThis.fetch.mock.calls[0][0]).toBe('/api/product?zip=45%26x%3D1');
+  });
+
+  it("throws the API's message on an error answer", async () => {
+    store.set('token', 'tok-123');
+    globalThis.fetch = vi.fn(async () => jsonResponse(503, { error: 'Kroger lookup is not configured' }));
+    await expect(api.findKrogerStores('45202')).rejects.toThrow('Kroger lookup is not configured');
+  });
+
+  it('ends the session on a 401, as other calls do', async () => {
+    store.set('token', 'expired-token');
+    const listener = vi.fn();
+    api.onSessionExpired(listener);
+    globalThis.fetch = vi.fn(async () => jsonResponse(401, { error: 'Unauthorized' }));
+
+    const err = await api.findKrogerStores('45202').catch((e) => e);
+
+    expect(err.sessionExpired).toBe(true);
+    expect(store.has('token')).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('getKrogerPrice', () => {
+  it('calls GET /api/product with the UPC and store id and returns the product', async () => {
+    store.set('token', 'tok-123');
+    const product = { found: true, regularPrice: 3.49, promoPrice: 2.99 };
+    globalThis.fetch = vi.fn(async () => jsonResponse(200, { product }));
+
+    await expect(api.getKrogerPrice('0001111060903', '01400943')).resolves.toEqual(product);
+
+    const [url, config] = globalThis.fetch.mock.calls[0];
+    expect(url).toBe('/api/product?upc=0001111060903&locationId=01400943');
+    expect(config.method).toBe('GET');
+    expect(config.headers.Authorization).toBe('Bearer tok-123');
+  });
+
+  it('treats a missing product as not found', async () => {
+    store.set('token', 'tok-123');
+    globalThis.fetch = vi.fn(async () => jsonResponse(200, {}));
+    await expect(api.getKrogerPrice('0001111060903', '01400943')).resolves.toEqual({ found: false });
+  });
+
+  it("throws the API's message on a 429", async () => {
+    store.set('token', 'tok-123');
+    globalThis.fetch = vi.fn(async () => jsonResponse(429, { error: 'Too many Kroger lookups. Please try again later.' }));
+    await expect(api.getKrogerPrice('0001111060903', '01400943'))
+      .rejects.toThrow('Too many Kroger lookups. Please try again later.');
+  });
+
+  it('ends the session on a 401, as other calls do', async () => {
+    store.set('token', 'expired-token');
+    globalThis.fetch = vi.fn(async () => jsonResponse(401, { error: 'Unauthorized' }));
+
+    const err = await api.getKrogerPrice('0001111060903', '01400943').catch((e) => e);
+
+    expect(err.sessionExpired).toBe(true);
+    expect(store.has('token')).toBe(false);
   });
 });

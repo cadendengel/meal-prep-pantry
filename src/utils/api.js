@@ -330,6 +330,17 @@ export async function findPantryByBarcode(barcode) {
 }
 
 /**
+ * Load one of the user's saved items.
+ *
+ * @param {string} id - Ingredient id
+ * @returns {Promise<object>} The ingredient; rejects when it is not found
+ */
+export async function getPantryIngredient(id) {
+  const data = await apiRequest(`/ingredient?id=${encodeURIComponent(id)}`, { method: 'GET' });
+  return data.ingredient;
+}
+
+/**
  * Look a product up by GTIN on the server (GET /api/product).
  *
  * @param {string} gtin - A GTIN (8 to 14 digits)
@@ -339,6 +350,32 @@ export async function findPantryByBarcode(barcode) {
  */
 export async function lookupProduct(gtin, { signal } = {}) {
   return apiRequest(`/product?gtin=${encodeURIComponent(gtin)}`, { method: 'GET', signal });
+}
+
+/**
+ * Kroger-family stores near a ZIP code (GET /api/product?zip=).
+ *
+ * @param {string} zip - 5-digit ZIP code
+ * @returns {Promise<Array<object>>} {locationId, chain, name, address, city, state, zipCode} each
+ */
+export async function findKrogerStores(zip) {
+  const data = await apiRequest(`/product?zip=${encodeURIComponent(zip)}`, { method: 'GET' });
+  return Array.isArray(data?.locations) ? data.locations : [];
+}
+
+/**
+ * A product's price at one Kroger store (GET /api/product?upc=&locationId=).
+ *
+ * @param {string} upc - Barcode of 8 to 14 digits
+ * @param {string} locationId - Kroger store id
+ * @returns {Promise<object>} {found:false} or {found:true, regularPrice, promoPrice, ...}
+ */
+export async function getKrogerPrice(upc, locationId) {
+  const data = await apiRequest(
+    `/product?upc=${encodeURIComponent(upc)}&locationId=${encodeURIComponent(locationId)}`,
+    { method: 'GET' },
+  );
+  return data?.product ?? { found: false };
 }
 
 /**
