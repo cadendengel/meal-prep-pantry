@@ -155,6 +155,11 @@ async function main() {
     OFF_API_BASE: `${BASE_URL}/__e2e/products/off`,
     FDC_API_BASE: `${BASE_URL}/__e2e/products/fdc`,
     UPCITEMDB_API_BASE: `${BASE_URL}/__e2e/products/upc`,
+    // Every spec shares one database, so they share UPCitemdb's rate-limit
+    // windows. At 6 a minute, unknown codes would answer 'unavailable' once
+    // other specs had used the window up. Only counts with the base above.
+    UPCITEMDB_MAX_PER_MINUTE: '100000',
+    UPCITEMDB_MAX_PER_DAY: '100000',
   };
 
   log(`starting Vite with the API emulator on port ${PORT}`);
