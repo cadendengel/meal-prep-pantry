@@ -6,6 +6,7 @@ import { getPantryIngredient, getMeals } from '../utils/api.js';
 import { displayServings, displayText } from '../utils/mealCalc.js';
 import { cupWeightFromDensity } from '../utils/units.js';
 import { itemUses, usedInLabel, mealName } from '../utils/itemUses.js';
+import { itemStore } from '../utils/nutritionParser.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
 import { useItemDelete } from '../hooks/useItemDelete.js';
 
@@ -92,6 +93,7 @@ function ItemView({ user, onLogout }) {
     ['Product URL', isSafeHttpUrl(item.productUrl) ? (
       <a href={item.productUrl} target="_blank" rel="noopener noreferrer">{item.productUrl}</a>
     ) : NONE],
+    ['Store', show(itemStore(item))],
     ['Weight of 1 cup', cupWeight(item.density)],
     ['Notes', show(item.notes)],
   ];

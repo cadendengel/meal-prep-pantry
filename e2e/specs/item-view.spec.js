@@ -16,6 +16,7 @@ const OATS = {
   fatPerServing: null,
   price: 4.99,
   productUrl: 'https://www.heb.com/oats',
+  store: 'Costco',
   density: 0.4,
   notes: null,
 };
@@ -72,6 +73,7 @@ test.describe('item view', () => {
     await expect(field(page, 'Carbs \\(g\\)')).toHaveText('27');
     await expect(field(page, 'Fat \\(g\\)')).toHaveText('–');
     await expect(field(page, 'Price per container')).toHaveText('$4.99');
+    await expect(field(page, 'Store')).toHaveText('Costco');
     await expect(field(page, 'Weight of 1 cup')).toHaveText('1 cup ≈ 94.6 g');
     await expect(field(page, 'Notes')).toHaveText('–');
     const link = field(page, 'Product URL').getByRole('link', { name: 'https://www.heb.com/oats' });

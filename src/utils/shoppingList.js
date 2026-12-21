@@ -1,4 +1,4 @@
-import { getStoreFromUrl } from './nutritionParser.js';
+import { itemStore } from './nutritionParser.js';
 import { ingredientCost, equivalentServings } from './mealCalc.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
 import { sumQuantities, formatQuantity, isValidDensity } from './units.js';
@@ -33,7 +33,7 @@ function primaryLine(entry) {
   const first = entry.rows[0];
   const line = {
     name: entry.primaryName,
-    store: getStoreFromUrl(first.productUrl) || UNGROUPED,
+    store: itemStore(first) || UNGROUPED,
     productUrl: isSafeHttpUrl(first.productUrl) ? first.productUrl : null,
     // The first row with a barcode: rows saved before barcodes existed have none.
     barcode: entry.rows.map((row) => plausibleBarcode(row.barcode)).find(Boolean) || null,
@@ -67,7 +67,7 @@ function swappedLine(entry, backup) {
   const sizeQty = Number(backup.servingSizeQuantity) || 0;
   const line = {
     name: (typeof backup.name === 'string' && backup.name.trim()) || entry.primaryName,
-    store: getStoreFromUrl(backup.productUrl) || UNGROUPED,
+    store: itemStore(backup) || UNGROUPED,
     productUrl: isSafeHttpUrl(backup.productUrl) ? backup.productUrl : null,
     // The backup's own barcode, never the primary's, so it matches the name shown.
     barcode: plausibleBarcode(backup.barcode),

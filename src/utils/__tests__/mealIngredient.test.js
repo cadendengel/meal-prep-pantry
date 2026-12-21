@@ -9,6 +9,7 @@ const PANTRY_ONLY_FIELDS = ['brand', 'packageSize', 'updatedAt'];
 const BLANK = {
   name: '',
   productUrl: '',
+  store: '',
   barcode: '',
   servingSizeQuantity: null,
   servingSizeUnit: 'g',
@@ -51,6 +52,7 @@ describe('fromPantry', () => {
   const fields = {
     name: 'Olive oil',
     productUrl: 'https://example.com/oil',
+    store: 'Costco',
     barcode: '0123456789012',
     servingSizeQuantity: 0.25,
     servingSizeUnit: 'cup',

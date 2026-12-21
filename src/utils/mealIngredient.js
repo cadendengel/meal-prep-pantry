@@ -15,6 +15,7 @@ import { sameBarcode, normalizeGtin } from '../../lib/gtin.js';
 export const MEAL_INGREDIENT_DEFAULTS = Object.freeze({
   name: '',
   productUrl: '',
+  store: '',
   barcode: '',
   servingSizeQuantity: null,
   servingSizeUnit: 'g',

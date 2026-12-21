@@ -84,6 +84,8 @@ test.describe('meal rows linked to items', () => {
     await expect(itemValue(row, 'Serving size')).toHaveText('40 g');
     await expect(itemValue(row, 'Servings per container')).toHaveText('10');
     await expect(itemValue(row, 'Price per container')).toHaveText('$4.25');
+    // No store chosen, so the one its Product URL names.
+    await expect(itemValue(row, 'Store')).toHaveText('H-E-B');
     await expect(row.getByRole('link', { name: /Oats product page/ })).toHaveAttribute('href', OATS.productUrl);
 
     // The note links to the page where the item is edited.
@@ -94,7 +96,7 @@ test.describe('meal rows linked to items', () => {
     await expect(row.getByLabel('Servings used')).toBeVisible();
     await expect(row.getByLabel('Notes', { exact: true })).toBeVisible();
     await expect(row.getByLabel('Amount used (g)')).toBeVisible();
-    for (const label of ['Ingredient 1 name', 'Calories', 'Serving size', 'Price per container', 'Product URL',
+    for (const label of ['Ingredient 1 name', 'Calories', 'Serving size', 'Price per container', 'Product URL', 'Store',
       'Barcode', 'Or paste the nutrition text', 'Weight of 1 cup (g)']) {
       await expect(row.getByLabel(label, { exact: true }), label).toHaveCount(0);
     }

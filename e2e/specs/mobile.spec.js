@@ -20,10 +20,14 @@ test.describe('mobile layout', () => {
   });
 
   test('never scrolls sideways', async ({ signedInPage: page, api, account }) => {
-    const meal = await seedMeal(api, account.token, { name: 'Overflow Check' });
-    await seedPantryItem(api, account.token);
+    // The longest store the API accepts, with nothing to break at.
+    const store = 'S'.repeat(60);
+    const item = await seedPantryItem(api, account.token, { store });
+    const meal = await seedMeal(api, account.token, {
+      name: 'Overflow Check', ingredients: [{ id: 'r1', name: 'Rice', servingsUsed: 1, store }],
+    });
 
-    for (const route of ['/dashboard', '/items', '/shopping-list', '/settings', `/meal/${meal.id}`, '/meal/new']) {
+    for (const route of ['/dashboard', '/items', `/items?edit=${item.id}`, `/items/${item.id}`, '/shopping-list', '/settings', `/meal/${meal.id}`, '/meal/new']) {
       await page.goto(route);
       await page.waitForLoadState('networkidle');
 
@@ -31,6 +35,13 @@ test.describe('mobile layout', () => {
         // MealForm opens a newly added row by itself, so no expand click is needed.
         await page.getByRole('button', { name: '+ Add Ingredient' }).click();
         await expect(page.locator('.ingredient-details').first()).toBeVisible();
+        await fillAndSettle(page.getByLabel('Store', { exact: true }), store);
+      }
+
+      if (route.startsWith('/items?edit')) await expect(page.locator('#pantry-store')).toHaveValue(store);
+      if (route === '/shopping-list') {
+        await page.getByRole('checkbox').first().check();
+        await expect(page.getByRole('heading', { name: store })).toBeVisible();
       }
 
       // Compare with clientWidth, not window.innerWidth: in phone emulation

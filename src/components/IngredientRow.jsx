@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { parseNutritionLabel, hasValidNutritionData, formatNutritionSummary } from '../utils/nutritionParser.js';
+import {
+  parseNutritionLabel, hasValidNutritionData, formatNutritionSummary, itemStore, storeAfterUrl, KNOWN_STORE_NAMES,
+} from '../utils/nutritionParser.js';
 import { calculateIngredientTotals } from '../utils/mealCalc.js';
 import { isSafeHttpUrl } from '../../lib/urlSafety.js';
 import {
   INGREDIENT_NAME_MAX_LENGTH,
   INGREDIENT_NOTES_MAX_LENGTH,
   PRODUCT_URL_MAX_LENGTH,
+  STORE_MAX_LENGTH,
   MEAL_MAX_BACKUP_ITEMS,
 } from '../../lib/fieldLimits.js';
 import { recognizeLabelText, LABEL_UNREADABLE_MESSAGE } from '../utils/labelOcr.js';
@@ -59,6 +62,8 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
   // 240 g cup became 1.01 g, so the typed text is shown while it still
   // matches the stored servings and the chosen unit.
   const [amountDraft, setAmountDraft] = useState(null);
+  // The Product URL when its box took focus, to tell an edit from tabbing through.
+  const urlAtFocus = useRef('');
   const toast = useToast();
 
   // A scan or lookup outlives a click on Delete. Set in the effect's setup,
@@ -103,6 +108,16 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
 
   const handleFieldChange = (field, value) => {
     onUpdate(ingredient.id, { ...ingredient, [field]: value });
+  };
+
+  // Fills a blank Store when the user leaves the Product URL box. Not on each
+  // key: a half-typed address already names a store ('https://w' gives 'W').
+  // Any onUpdate marks the meal unsaved, so there is none without a new store.
+  const fillStoreFromUrl = (url) => {
+    if (url === urlAtFocus.current) return;
+    const store = storeAfterUrl(ingredient.store, url);
+    if (!store || store === ingredient.store) return;
+    onUpdate(ingredient.id, (prev) => ({ ...prev, store: storeAfterUrl(prev.store, url) }));
   };
 
   const applyNutritionFromText = (text, noDataMessage) => {
@@ -406,6 +421,8 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
                     ? `$${ingredient.price.toFixed(2)}`
                     : '–'}
                 </dd>
+                <dt>Store</dt>
+                <dd>{shown(itemStore(ingredient))}</dd>
                 {isSafeHttpUrl(ingredient.productUrl) && (
                   <>
                     <dt>Product</dt>
@@ -687,7 +704,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
           </div>
 
           {!linked && (
-          <div className="form-row form-row-2">
+          <div className="form-row form-row-3">
             <div className="form-group">
               <label htmlFor={fieldId('price')}>Price per container</label>
               <input
@@ -706,6 +723,8 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
                 id={fieldId('productUrl')}
                 type="url"
                 value={ingredient.productUrl || ''}
+                onFocus={(e) => { urlAtFocus.current = e.target.value; }}
+                onBlur={(e) => fillStoreFromUrl(e.target.value)}
                 onChange={(e) => handleFieldChange('productUrl', e.target.value)}
                 placeholder="https://..."
                 maxLength={PRODUCT_URL_MAX_LENGTH}
@@ -713,6 +732,22 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
               {ingredient.productUrl && ingredient.productUrl.trim() && !isSafeHttpUrl(ingredient.productUrl.trim()) && (
                 <span className="field-hint field-hint-error">Use a full http:// or https:// address.</span>
               )}
+            </div>
+
+            <div className="form-group">
+              <label htmlFor={fieldId('store')}>Store</label>
+              <input
+                id={fieldId('store')}
+                type="text"
+                value={ingredient.store || ''}
+                onChange={(e) => handleFieldChange('store', e.target.value)}
+                list={fieldId('storeList')}
+                placeholder="e.g. Costco"
+                maxLength={STORE_MAX_LENGTH}
+              />
+              <datalist id={fieldId('storeList')}>
+                {KNOWN_STORE_NAMES.map((name) => <option key={name} value={name} />)}
+              </datalist>
             </div>
           </div>
           )}

@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { toIngredient } from '../foodFacts.js';
 import {
   getStoreFromUrl,
+  itemStore,
+  storeAfterUrl,
+  KNOWN_STORE_NAMES,
   parseNutritionLabel,
   hasValidNutritionData,
   formatNutritionSummary,
@@ -21,7 +24,7 @@ Protein 9g`;
 
 describe('getStoreFromUrl', () => {
   it('names a known store from an exact host', () => {
-    expect(getStoreFromUrl('https://heb.com/product/1')).toBe('HEB');
+    expect(getStoreFromUrl('https://heb.com/product/1')).toBe('H-E-B');
   });
 
   it('strips a www prefix', () => {
@@ -86,6 +89,54 @@ describe('getStoreFromUrl', () => {
 
   it('returns null for an unparseable string', () => {
     expect(getStoreFromUrl('not a url at all')).toBeNull();
+  });
+});
+
+describe('KNOWN_STORE_NAMES', () => {
+  it('lists each store once, sorted', () => {
+    expect(KNOWN_STORE_NAMES).toEqual(expect.arrayContaining(['Costco', 'H-E-B', "Trader Joe's", 'Walmart']));
+    expect(new Set(KNOWN_STORE_NAMES).size).toBe(KNOWN_STORE_NAMES.length);
+    expect(KNOWN_STORE_NAMES).toEqual([...KNOWN_STORE_NAMES].sort((a, b) => a.localeCompare(b)));
+  });
+});
+
+describe('itemStore', () => {
+  const productUrl = 'https://www.walmart.com/ip/1';
+
+  it('returns the chosen store, trimmed, over the one the URL names', () => {
+    expect(itemStore({ store: '  Costco ', productUrl })).toBe('Costco');
+    expect(itemStore({ store: 'Costco' })).toBe('Costco');
+  });
+
+  it('falls back to the URL when the store is missing, blank or not a string', () => {
+    for (const store of [undefined, null, '', '   ', 123, {}]) {
+      expect(itemStore({ store, productUrl })).toBe('Walmart');
+    }
+  });
+
+  it('returns null with neither a store nor a URL that names one', () => {
+    for (const value of [{}, { store: '', productUrl: '' }, { productUrl: 'javascript:alert(1)' }, null, undefined]) {
+      expect(itemStore(value)).toBeNull();
+    }
+  });
+});
+
+describe('storeAfterUrl', () => {
+  const heb = 'https://www.heb.com/product-detail/x';
+
+  it('fills a blank store from the URL', () => {
+    for (const store of ['', '  ', undefined, null]) expect(storeAfterUrl(store, heb)).toBe('H-E-B');
+  });
+
+  it('keeps a store that is already there', () => {
+    expect(storeAfterUrl('Costco', heb)).toBe('Costco');
+  });
+
+  it('stays blank when the URL names no store, or one longer than a store may be', () => {
+    expect(storeAfterUrl('', '')).toBe('');
+    expect(storeAfterUrl(undefined, 'not a url')).toBe('');
+    expect(storeAfterUrl('', `https://${'a'.repeat(60)}.com/x`)).toHaveLength(60);
+    expect(storeAfterUrl('', `https://${'a'.repeat(61)}.com/x`)).toBe('');
   });
 });
 

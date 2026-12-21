@@ -96,7 +96,7 @@ describe('mealsToCsv formula escaping', () => {
 
   it('keeps empty cells empty and other cells unchanged', () => {
     const row = rowFor({}, { name: 'Rice' });
-    expect(row).toBe('M,1,Rice,,,,,1,0.0,0.0,0.0,0.0,,,');
+    expect(row).toBe('M,1,Rice,,,,,1,0.0,0.0,0.0,0.0,,,,');
   });
 });
 
@@ -142,6 +142,13 @@ describe('mealsToCsv item ids', () => {
     expect(row[0].split(',')).toHaveLength(row[1].split(',').length);
   });
 
+  it('writes the stored store after the Store URL, blank when the row has none', () => {
+    const { header, row } = cellsFor({ productUrl: 'https://heb.com/r', store: 'Costco', notes: 'n' });
+    expect(header.slice(-3)).toEqual(['Store URL', 'Store', 'Notes']);
+    expect(row.slice(-3)).toEqual(['https://heb.com/r', 'Costco', 'n']);
+    expect(cellsFor({ productUrl: 'https://heb.com/r' }).row.slice(-3)).toEqual(['https://heb.com/r', '', '']);
+  });
+
   it('still prefixes an id that looks like a formula', () => {
     expect(cellsFor({ itemId: '=1+1', backupItemIds: ['@x'] }).row.slice(3, 5)).toEqual(["'=1+1", "'@x"]);
   });
@@ -178,12 +185,13 @@ const pantryItem = {
   price: 4.99,
   density: 0.36,
   productUrl: 'https://heb.com/o',
+  store: 'Costco',
   notes: 'say "hi"',
 };
 
 describe('pantryToCsv', () => {
   const HEADER = 'ID,Name,Brand,Barcode,Package size,Serving Size,Serving Unit,Servings Per Container,'
-    + 'Calories,Protein (g),Carbs (g),Fat (g),Price,Cup Weight (g),Store URL,Notes';
+    + 'Calories,Protein (g),Carbs (g),Fat (g),Price,Cup Weight (g),Store URL,Store,Notes';
 
   it('writes only the header row for an empty list', () => {
     expect(pantryToCsv([])).toBe(HEADER);
@@ -200,7 +208,7 @@ describe('pantryToCsv', () => {
     expect(lines).toHaveLength(2);
     const cupWeight = Math.round(0.36 * ML_PER_CUP * 10) / 10;
     expect(lines[1]).toBe(
-      `p1,"Oats, rolled",Acme,012345,18 oz,40,g,12,150,5,27,3,4.99,${cupWeight},https://heb.com/o,"say ""hi"""`
+      `p1,"Oats, rolled",Acme,012345,18 oz,40,g,12,150,5,27,3,4.99,${cupWeight},https://heb.com/o,Costco,"say ""hi"""`
     );
   });
 
@@ -217,7 +225,7 @@ describe('pantryToCsv', () => {
 
   it('exports an old-shaped item with blank cells', () => {
     const csv = pantryToCsv([{ name: 'Rice', servingSizeUnit: 'g' }]);
-    expect(csv.split('\n')[1]).toBe(',Rice,,,,,g,,,,,,,,,');
+    expect(csv.split('\n')[1]).toBe(',Rice,,,,,g,,,,,,,,,,');
     expect(csv).not.toMatch(/null|undefined|NaN/);
   });
 
@@ -228,13 +236,13 @@ describe('pantryToCsv', () => {
       carbsPerServing: null, fatPerServing: null, price: null, density: null,
       productUrl: null, notes: null,
     }]);
-    expect(csv.split('\n')[1]).toBe(',Rice,,,,,,,,,,,,,,');
+    expect(csv.split('\n')[1]).toBe(',Rice,,,,,,,,,,,,,,,');
     expect(csv).not.toMatch(/null|undefined|NaN/);
   });
 
   it('writes NaN numbers as blank cells', () => {
     const row = pantryToCsv([{ name: 'X', price: NaN, caloriesPerServing: NaN }]).split('\n')[1];
-    expect(row).toBe(',X,,,,,,,,,,,,,,');
+    expect(row).toBe(',X,,,,,,,,,,,,,,,');
   });
 
   it('leaves the cup weight blank without a usable density', () => {

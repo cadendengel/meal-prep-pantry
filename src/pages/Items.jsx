@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
 import BarcodeLookup from '../components/BarcodeLookup.jsx';
@@ -20,17 +20,19 @@ import {
   INGREDIENT_PACKAGE_SIZE_MAX_LENGTH,
   INGREDIENT_NOTES_MAX_LENGTH,
   PRODUCT_URL_MAX_LENGTH,
+  STORE_MAX_LENGTH,
 } from '../../lib/fieldLimits.js';
 import { reportInvalidField } from '../utils/formValidation.js';
 import { matchPantryItem } from '../utils/mealIngredient.js';
 import { sortItems, ITEM_SORTS, DEFAULT_ITEM_SORT } from '../utils/sortItems.js';
 import { storeIdFromUrl } from '../utils/storeSearch.js';
+import { KNOWN_STORE_NAMES, storeAfterUrl } from '../utils/nutritionParser.js';
 
 const EMPTY = {
   name: '', brand: '', barcode: '', packageSize: '',
   servingSizeQuantity: '', servingSizeUnit: 'g', servingsPerContainer: '',
   caloriesPerServing: '', proteinPerServing: '', carbsPerServing: '', fatPerServing: '',
-  price: '', productUrl: '', notes: '', cupWeight: '',
+  price: '', productUrl: '', store: '', notes: '', cupWeight: '',
 };
 
 const NUMERIC_FIELDS = [
@@ -59,6 +61,8 @@ function Items({ user, onLogout }) {
   // Kroger prices shown on cards, by item id: { barcode, loading, line }.
   // Display only: never written to the item.
   const [krogerPrices, setKrogerPrices] = useState({});
+  // The Product URL when its box took focus, to tell an edit from tabbing through.
+  const urlAtFocus = useRef('');
 
   useEffect(() => { load(); }, []);
 
@@ -92,6 +96,13 @@ function Items({ user, onLogout }) {
   const visible = useMemo(() => sortItems(filtered, sortKey), [filtered, sortKey]);
 
   const setField = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+
+  // Fills a blank Store when the user leaves the Product URL box. Not on each
+  // key: a half-typed address already names a store ('https://w' gives 'W').
+  const fillStoreFromUrl = (url) => {
+    if (url === urlAtFocus.current) return;
+    setForm((prev) => ({ ...prev, store: storeAfterUrl(prev.store, url) }));
+  };
 
   const applyLookup = (found) => {
     setForm((prev) => ({
@@ -348,7 +359,7 @@ function Items({ user, onLogout }) {
               ))}
             </div>
 
-            <div className="form-row form-row-2">
+            <div className="form-row form-row-3">
               <div className="form-group">
                 <label htmlFor="pantry-price">Price per container</label>
                 <input id="pantry-price" type="number" min="0" step="0.01" value={form.price}
@@ -358,10 +369,21 @@ function Items({ user, onLogout }) {
               <div className="form-group">
                 <label htmlFor="pantry-productUrl">Product URL</label>
                 <input id="pantry-productUrl" type="url" value={form.productUrl} maxLength={PRODUCT_URL_MAX_LENGTH}
+                  onFocus={(e) => { urlAtFocus.current = e.target.value; }}
+                  onBlur={(e) => fillStoreFromUrl(e.target.value)}
                   onChange={(e) => setField('productUrl', e.target.value)} placeholder="https://..." />
                 {form.productUrl && form.productUrl.trim() && !isSafeHttpUrl(form.productUrl.trim()) && (
                   <span className="field-hint field-hint-error">Use a full http:// or https:// address.</span>
                 )}
+              </div>
+              <div className="form-group">
+                <label htmlFor="pantry-store">Store</label>
+                <input id="pantry-store" type="text" value={form.store} maxLength={STORE_MAX_LENGTH}
+                  list="pantry-storeList" placeholder="e.g. Costco"
+                  onChange={(e) => setField('store', e.target.value)} />
+                <datalist id="pantry-storeList">
+                  {KNOWN_STORE_NAMES.map((name) => <option key={name} value={name} />)}
+                </datalist>
               </div>
             </div>
 

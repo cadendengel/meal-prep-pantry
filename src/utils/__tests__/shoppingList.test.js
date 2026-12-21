@@ -33,7 +33,19 @@ describe('buildList: old meals (no itemId)', () => {
       ing({ name: 'Salt', productUrl: 'https://www.amazon.com/salt' }),
       ing({ name: 'Rice', productUrl: 'https://www.heb.com/rice' }),
     ])], new Set(['a']));
-    expect(groups.map((g) => g.store)).toEqual(['Amazon', 'HEB', UNGROUPED]);
+    expect(groups.map((g) => g.store)).toEqual(['Amazon', 'H-E-B', UNGROUPED]);
+  });
+
+  it('groups by the chosen store over the URL, and by the URL when there is no store', () => {
+    const groups = buildList([meal('a', [
+      ing({ name: 'Rice', store: 'Costco' }),
+      ing({ name: 'Beans', store: ' Costco ', productUrl: 'https://www.heb.com/beans' }),
+      ing({ name: 'Oats', productUrl: 'https://www.walmart.com/oats' }),
+      ing({ name: 'Herbs', store: '  ' }),
+    ])], new Set(['a']));
+    expect(groups.map((g) => [g.store, g.rows.map((r) => r.name)])).toEqual([
+      ['Costco', ['Beans', 'Rice']], ['Walmart', ['Oats']], [UNGROUPED, ['Herbs']],
+    ]);
   });
 
   it('combines the same name across meals, case and spaces ignored, and converts units', () => {
@@ -124,7 +136,7 @@ describe('buildList: lines follow the primary item', () => {
     const rows = allRows(buildList(oatsMeals(), new Set(['a', 'b'])));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      key: 'item:I1', name: 'Oats', primaryName: 'Oats', totals: '120 g', store: 'HEB',
+      key: 'item:I1', name: 'Oats', primaryName: 'Oats', totals: '120 g', store: 'H-E-B',
       meals: ['Meal a', 'Meal b'], swappedFrom: null, swappedTo: null,
     });
     expect(rows[0].cost).toBeCloseTo(1.2);
@@ -210,6 +222,12 @@ describe('buildList: swapping a line to a backup', () => {
     // 3 servings of a $3.00 tub of 10.
     expect(row.cost).toBeCloseTo(0.9);
     expect(groups[0].cost).toBeCloseTo(0.9);
+  });
+
+  it("groups a swapped line by the backup's chosen store", () => {
+    const backup = { ...OATS_C, store: 'Costco' };
+    const groups = buildList(oatsMeals([backup], []), both, { 'item:I1': 'B2' });
+    expect(groups.map((g) => g.store)).toEqual(['Costco']);
   });
 
   it("converts the amount into the backup's serving unit", () => {
