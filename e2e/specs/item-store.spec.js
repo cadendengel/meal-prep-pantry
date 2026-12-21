@@ -38,8 +38,13 @@ async function dropStoreFromAnswers(page) {
   };
   await page.route(/\/api\/(ingredients|meals|meal)\b/, async (route) => {
     if (route.request().method() !== 'GET') return route.continue();
-    const response = await route.fetch();
-    return route.fulfill({ response, json: strip(await response.json()) });
+    try {
+      const response = await route.fetch();
+      return await route.fulfill({ response, json: strip(await response.json()) });
+    } catch {
+      // The test went to another page while this request was in flight.
+      return route.abort().catch(() => {});
+    }
   });
 }
 
