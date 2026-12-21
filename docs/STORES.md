@@ -8,7 +8,7 @@ charge); a paid-only source is listed as ❌ with the reason.
 Legend: ✅ in the app · 🟡 planned (a card exists) · ❓ exists, not yet verified (terms, limits or
 behaviour) · ❌ no free, official route known.
 
-Last updated: 2026-12-20 (first version, from desk research; nothing below ❓ has been tried yet). Link → store: the real domains of the Kroger banners, Whole Foods, Aldi, Trader Joe's, Piggly Wiggly and Meijer are now recognised (FAC-526).
+Last updated: 2026-12-21 (Kroger exact product and price by UPC per store, FAC-530). 2026-12-20: first version, from desk research; nothing below ❓ has been tried yet). Link → store: the real domains of the Kroger banners, Whole Foods, Aldi, Trader Joe's, Piggly Wiggly and Meijer are now recognised (FAC-526).
 
 ## Store-independent input methods
 
@@ -38,7 +38,7 @@ Columns:
 
 | Store | Link → store | Search link | Exact product | Price | Add to cart | Notes |
 |---|---|---|---|---|---|---|
-| Kroger family (Kroger, Ralphs, Fred Meyer, King Soopers, Fry's, Smith's, QFC, Harris Teeter, Dillons, Mariano's, ...) | ✅ kroger.com, ralphs.com, fredmeyer.com, kingsoopers.com, frysfood.com, smithsfoodanddrug.com, qfc.com, harristeeter.com, dillons.com, marianos.com | 🟡 | ❓ Kroger Products API | ❓ per store location | ❓ Kroger Cart API (user signs in with Kroger, OAuth) | free developer account; ~10,000 product calls/day reported; checkout stays in Kroger's app/site. Best "real" integration candidate |
+| Kroger family (Kroger, Ralphs, Fred Meyer, King Soopers, Fry's, Smith's, QFC, Harris Teeter, Dillons, Mariano's, ...) | ✅ kroger.com, ralphs.com, fredmeyer.com, kingsoopers.com, frysfood.com, smithsfoodanddrug.com, qfc.com, harristeeter.com, dillons.com, marianos.com | 🟡 | ✅ Kroger Products API, by UPC (GET /api/product?upc=&locationId=) | ✅ per store location (stores by ZIP: GET /api/product?zip=) | ❓ Kroger Cart API (user signs in with Kroger, OAuth) | free developer account; Kroger's stated limits: Products 10,000 calls/day, Locations 1,600 calls/day per endpoint, shared by all clients (developer.kroger.com, read 2026-12-20); the app caches stores 24 h and prices 1 h and allows 100 uncached lookups per user per hour; checkout stays in Kroger's app/site. Best "real" integration candidate |
 | Walmart | ✅ | 🟡 | ❓ Walmart affiliate API (needs program approval) | ❓ same | ❓ affiliate add-to-cart URL | verify approval terms are free |
 | Target | ✅ | 🟡 | ❌ | ❌ | ❌ | no public API |
 | H-E-B | ✅ | 🟡 | ❌ | ❌ | ❌ | no public API; also on Instacart? verify |
