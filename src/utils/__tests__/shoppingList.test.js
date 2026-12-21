@@ -33,7 +33,7 @@ describe('buildList: old meals (no itemId)', () => {
       ing({ name: 'Salt', productUrl: 'https://www.amazon.com/salt' }),
       ing({ name: 'Rice', productUrl: 'https://www.heb.com/rice' }),
     ])], new Set(['a']));
-    expect(groups.map((g) => g.store)).toEqual(['Amazon', 'HEB', UNGROUPED]);
+    expect(groups.map((g) => g.store)).toEqual(['Amazon', 'H-E-B', UNGROUPED]);
   });
 
   it('combines the same name across meals, case and spaces ignored, and converts units', () => {
@@ -124,7 +124,7 @@ describe('buildList: lines follow the primary item', () => {
     const rows = allRows(buildList(oatsMeals(), new Set(['a', 'b'])));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      key: 'item:I1', name: 'Oats', primaryName: 'Oats', totals: '120 g', store: 'HEB',
+      key: 'item:I1', name: 'Oats', primaryName: 'Oats', totals: '120 g', store: 'H-E-B',
       meals: ['Meal a', 'Meal b'], swappedFrom: null, swappedTo: null,
     });
     expect(rows[0].cost).toBeCloseTo(1.2);

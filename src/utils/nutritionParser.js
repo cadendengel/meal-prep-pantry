@@ -6,11 +6,56 @@
  */
 
 import { densityFromServing, parseServingSize } from './units.js';
+import { STORE_MAX_LENGTH } from '../../lib/fieldLimits.js';
+
+// Store names by domain. Subdomains count as the domain.
+const STORE_MAP = {
+  'amazon.com': 'Amazon',
+  'walmart.com': 'Walmart',
+  'heb.com': 'H-E-B',
+  'samsclub.com': "Sam's Club",
+  'kroger.com': 'Kroger',
+  'safeway.com': 'Safeway',
+  'albertsons.com': 'Albertsons',
+  'trader-joes.com': "Trader Joe's",
+  'whole-foods-market.com': 'Whole Foods',
+  'wholefoods.com': 'Whole Foods',
+  'costco.com': 'Costco',
+  'target.com': 'Target',
+  'sprouts.com': 'Sprouts',
+  'instacart.com': 'Instacart',
+  'doordash.com': 'DoorDash',
+  'aldi.com': 'Aldi',
+  'publix.com': 'Publix',
+  'wegmans.com': 'Wegmans',
+  'ralphs.com': 'Ralphs',
+  'vons.com': 'Vons',
+  'piggly-wiggly.com': "Piggly Wiggly",
+  'whole-foods.com': 'Whole Foods',
+  // Real domains and further Kroger banners; the older entries above stay so
+  // URLs saved by earlier versions still name their store.
+  'traderjoes.com': "Trader Joe's",
+  'wholefoodsmarket.com': 'Whole Foods',
+  'pigglywiggly.com': 'Piggly Wiggly',
+  'aldi.us': 'Aldi',
+  'fredmeyer.com': 'Fred Meyer',
+  'kingsoopers.com': 'King Soopers',
+  'frysfood.com': "Fry's",
+  'smithsfoodanddrug.com': "Smith's",
+  'qfc.com': 'QFC',
+  'harristeeter.com': 'Harris Teeter',
+  'dillons.com': 'Dillons',
+  'marianos.com': "Mariano's",
+  'meijer.com': 'Meijer',
+};
+
+/** Every store name a Product URL can be recognised as, for suggestion lists. */
+export const KNOWN_STORE_NAMES = [...new Set(Object.values(STORE_MAP))].sort((a, b) => a.localeCompare(b));
 
 /**
  * Extract store name from URL
  * @param {string} url - Product URL
- * @returns {string | null} - Store name (e.g., 'HEB', 'Sam\'s Club', 'Amazon')
+ * @returns {string | null} - Store name (e.g., 'H-E-B', 'Sam\'s Club', 'Amazon')
  */
 export function getStoreFromUrl(url) {
   if (!url || typeof url !== 'string') {
@@ -36,53 +81,12 @@ export function getStoreFromUrl(url) {
     return null;
   }
 
-  // Store name mappings
-  const storeMap = {
-    'amazon.com': 'Amazon',
-    'walmart.com': 'Walmart',
-    'heb.com': 'HEB',
-    'samsclub.com': "Sam's Club",
-    'kroger.com': 'Kroger',
-    'safeway.com': 'Safeway',
-    'albertsons.com': 'Albertsons',
-    'trader-joes.com': "Trader Joe's",
-    'whole-foods-market.com': 'Whole Foods',
-    'wholefoods.com': 'Whole Foods',
-    'costco.com': 'Costco',
-    'target.com': 'Target',
-    'sprouts.com': 'Sprouts',
-    'instacart.com': 'Instacart',
-    'doordash.com': 'DoorDash',
-    'aldi.com': 'Aldi',
-    'publix.com': 'Publix',
-    'wegmans.com': 'Wegmans',
-    'ralphs.com': 'Ralphs',
-    'vons.com': 'Vons',
-    'piggly-wiggly.com': "Piggly Wiggly",
-    'whole-foods.com': 'Whole Foods',
-    // Real domains and further Kroger banners; the older entries above stay so
-    // URLs saved by earlier versions still name their store.
-    'traderjoes.com': "Trader Joe's",
-    'wholefoodsmarket.com': 'Whole Foods',
-    'pigglywiggly.com': 'Piggly Wiggly',
-    'aldi.us': 'Aldi',
-    'fredmeyer.com': 'Fred Meyer',
-    'kingsoopers.com': 'King Soopers',
-    'frysfood.com': "Fry's",
-    'smithsfoodanddrug.com': "Smith's",
-    'qfc.com': 'QFC',
-    'harristeeter.com': 'Harris Teeter',
-    'dillons.com': 'Dillons',
-    'marianos.com': "Mariano's",
-    'meijer.com': 'Meijer',
-  };
-
   // Remove 'www.' prefix for lookup
   const cleanedHostname = hostname.replace(/^www\./, '');
 
   // Match the domain or a subdomain of it, never a substring. A loose
   // substring test labels "evil-amazon.com.attacker.net" as Amazon.
-  for (const [domain, name] of Object.entries(storeMap)) {
+  for (const [domain, name] of Object.entries(STORE_MAP)) {
     if (cleanedHostname === domain || cleanedHostname.endsWith(`.${domain}`)) {
       return name;
     }
@@ -94,6 +98,37 @@ export function getStoreFromUrl(url) {
     return null;
   }
   return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+// Records saved before the store field existed have none.
+function storeText(store) {
+  return typeof store === 'string' ? store.trim() : '';
+}
+
+/**
+ * The store an item or meal ingredient is bought at: the store chosen for it,
+ * else the one its Product URL names.
+ *
+ * @param {object} ingredient - Item, meal ingredient or backup
+ * @returns {string | null} Store name, or null when there is neither
+ */
+export function itemStore(ingredient) {
+  return storeText(ingredient?.store) || getStoreFromUrl(ingredient?.productUrl);
+}
+
+/**
+ * The Store field's value once the user has entered a Product URL. A store
+ * already there is kept; a blank one takes the URL's store.
+ *
+ * @param {unknown} store - The Store field's current value
+ * @param {unknown} url - The Product URL just entered
+ * @returns {string} The value for the Store field, '' when there is none
+ */
+export function storeAfterUrl(store, url) {
+  if (storeText(store)) return store;
+  const name = getStoreFromUrl(url) ?? '';
+  // An unknown host's name can be longer than the API accepts for a store.
+  return [...name].length > STORE_MAX_LENGTH ? '' : name;
 }
 
 // What follows the serving size when OCR returns the whole label on one line.

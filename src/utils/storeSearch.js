@@ -92,8 +92,7 @@ function normalize(name) {
 /**
  * The search store a Product URL belongs to.
  *
- * Names are compared without case or punctuation, so heb.com ('HEB')
- * matches 'H-E-B'.
+ * Names are compared without case or punctuation.
  *
  * @param {unknown} url - A saved Product URL
  * @returns {string | null} A SEARCH_STORES id, or null
