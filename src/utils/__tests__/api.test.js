@@ -320,6 +320,25 @@ describe('deleteAccount', () => {
   });
 });
 
+describe('getPantryIngredient', () => {
+  beforeEach(() => {
+    store.set('token', 'tok-123');
+  });
+
+  it('gets one item by its encoded id', async () => {
+    globalThis.fetch = vi.fn(async () => jsonResponse(200, { ingredient: { id: 'a b/c', name: 'Oats' } }));
+    await expect(api.getPantryIngredient('a b/c')).resolves.toEqual({ id: 'a b/c', name: 'Oats' });
+    const [url, config] = globalThis.fetch.mock.calls[0];
+    expect(url).toBe('/api/ingredient?id=a%20b%2Fc');
+    expect(config.method).toBe('GET');
+  });
+
+  it('rejects when the item is not found', async () => {
+    globalThis.fetch = vi.fn(async () => jsonResponse(404, { error: 'Ingredient not found' }));
+    await expect(api.getPantryIngredient('x')).rejects.toThrow('Ingredient not found');
+  });
+});
+
 describe('getPantry', () => {
   it('returns the list sorted by name, ignoring case, whatever order the API sends', async () => {
     globalThis.fetch = vi.fn(async () =>
