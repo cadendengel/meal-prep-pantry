@@ -3,7 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { getProfile, updateProfile, getMeals, getPantry, saveCurrentUser, deleteAccount, changePassword } from '../utils/api.js';
+import {
+  getProfile, updateProfile, getMeals, getPantry, saveCurrentUser, deleteAccount, changePassword, findKrogerStores,
+} from '../utils/api.js';
+import { readKrogerStore, saveKrogerStore, clearKrogerStore } from '../utils/krogerStore.js';
 import { mealsToCsv, mealsToJson, pantryToCsv, downloadText, datedFilename } from '../utils/exportData.js';
 import { reportInvalidField } from '../utils/formValidation.js';
 import { MIN_PASSWORD_LENGTH } from '../../lib/passwordRules.js';
@@ -14,6 +17,13 @@ const TARGET_FIELDS = [
   ['carbs', 'Daily carbs (g)', 'e.g. 250'],
   ['fat', 'Daily fat (g)', 'e.g. 70'],
 ];
+
+// Address and city of a Kroger store, skipping blank parts.
+function storeAddressLine(store) {
+  return [store?.address, store?.city]
+    .filter((part) => typeof part === 'string' && part.trim())
+    .join(', ');
+}
 
 function Settings({ user, onLogout, onProfileChange }) {
   const navigate = useNavigate();
@@ -32,6 +42,10 @@ function Settings({ user, onLogout, onProfileChange }) {
   const [deletePassword, setDeletePassword] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [krogerZip, setKrogerZip] = useState('');
+  const [krogerStores, setKrogerStores] = useState([]);
+  const [findingStores, setFindingStores] = useState(false);
+  const [krogerStore, setKrogerStore] = useState(readKrogerStore);
 
   // Only the newest profile load may write to the form. React's StrictMode
   // mounts twice in development, so two loads run; without this check the
@@ -152,6 +166,31 @@ function Settings({ user, onLogout, onProfileChange }) {
     } finally {
       setExporting(false);
     }
+  };
+
+  const handleFindStores = async (event) => {
+    event.preventDefault();
+    setFindingStores(true);
+    try {
+      const stores = await findKrogerStores(krogerZip);
+      setKrogerStores(stores);
+      if (stores.length === 0) {
+        toast.error('No Kroger-family stores near that ZIP.');
+      }
+    } catch (error) {
+      toast.error(error.message || 'Could not reach Kroger.');
+    } finally {
+      setFindingStores(false);
+    }
+  };
+
+  const chooseKrogerStore = (store) => {
+    setKrogerStore(saveKrogerStore({ locationId: store.locationId, name: store.name, address: store.address }));
+  };
+
+  const clearChosenKrogerStore = () => {
+    clearKrogerStore();
+    setKrogerStore(null);
   };
 
   const handleDeleteSubmit = (event) => {
@@ -286,6 +325,54 @@ function Settings({ user, onLogout, onProfileChange }) {
           onConfirm={confirmPasswordChange}
           onCancel={closeConfirm}
         />
+
+        {/* Kept in this browser only (localStorage), never on the profile. */}
+        <form onSubmit={handleFindStores} className="form-section">
+          <h3>Kroger store</h3>
+          <p className="page-intro">
+            Pick a Kroger-family store to see an item's price there from its barcode on the Items page.
+          </p>
+          {krogerStore && (
+            <div className="kroger-current">
+              <p>
+                Current store: {krogerStore.name || krogerStore.locationId}
+                {krogerStore.address ? `, ${krogerStore.address}` : ''}
+              </p>
+              <button type="button" className="btn btn-secondary" onClick={clearChosenKrogerStore}>
+                Clear
+              </button>
+            </div>
+          )}
+          <div className="form-row form-row-1">
+            <div className="form-group">
+              <label htmlFor="kroger-zip">ZIP code</label>
+              <input id="kroger-zip" type="text" inputMode="numeric" maxLength={5} autoComplete="postal-code"
+                value={krogerZip} onChange={(e) => setKrogerZip(e.target.value.replace(/\D/g, ''))} />
+            </div>
+          </div>
+          <div className="form-actions">
+            <button type="submit" className="btn btn-primary" disabled={findingStores}>
+              {findingStores ? 'Finding...' : 'Find stores'}
+            </button>
+          </div>
+          {krogerStores.length > 0 && (
+            <ul className="kroger-stores">
+              {krogerStores.map((store) => (
+                <li key={store.locationId}>
+                  <span className="kroger-store-text">
+                    <strong>{store.name || store.locationId}</strong>
+                    {storeAddressLine(store) && <span> {storeAddressLine(store)}</span>}
+                  </span>
+                  <button type="button" className="btn btn-secondary"
+                    aria-label={`Use this store: ${store.name || store.locationId}`}
+                    onClick={() => chooseKrogerStore(store)}>
+                    Use this store
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </form>
 
         <div className="form-section">
           <h3>Export your data</h3>

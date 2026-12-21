@@ -5,7 +5,9 @@ import BarcodeLookup from '../components/BarcodeLookup.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import StoreSearchLinks from '../components/StoreSearchLinks.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { getPantry, createPantryIngredient, updatePantryIngredient } from '../utils/api.js';
+import { getPantry, createPantryIngredient, updatePantryIngredient, getKrogerPrice } from '../utils/api.js';
+import { isPlausibleBarcode } from '../utils/foodFacts.js';
+import { readKrogerStore, formatKrogerPrice } from '../utils/krogerStore.js';
 import { useItemDelete } from '../hooks/useItemDelete.js';
 import {
   listUnits, knownUnit, ML_PER_CUP, hasDensity, cupWeightFromDensity,
@@ -54,6 +56,9 @@ function Items({ user, onLogout }) {
   const [searchParams, setSearchParams] = useSearchParams();
   // An item the form would duplicate: { item, reason, payload } while the dialog asks.
   const [duplicate, setDuplicate] = useState(null);
+  // Kroger prices shown on cards, by item id: { barcode, loading, line }.
+  // Display only: never written to the item.
+  const [krogerPrices, setKrogerPrices] = useState({});
 
   useEffect(() => { load(); }, []);
 
@@ -222,6 +227,26 @@ function Items({ user, onLogout }) {
       toast.error(error.message || 'Could not update the item.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const showKrogerPrice = async (item) => {
+    // Read at click time, so a store chosen in Settings applies without a reload.
+    const store = readKrogerStore();
+    if (!store) {
+      toast.error('Choose a Kroger store in Settings first.');
+      return;
+    }
+    const barcode = item.barcode;
+    setKrogerPrices((prev) => ({ ...prev, [item.id]: { ...prev[item.id], barcode, loading: true } }));
+    let line = krogerPrices[item.id]?.barcode === barcode ? krogerPrices[item.id]?.line : undefined;
+    try {
+      const product = await getKrogerPrice(barcode.trim(), store.locationId);
+      line = formatKrogerPrice(product, store.name || store.locationId);
+    } catch (error) {
+      toast.error(error.message || 'Could not reach Kroger.');
+    } finally {
+      setKrogerPrices((prev) => ({ ...prev, [item.id]: { barcode, loading: false, line } }));
     }
   };
 
@@ -423,11 +448,20 @@ function Items({ user, onLogout }) {
                   barcode={item.barcode}
                   defaultStore={storeIdFromUrl(item.productUrl)}
                 />
+                {krogerPrices[item.id]?.line && krogerPrices[item.id].barcode === item.barcode && (
+                  <p className="kroger-price">{krogerPrices[item.id].line}</p>
+                )}
                 <div className="meal-actions">
                   <button onClick={() => navigate(`/items/${encodeURIComponent(item.id)}`)} className="btn btn-secondary">
                     View
                   </button>
                   <button onClick={() => startEdit(item)} className="btn btn-secondary">Edit</button>
+                  {isPlausibleBarcode(item.barcode) && (
+                    <button type="button" onClick={() => showKrogerPrice(item)} className="btn btn-secondary"
+                      disabled={Boolean(krogerPrices[item.id]?.loading)}>
+                      Kroger price
+                    </button>
+                  )}
                   <button onClick={() => requestDelete(item)} className="btn btn-danger">Delete</button>
                 </div>
               </div>
