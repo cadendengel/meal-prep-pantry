@@ -149,8 +149,11 @@ it. A spec programs one answer per code with `stubProduct` (or `stubOats`);
 a code nobody programmed answers 404, which reads as "not found". Each test
 takes its own code from `uniqueGtin()`, because the server caches every
 answer, "not found" included, in a products collection that the whole run
-shares: a reused code would return another test's answer. Under
-`npm run serve:qa`, program a code with
+shares: a reused code would return another test's answer. UPCitemdb's
+rate-limit windows are shared the same way, so `e2e/run.js` also raises its
+limits with `UPCITEMDB_MAX_PER_MINUTE` and `UPCITEMDB_MAX_PER_DAY`;
+`npm run serve:qa` keeps the real 6 a minute and 100 a day unless those
+variables are set. Under `npm run serve:qa`, program a code with
 `POST /__e2e/products/off/{13-digit code}` and a JSON body `{"body": {...}}`.
 
 First run only:

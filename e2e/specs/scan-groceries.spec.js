@@ -227,7 +227,18 @@ test.describe('Scan groceries', () => {
     expect(items[0].barcode).toBe(`0${unknown}`);
   });
 
-  test('old items with a 12-digit, junk or missing barcode do not break the page', async ({ signedInPage: page, api, account }) => {
+  test('answers not found for more unknown codes in a row than UPCitemdb allows a minute', async ({ api, account }) => {
+    // The real limit is 6 a minute; e2e/run.js raises it for the shared database.
+    for (let i = 0; i < 8; i += 1) {
+      const response = await api.get(`/api/product?gtin=${uniqueGtin()}`, {
+        headers: { authorization: `Bearer ${account.token}` },
+      });
+      expect(response.status()).toBe(200);
+      expect((await response.json()).reason).toBe('not_found');
+    }
+  });
+
+  test('old items with a 12-digit, junk or missing barcode do not break the page',async ({ signedInPage: page, api, account }) => {
     const soup = await stubSoup(api);
     const muesli = await stubMuesli(api);
     await seedPantryItem(api, account.token, { name: 'Old twelve', barcode: soup.upc });
