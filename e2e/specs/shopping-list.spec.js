@@ -176,7 +176,7 @@ test.describe('shopping list', () => {
     await expect(page.locator('.shopping-item', { hasText: 'Safe Link' })
       .getByRole('link', { name: 'Open' })).toBeVisible();
     await expect(page.locator('.shopping-item', { hasText: 'Legacy Unsafe' })
-      .getByRole('link')).toHaveCount(0);
+      .getByRole('link', { name: 'Open' })).toHaveCount(0);
 
     expect(await page.locator('a[href^="javascript:"]').count()).toBe(0);
   });

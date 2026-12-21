@@ -8,7 +8,7 @@ charge); a paid-only source is listed as ❌ with the reason.
 Legend: ✅ in the app · 🟡 planned (a card exists) · ❓ exists, not yet verified (terms, limits or
 behaviour) · ❌ no free, official route known.
 
-Last updated: 2026-12-20 (first version, from desk research; nothing below ❓ has been tried yet). Walmart, Amazon / Amazon Fresh, Whole Foods and Instacart terms read from the programs' own pages (see Verified under Stores; FAC-528). Link → store: the real domains of the Kroger banners, Whole Foods, Aldi, Trader Joe's, Piggly Wiggly and Meijer are now recognised (FAC-526).
+Last updated: 2026-12-20 (first version, from desk research; nothing below ❓ has been tried yet). Walmart, Amazon / Amazon Fresh, Whole Foods and Instacart terms read from the programs' own pages (see Verified under Stores; FAC-528). Search link: every store with a site search has one (FAC-527). Link → store: the real domains of the Kroger banners, Whole Foods, Aldi, Trader Joe's, Piggly Wiggly and Meijer are now recognised (FAC-526).
 
 ## Store-independent input methods
 
@@ -19,9 +19,10 @@ How a product's identity and nutrition get into the app, whatever store it is bo
 | Manual entry | ✅ | everything | always the fallback |
 | Typed barcode → Open Food Facts | ✅ | name, brand, serving, macros, density | free, no key; thin for US store brands and produce; often per 100 g only |
 | Camera barcode scan | ✅ | the barcode | BarcodeDetector on Chrome/Edge on Android and macOS; ZXing (WebAssembly) everywhere else, including iPhone Safari, which has no working BarcodeDetector; needs https; Permissions-Policy camera=(self) |
-| Photo of a barcode (upload) | 🟡 | the barcode | same decoders as the camera scan |
-| Label photo → OCR (Tesseract) | ✅ | macros, serving | least accurate; runs in the browser |
-| Pasted label text | ✅ | macros, serving | |
+| Photo of a barcode (upload) | ✅ | the barcode | same decoders as the camera scan |
+| Label photo → OCR (Tesseract) | ✅ | serving, servings per container, macros | least accurate; runs in the browser (meal ingredient rows) |
+| Pasted label text | ✅ | serving, servings per container, macros | meal ingredient rows |
+| Barcode + label photo (OCR fills nutrition the databases lack) | ✅ | barcode names the product, OCR fills serving, servings per container and macros | in the barcode "Check the product" dialog (Pantry and meal rows); offered first when the databases have no nutrition; the photo is not saved and the result is not written to any shared cache |
 | USDA FoodData Central (Branded Foods) | 🟡 | name, brand, serving, macros, by GTIN/UPC | free API key (api.data.gov); strong US branded coverage |
 | UPCitemdb (free plan) | ❓ | name, brand, image, size; recorded price range | no sign-up; 100 requests/day, 6/minute; search capped lower (20 or 40/day, sources disagree); no nutrition |
 | Barcode + label photo combined | 🟡 | barcode names the product, OCR fills the numbers | for products the databases lack |
@@ -32,28 +33,35 @@ How a product's identity and nutrition get into the app, whatever store it is bo
 Columns:
 - **Link → store**: a pasted product URL is recognised as this store (src/utils/nutritionParser.js storeMap).
 - **Search link**: the app can open the store's own search for a barcode or name (no API).
+  Built by src/utils/storeSearch.js (SEARCH_STORES, buildStoreSearchUrl) and shown on /items (Pantry) cards and
+  /shopping-list rows: 'Search name' searches brand and name; 'Search barcode' searches the barcode's digits and
+  shows only for an 8 to 14 digit code (many store sites do not find products by UPC). The store picker starts on
+  the store of the item's Product URL, else the store last picked. Templates checked in a headless browser on
+  2026-12-20: Whole Foods, Publix, Aldi, Sprouts and Wegmans land on results; Costco and Sam's Club redirect to
+  the template used; Target, Safeway, Vons and Albertsons open their search page; the Kroger banners, Walmart,
+  H-E-B, Amazon, Trader Joe's and Meijer refuse headless browsers, so their templates are not yet confirmed.
 - **Exact product**: an official, free way to find this store's product for a barcode.
 - **Price**: an official, free way to read this store's price.
 - **Add to cart**: an official, free way to put items in the user's cart (web or app).
 
 | Store | Link → store | Search link | Exact product | Price | Add to cart | Notes |
 |---|---|---|---|---|---|---|
-| Kroger family (Kroger, Ralphs, Fred Meyer, King Soopers, Fry's, Smith's, QFC, Harris Teeter, Dillons, Mariano's, ...) | ✅ kroger.com, ralphs.com, fredmeyer.com, kingsoopers.com, frysfood.com, smithsfoodanddrug.com, qfc.com, harristeeter.com, dillons.com, marianos.com | 🟡 | ❓ Kroger Products API | ❓ per store location | ❓ Kroger Cart API (user signs in with Kroger, OAuth) | free developer account; ~10,000 product calls/day reported; checkout stays in Kroger's app/site. Best "real" integration candidate |
-| Walmart | ✅ | 🟡 | ❓ Walmart affiliate API: `/items?upc=` exists (open: no fee, rate limit or API-key step is on any readable official page) | ❓ same endpoint ("real time item status including price and availability"; open: same fee and limit gap) | ❓ open: whether the API returns an add-to-cart URL (the response spec pages are JavaScript-only and could not be read) | no charge is stated. Joining is through Impact Radius at Walmart's sole discretion, and terms (Verified, below) ban price tracking/alerting and require price data refreshed within 24 hours. A pricing or cart use must stay inside them |
-| Target | ✅ | 🟡 | ❌ | ❌ | ❌ | no public API |
-| H-E-B | ✅ | 🟡 | ❌ | ❌ | ❌ | no public API; also on Instacart? verify |
-| Costco | ✅ | 🟡 | ❌ | ❌ | ❌ | via Instacart in many areas |
-| Sam's Club | ✅ | 🟡 | ❌ | ❌ | ❌ | |
-| Amazon / Amazon Fresh | ✅ | 🟡 | ❌ PA-API 5 is deprecated (calls return 403); its successor, the Creators API, needs an Associates account with at least 10 qualifying sales in the past 30 days, and GetItems takes ASINs only (no UPC input) | ❌ same gate: Creators API price (`offersV2`) needs those sales | ❌ the Creators API has no cart operation; the PA-API add-to-cart page redirects to the deprecation notice | free of charge, but access is lost after 30 days without qualifying referred sales (this app has none). Starting limit 1 request/second and 8,640/day, rising with shipped revenue |
-| Whole Foods | ✅ wholefoodsmarket.com (also whole-foods-market.com, whole-foods.com, wholefoods.com) | 🟡 | ❌ | ❌ | ❌ via Amazon: the Amazon row's gate and no-cart finding apply | the Creators API US search indexes list "Grocery & Gourmet Food" but no Whole Foods or Fresh index |
-| Albertsons family (Safeway, Vons, Albertsons, ...) | ✅ safeway, vons, albertsons | 🟡 | ❌ | ❌ | ❌ | via Instacart |
-| Aldi | ✅ aldi.us (also aldi.com) | 🟡 | ❌ | ❌ | ❌ | via Instacart |
-| Publix | ✅ | 🟡 | ❌ | ❌ | ❌ | via Instacart |
-| Trader Joe's | ✅ traderjoes.com (also trader-joes.com) | 🟡 | ❌ | ❌ | ❌ | no online ordering |
-| Sprouts | ✅ | 🟡 | ❌ | ❌ | ❌ | via Instacart |
-| Wegmans | ✅ | 🟡 | ❌ | ❌ | ❌ | |
-| Piggly Wiggly | ✅ pigglywiggly.com (also piggly-wiggly.com) | 🟡 | ❌ | ❌ | ❌ | |
-| Meijer | ✅ meijer.com | 🟡 | ❌ | ❌ | ❌ | |
+| Kroger family (Kroger, Ralphs, Fred Meyer, King Soopers, Fry's, Smith's, QFC, Harris Teeter, Dillons, Mariano's, ...) | ✅ kroger.com, ralphs.com, fredmeyer.com, kingsoopers.com, frysfood.com, smithsfoodanddrug.com, qfc.com, harristeeter.com, dillons.com, marianos.com | ✅ each banner on its own domain | ❓ Kroger Products API | ❓ per store location | ❓ Kroger Cart API (user signs in with Kroger, OAuth) | free developer account; ~10,000 product calls/day reported; checkout stays in Kroger's app/site. Best "real" integration candidate |
+| Walmart | ✅ | ✅ | ❓ Walmart affiliate API: `/items?upc=` exists (open: no fee, rate limit or API-key step is on any readable official page) | ❓ same endpoint ("real time item status including price and availability"; open: same fee and limit gap) | ❓ open: whether the API returns an add-to-cart URL (the response spec pages are JavaScript-only and could not be read) | no charge is stated. Joining is through Impact Radius at Walmart's sole discretion, and terms (Verified, below) ban price tracking/alerting and require price data refreshed within 24 hours. A pricing or cart use must stay inside them |
+| Target | ✅ | ✅ | ❌ | ❌ | ❌ | no public API |
+| H-E-B | ✅ | ✅ | ❌ | ❌ | ❌ | no public API; also on Instacart? verify |
+| Costco | ✅ | ✅ | ❌ | ❌ | ❌ | via Instacart in many areas |
+| Sam's Club | ✅ | ✅ | ❌ | ❌ | ❌ | |
+| Amazon / Amazon Fresh | ✅ | ✅ | ❌ PA-API 5 is deprecated (calls return 403); its successor, the Creators API, needs an Associates account with at least 10 qualifying sales in the past 30 days, and GetItems takes ASINs only (no UPC input) | ❌ same gate: Creators API price (`offersV2`) needs those sales | ❌ the Creators API has no cart operation; the PA-API add-to-cart page redirects to the deprecation notice | free of charge, but access is lost after 30 days without qualifying referred sales (this app has none). Starting limit 1 request/second and 8,640/day, rising with shipped revenue |
+| Whole Foods | ✅ wholefoodsmarket.com (also whole-foods-market.com, whole-foods.com, wholefoods.com) | ✅ | ❌ | ❌ | ❌ via Amazon: the Amazon row's gate and no-cart finding apply | the Creators API US search indexes list "Grocery & Gourmet Food" but no Whole Foods or Fresh index |
+| Albertsons family (Safeway, Vons, Albertsons, ...) | ✅ safeway, vons, albertsons | ✅ Safeway, Vons, Albertsons | ❌ | ❌ | ❌ | via Instacart |
+| Aldi | ✅ aldi.us (also aldi.com) | ✅ | ❌ | ❌ | ❌ | via Instacart |
+| Publix | ✅ | ✅ | ❌ | ❌ | ❌ | via Instacart |
+| Trader Joe's | ✅ traderjoes.com (also trader-joes.com) | ✅ | ❌ | ❌ | ❌ | no online ordering |
+| Sprouts | ✅ | ✅ | ❌ | ❌ | ❌ | via Instacart |
+| Wegmans | ✅ | ✅ | ❌ | ❌ | ❌ | |
+| Piggly Wiggly | ✅ pigglywiggly.com (also piggly-wiggly.com) | ❌ independent franchise sites, no shared search | ❌ | ❌ | ❌ | |
+| Meijer | ✅ meijer.com | ✅ | ❌ | ❌ | ❌ | |
 | Instacart (many stores) | ✅ | n/a | ❌ | ❌ | ❌ Developer Platform "shopping list page" link: needs an approved application, and Instacart is "currently not accepting new applications" | no fee is stated. Applicants must be 18+ and "a registered business or resident of the US or Canada"; approval is in Instacart's sole discretion. The link takes UPCs but returns only a URL (no product or price), and the FAQ says directing users to a specific store is not supported |
 | DoorDash | ✅ | n/a | ❌ | ❌ | ❌ | |
 

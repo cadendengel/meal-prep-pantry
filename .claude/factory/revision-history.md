@@ -1,5 +1,9 @@
 # Revision history
 
+## 2026-12-20 · FAC-508 · round 1
+**Found:** /items/{id} was 2909 px wide at 390 px when a meal using the item had a 200-character name with no spaces (the API accepts that length).
+**Root cause:** overflow-wrap was added to the item's own fields and title but not to the used-in list, and the AC-9 test only made the item's own text long, not the meal names it shows.
+**Fix:** .item-uses li gets min-width: 0 and overflow-wrap: anywhere; the 390 px test now seeds a meal named 'M'.repeat(200) and checks the view and the delete dialog.
 ## 2026-12-20 · FAC-520 · round 1
 **Found:** A clear UPC-E barcode photo showed 'No barcode found' on every browser using the ZXing reader (iPhone Safari, Firefox, Chrome on Windows/Linux).
 **Root cause:** zxing-wasm 3.1.9 returns a UPC-E already expanded as 13 digits ('0042100005264'), but barcodeScan.js passed it to expandUpcE, which takes only the 8 printed digits, so the read was dropped; the unit test mocked an assumed 8-digit shape instead of the real reader's output.

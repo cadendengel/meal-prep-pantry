@@ -258,3 +258,22 @@ describe('buildList: swapping a line to a backup', () => {
     expect(flour(buildList(meals, ids, { 'item:I1': 'B1' }))).toEqual(flour(buildList(meals, ids)));
   });
 });
+
+describe('buildList: barcode on each line', () => {
+  it('takes the first plausible barcode among the rows, trimmed, else null', () => {
+    const rows = allRows(buildList([
+      meal('a', [ing({ name: 'Eggs', barcode: '12ab' }), ing({ name: 'Milk' })]),
+      meal('b', [ing({ name: 'eggs', barcode: ' 0001111060903 ' }), ing({ name: 'Milk', barcode: null })]),
+    ], new Set(['a', 'b'])));
+    expect(rows.find((r) => r.name === 'Eggs').barcode).toBe('0001111060903');
+    expect(rows.find((r) => r.name === 'Milk').barcode).toBeNull();
+  });
+
+  it("uses a swapped backup's own barcode, never the primary's", () => {
+    const meals = [meal('a', [ing({ ...OATS, itemId: 'I1', barcode: '11111111', backups: [OATS_B, { ...OATS_C, barcode: '22222222' }] })])];
+    const ids = new Set(['a']);
+    expect(allRows(buildList(meals, ids))[0].barcode).toBe('11111111');
+    expect(allRows(buildList(meals, ids, { 'item:I1': 'B1' }))[0].barcode).toBeNull();
+    expect(allRows(buildList(meals, ids, { 'item:I1': 'B2' }))[0].barcode).toBe('22222222');
+  });
+});

@@ -9,7 +9,7 @@ import {
   PRODUCT_URL_MAX_LENGTH,
   MEAL_MAX_BACKUP_ITEMS,
 } from '../../lib/fieldLimits.js';
-import { fitWithin } from '../utils/imageSize.js';
+import { recognizeLabelText, LABEL_UNREADABLE_MESSAGE } from '../utils/labelOcr.js';
 import {
   listUnits, knownUnit, isCountUnit, isValidDensity, convert, dimensionOf, MASS, VOLUME, ML_PER_CUP,
 } from '../utils/units.js';
@@ -18,18 +18,6 @@ import { MEAL_INGREDIENT_DEFAULTS, findPantryMatch, rowBackups } from '../utils/
 import { useToast } from './Toast.jsx';
 import BarcodeLookup from './BarcodeLookup.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
-
-// tesseract.js is loaded only when a label is scanned, and its worker, cores
-// and English data come from /tesseract/ on this site (copied there by
-// scripts/vite-ocr-assets.js) instead of a third-party CDN. The worker runs
-// from a blob URL, where relative paths do not resolve, so the paths are
-// absolute, built from the page's origin when the scan runs.
-const OCR_ASSET_PREFIX = '/tesseract/';
-
-function ocrAssetPaths() {
-  const base = `${window.location.origin}${OCR_ASSET_PREFIX}`;
-  return { workerPath: `${base}worker.min.js`, corePath: base, langPath: base };
-}
 
 const MACRO_FIELDS = [
   ['caloriesPerServing', 'Calories', '1'],
@@ -162,6 +150,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
       proteinPerServing: found.proteinPerServing ?? prev.proteinPerServing,
       carbsPerServing: found.carbsPerServing ?? prev.carbsPerServing,
       fatPerServing: found.fatPerServing ?? prev.fatPerServing,
+      servingsPerContainer: found.servingsPerContainer ?? prev.servingsPerContainer,
       barcode: found.barcode || prev.barcode || '',
       // `?? null` so a row saved before densities existed never gets undefined.
       density: found.density ?? prev.density ?? null,
@@ -170,69 +159,14 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
   };
 
   const processImage = async (file) => {
-    if (!file.type.startsWith('image/')) {
-      toast.error('That file is not an image.');
-      return;
-    }
-
     setIsProcessingOCR(true);
     setOcrProgress(0);
-
-    let worker = null;
-
     try {
-      const imageUrl = URL.createObjectURL(file);
-      const canvas = document.createElement('canvas');
-      try {
-        const img = new Image();
-        await new Promise((resolve, reject) => {
-          img.onload = resolve;
-          img.onerror = () => reject(new Error('Failed to load image'));
-          img.src = imageUrl;
-        });
-
-        // A phone photo is far larger than OCR needs, and recognizing it at
-        // full size is slow and memory-hungry.
-        const { width, height } = fitWithin(img.naturalWidth || img.width, img.naturalHeight || img.height);
-        canvas.width = width;
-        canvas.height = height;
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-      } finally {
-        // The URL keeps the file in memory until released, decodable or not.
-        URL.revokeObjectURL(imageUrl);
-      }
-
-      const { createWorker } = await import('tesseract.js');
-      worker = await createWorker('eng', 1, {
-        logger: (m) => {
-          if (m.status === 'recognizing text') setOcrProgress(Math.round(m.progress * 100));
-        },
-        ...ocrAssetPaths(),
-      });
-
-      const { data: { text } } = await worker.recognize(canvas);
-
-      applyNutritionFromText(
-        text,
-        'Could not read nutrition values from that image. Try the barcode lookup, or type the values in.'
-      );
+      const text = await recognizeLabelText(file, { onProgress: setOcrProgress });
+      applyNutritionFromText(text, LABEL_UNREADABLE_MESSAGE);
     } catch (error) {
-      console.error('Could not process the image:', error);
-      // tesseract.js rejects with a plain string, or nothing, which has no
-      // message and is not worded for a user.
-      const reason = error?.message || (worker ? 'the scanner could not read it' : 'the scanner could not load');
-      toast.error(`Could not process the image: ${reason}`);
+      toast.error(error.message);
     } finally {
-      // A worker holds a WebAssembly instance and a thread. Terminating it
-      // only on the success path leaks one per failed scan, and a few bad
-      // photos in a row are exactly when that happens.
-      if (worker) {
-        try {
-          await worker.terminate();
-        } catch (terminateError) {
-          console.error('Could not terminate the OCR worker:', terminateError);
-        }
-      }
       setIsProcessingOCR(false);
       setOcrProgress(0);
     }

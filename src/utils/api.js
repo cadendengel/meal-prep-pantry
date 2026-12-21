@@ -330,6 +330,17 @@ export async function findPantryByBarcode(barcode) {
 }
 
 /**
+ * Load one of the user's saved items.
+ *
+ * @param {string} id - Ingredient id
+ * @returns {Promise<object>} The ingredient; rejects when it is not found
+ */
+export async function getPantryIngredient(id) {
+  const data = await apiRequest(`/ingredient?id=${encodeURIComponent(id)}`, { method: 'GET' });
+  return data.ingredient;
+}
+
+/**
  * Look a product up by GTIN on the server (GET /api/product).
  *
  * @param {string} gtin - A GTIN (8 to 14 digits)
