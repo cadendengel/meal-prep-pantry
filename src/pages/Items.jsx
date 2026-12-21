@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
 import BarcodeLookup from '../components/BarcodeLookup.jsx';
@@ -16,6 +16,7 @@ import {
   PRODUCT_URL_MAX_LENGTH,
 } from '../../lib/fieldLimits.js';
 import { reportInvalidField } from '../utils/formValidation.js';
+import { matchPantryItem } from '../utils/mealIngredient.js';
 import { sortItems, ITEM_SORTS, DEFAULT_ITEM_SORT } from '../utils/sortItems.js';
 
 const EMPTY = {
@@ -56,6 +57,8 @@ function Items({ user, onLogout }) {
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
+  // An item the form would duplicate: { item, reason, payload } while the dialog asks.
+  const [duplicate, setDuplicate] = useState(null);
 
   useEffect(() => { load(); }, []);
 
@@ -134,6 +137,15 @@ function Items({ user, onLogout }) {
       density: Number.isFinite(grams) && grams > 0 ? grams / ML_PER_CUP : null,
     };
 
+    if (!editingId) {
+      // Adding: ask before creating a second copy of an item that is already saved.
+      const match = matchPantryItem(payload, items);
+      if (match) {
+        setDuplicate({ ...match, payload });
+        return;
+      }
+    }
+
     setSaving(true);
     try {
       if (editingId) {
@@ -148,6 +160,54 @@ function Items({ user, onLogout }) {
       resetForm();
     } catch (error) {
       toast.error(error.message || 'Could not save the item.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Stable, because ConfirmDialog re-runs its focus effect when onCancel changes. Cancel leaves the form as it is.
+  const cancelDuplicate = useCallback(() => setDuplicate(null), []);
+
+  const addAnyway = async () => {
+    const { payload } = duplicate;
+    setDuplicate(null);
+    setSaving(true);
+    try {
+      const created = await createPantryIngredient(payload);
+      setItems((current) => [...current, created]);
+      toast.success(`Saved ${created.name}.`);
+      resetForm();
+    } catch (error) {
+      toast.error(error.message || 'Could not save the item.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const updateMatch = async () => {
+    const { item, payload } = duplicate;
+    setDuplicate(null);
+    // PUT replaces every field, so the form's filled values go over the item's own.
+    // A blank form field keeps what the item has (its price, say); the unit only
+    // follows the form when the form gives a serving size.
+    const filled = Object.fromEntries(
+      Object.entries(payload).filter(([field, value]) => (
+        value !== '' && value !== null && value !== undefined
+        && !(field === 'servingSizeUnit' && String(payload.servingSizeQuantity).trim() === '')
+      ))
+    );
+    setSaving(true);
+    try {
+      const updated = await updatePantryIngredient(item.id, {
+        ...item,
+        ...filled,
+        servingSizeUnit: knownUnit(filled.servingSizeUnit ?? item.servingSizeUnit),
+      });
+      setItems((current) => current.map((i) => (i.id === item.id ? updated : i)));
+      toast.success(`Updated ${updated.name}.`);
+      resetForm();
+    } catch (error) {
+      toast.error(error.message || 'Could not update the item.');
     } finally {
       setSaving(false);
     }
@@ -173,9 +233,14 @@ function Items({ user, onLogout }) {
       <main className="main-content">
         <div className="dashboard-header">
           <h2>Items</h2>
-          <button onClick={() => navigate('/dashboard')} className="btn btn-secondary">
-            Back to Meals
-          </button>
+          <div className="meal-actions">
+            <button onClick={() => navigate('/pantry/scan')} className="btn btn-primary">
+              Scan groceries
+            </button>
+            <button onClick={() => navigate('/dashboard')} className="btn btn-secondary">
+              Back to Meals
+            </button>
+          </div>
         </div>
 
         <p className="page-intro">
@@ -356,6 +421,19 @@ function Items({ user, onLogout }) {
           </div>
         )}
       </main>
+
+      <ConfirmDialog
+        open={duplicate !== null}
+        title="Already in your pantry"
+        message={`"${duplicate?.item?.name ?? ''}" is already in your pantry (${duplicate?.reason === 'barcode' ? 'same barcode' : 'same name'}). Update it with these values, or add this as a separate item?`}
+        confirmLabel={`Update ${duplicate?.item?.name ?? ''}`}
+        secondaryLabel="Add anyway"
+        cancelLabel="Cancel"
+        tone="primary"
+        onConfirm={updateMatch}
+        onSecondary={addAnyway}
+        onCancel={cancelDuplicate}
+      />
 
       <ConfirmDialog
         open={pendingDelete !== null}

@@ -37,6 +37,12 @@ const env = {
   APP_ORIGIN: BASE_URL,
   GMAIL_USER: '',
   GMAIL_APP_PASSWORD: '',
+  // Product lookups go to the stub in e2e/product-stub-plugin.js unless a
+  // base is already set (for example the real Open Food Facts API).
+  // Program a code with: curl -X POST {app}/__e2e/products/off/{code} -d '{"body": ...}'
+  OFF_API_BASE: process.env.OFF_API_BASE || `${BASE_URL}/__e2e/products/off`,
+  FDC_API_BASE: process.env.FDC_API_BASE || `${BASE_URL}/__e2e/products/fdc`,
+  UPCITEMDB_API_BASE: process.env.UPCITEMDB_API_BASE || `${BASE_URL}/__e2e/products/upc`,
 };
 
 const vite = spawn(

@@ -7,6 +7,7 @@ A cloud-based meal builder. It tracks meals, ingredients and macros, with links 
 - Create and manage meals with per-ingredient tracking
 - A pantry of saved ingredients. Enter an ingredient once, then reuse it in any meal
 - Barcode lookup through Open Food Facts, OCR label scanning, or pasted label text
+- Scan groceries mode (/pantry/scan): save item after item, and choose update or new size when a barcode is already saved
 - Automatic macro totals (calories, protein, carbs, fat), per meal and per serving
 - Daily macro targets, with each meal shown as a share of them
 - Shopping list across several meals, grouped by store, with combined quantities
@@ -133,6 +134,19 @@ integration has its own opt-in test:
 E2E_REAL_OCR=1 npm run test:e2e -- ocr-real.spec.js
 ```
 
+Barcode lookups run on the server (`/api/product`), where Playwright's
+`page.route` cannot reach them. The e2e server therefore serves a fake Open
+Food Facts (and room for FoodData Central and UPCitemdb) at
+`/__e2e/products/…` from `e2e/product-stub-plugin.js`, and `e2e/run.js` and
+`e2e/serve.js` point `OFF_API_BASE`, `FDC_API_BASE` and `UPCITEMDB_API_BASE` at
+it. A spec programs one answer per code with `stubProduct` (or `stubOats`);
+a code nobody programmed answers 404, which reads as "not found". Each test
+takes its own code from `uniqueGtin()`, because the server caches every
+answer, "not found" included, in a products collection that the whole run
+shares: a reused code would return another test's answer. Under
+`npm run serve:qa`, program a code with
+`POST /__e2e/products/off/{13-digit code}` and a JSON body `{"body": {...}}`.
+
 First run only:
 
 ```bash
@@ -202,6 +216,10 @@ On the landing page, choose "Create one", then enter a name, an email address an
 
 Macro totals update as you type.
 
+### Scan a barcode photo
+
+Next to the Barcode field on the pantry page and in each ingredient row, "Scan a barcode photo" takes a photo (or picks one) and reads a UPC-A, UPC-E, EAN-13, EAN-8 or ITF-14 barcode from it in the browser. The code goes into the Barcode field and is looked up as if you had typed it; a UPC-E is expanded to its 12-digit UPC-A first. Chrome on Android and macOS use the browser's own BarcodeDetector; other browsers, iPhone Safari included, load a ZXing WebAssembly reader from this site the first time a photo is read. Nothing is uploaded. If no barcode is found, take a sharper, closer photo or type the number.
+
 ### Scan a nutrition label
 
 1. Expand the ingredient row.
@@ -226,9 +244,13 @@ The parser reads the serving size, the servings per container, the calories, the
 
 OCR misreads are common. Always check the values it fills in.
 
+### Scan groceries
+
+On Items, choose "Scan groceries" (or open `/pantry/scan`). Type or scan a barcode, check the values and choose "Save to pantry"; the barcode field is ready for the next item straight after, and "Added this session" lists what you saved. A code Open Food Facts does not know offers "Add by hand". When the barcode is already on a saved item, the page asks first: "Update {name}" (price, notes and the product link are kept), "Add as a new size", or "Cancel".
+
 ### Product links
 
-Enter a full `http://` or `https://` product URL. The app derives the store name from the host and shows an "Open" link on the meal view. Other URL schemes are rejected. Adding items to a cart is manual.
+Enter a full `http://` or `https://` product URL. The app derives the store name from the host and shows an "Open" link on the meal view. Other URL schemes are rejected. Adding items to a cart is manual. [docs/STORES.md](docs/STORES.md) lists the supported stores and input methods and is updated by every store or input-method change.
 
 ## Data storage
 
@@ -286,6 +308,7 @@ meal-prep-pantry/
 │   │   ├── MealEdit.jsx
 │   │   ├── MealView.jsx
 │   │   ├── Items.jsx           # Saved items
+│   │   ├── ScanGroceries.jsx   # Scan groceries: save item after item (/pantry/scan)
 │   │   ├── ShoppingList.jsx    # Combined list for chosen meals, by store
 │   │   ├── Settings.jsx        # Name, daily targets and export
 │   │   ├── ForgotPassword.jsx  # Request a reset link
@@ -309,7 +332,7 @@ meal-prep-pantry/
 │       ├── mealIngredient.js # Blank and pantry-copied meal ingredients
 │       ├── nutritionParser.js
 │       ├── units.js          # Unit conversion and quantities
-│       ├── foodFacts.js      # Open Food Facts lookup
+│       ├── foodFacts.js      # Barcode lookup through /api/product, and the Open Food Facts product mapping
 │       ├── exportData.js     # CSV/JSON export
 │       ├── formValidation.js # Reports fields the browser rejects
 │       └── __tests__/
@@ -318,9 +341,13 @@ meal-prep-pantry/
 │   ├── serve.js              # Runs the app for QA (npm run serve:qa)
 │   ├── port.js               # Checks that a port is free before serve.js starts
 │   ├── vercel-api-plugin.js  # Serves api/ the way Vercel functions do
+│   ├── product-stub-plugin.js # Programmable stand-in for the product databases (stubProduct)
 │   ├── fixtures.js           # Per-test accounts and seeding helpers
 │   ├── stubs/                # tesseract.js stand-in, for deterministic OCR
 │   └── specs/
+├── docs/
+│   ├── STORES.md             # Supported stores and input methods (updated by every store or input-method change)
+│   └── research/             # Research notes, such as add-to-cart.md
 ├── public/                   # PWA manifest and icon
 ├── .env.example              # Template for .env.local
 ├── index.html
