@@ -1,8 +1,10 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { lookupBarcode, isPlausibleBarcode, barcodeProblem } from '../utils/foodFacts.js';
 import { normalizeGtin, lookupCode } from '../../lib/gtin.js';
 import { useToast } from './Toast.jsx';
 import ProductConfirmDialog from './ProductConfirmDialog.jsx';
+import { decodeBarcodeFromImage, canUseCamera, cameraErrorMessage } from '../utils/barcodeScan.js';
+import CameraScanner from './CameraScanner.jsx';
 
 /**
  * Look a barcode up through the server (Open Food Facts and other free product
@@ -12,7 +14,12 @@ import ProductConfirmDialog from './ProductConfirmDialog.jsx';
  * keeps the typed barcode.
  *
  * Typing a barcode is faster and far more accurate than photographing a
- * label, so this is offered ahead of OCR.
+ * label, so this is offered ahead of OCR. A photo of the barcode can be read
+ * too: the decoded code is filled in and looked up as if typed. Where the
+ * browser can open a camera, 'Scan with camera' reads the code from a live
+ * preview the same way; a denied or missing camera closes the scanner with a
+ * toast, and typing and the photo stay usable. Without navigator.mediaDevices
+ * (an http page or an old browser) the camera button is not shown.
  *
  * onFound may return false to say the result was not applied (the row it
  * belongs to was deleted); the success toast is then skipped. Any other return
@@ -31,10 +38,13 @@ function BarcodeLookup({
   const [barcode, setBarcode] = useState('');
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState(null);
+  const [scanning, setScanning] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const fileInputRef = useRef(null);
   const toast = useToast();
 
-  const handleLookup = async () => {
-    const trimmed = barcode.trim();
+  const handleLookup = async (code = barcode) => {
+    const trimmed = code.trim();
     if (!isPlausibleBarcode(trimmed)) {
       toast.error('Enter a barcode of 8 to 14 digits.');
       return;
@@ -82,6 +92,47 @@ function BarcodeLookup({
     setBarcode('');
   };
 
+  const handlePhoto = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    // Cleared so that picking the same photo again fires a change.
+    e.target.value = '';
+    if (!file) return;
+
+    setScanning(true);
+    let result;
+    try {
+      result = await decodeBarcodeFromImage(file);
+    } catch (error) {
+      toast.error(error && error.code === 'decoder-load'
+        ? 'The barcode reader could not load. Type the number instead.'
+        : 'No barcode found in that photo. Try a sharper, closer photo, or type the number.');
+      return;
+    } finally {
+      setScanning(false);
+    }
+
+    if (!result) {
+      toast.error('No barcode found in that photo. Try a sharper, closer photo, or type the number.');
+      return;
+    }
+    setBarcode(result.text);
+    await handleLookup(result.text);
+  };
+
+  const handleCameraCode = (code) => {
+    setCameraOpen(false);
+    setBarcode(code);
+    handleLookup(code);
+  };
+
+  const handleCameraError = (error) => {
+    setCameraOpen(false);
+    toast.error(cameraErrorMessage(error));
+  };
+
+  const locked = disabled || busy || scanning;
+  const cameraUsable = canUseCamera();
+
   return (
     <div className="barcode-lookup">
       <label htmlFor={inputId}>Barcode</label>
@@ -96,20 +147,56 @@ function BarcodeLookup({
           onChange={(e) => setBarcode(e.target.value.replace(/\D/g, ''))}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleLookup(); } }}
           placeholder="e.g. 0123456789012"
-          disabled={disabled || busy}
+          disabled={locked}
         />
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={handleLookup}
-          disabled={disabled || busy}
+          onClick={() => handleLookup()}
+          disabled={locked}
         >
           {busy ? 'Looking up...' : 'Look up'}
         </button>
       </div>
+      <div className="barcode-scan">
+        {cameraUsable && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setCameraOpen(true)}
+            disabled={locked}
+          >
+            Scan with camera
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => fileInputRef.current && fileInputRef.current.click()}
+          disabled={locked}
+        >
+          {scanning ? 'Reading...' : 'Scan a barcode photo'}
+        </button>
+        {/* No label: getByLabel('Barcode') must keep matching the text field only. */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handlePhoto}
+          hidden
+        />
+      </div>
       <span className="field-hint">
         Looks the code up in Open Food Facts and other free product databases.
       </span>
+      {cameraOpen && (
+        <CameraScanner
+          onDetected={handleCameraCode}
+          onError={handleCameraError}
+          onClose={() => setCameraOpen(false)}
+        />
+      )}
       <ProductConfirmDialog
         open={pending !== null}
         product={pending}
