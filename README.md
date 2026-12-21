@@ -84,6 +84,12 @@ A cloud-based meal builder. It tracks meals, ingredients and macros, with links 
      request host.
    - `MAIL_FROM_NAME` — optional display name on the From header
 
+   For Kroger store search and prices (optional):
+   - `KROGER_CLIENT_ID` and `KROGER_CLIENT_SECRET` — the client id and secret
+     of a free application with the Products scope, registered at
+     https://developer.kroger.com. Without both, `GET /api/product?zip=` and
+     `?upc=&locationId=` answer 503 "Kroger lookup is not configured".
+
    Email goes through Gmail SMTP, so the app sends as a real Gmail address.
    `GMAIL_APP_PASSWORD` is a Google App Password, not the account password.
    The account needs 2-Step Verification enabled to create one, under
@@ -188,6 +194,8 @@ npm run preview
      (previews and staging set it to `mealprep_staging`)
    - `MAIL_FROM_NAME` — display name on the From header. Defaults to
      `Meal Prep Pantry`
+   - `KROGER_CLIENT_ID` and `KROGER_CLIENT_SECRET` — Kroger store search and
+     prices (see Install). Kept on the server only
 
    Leave `VITE_API_URL` unset for a normal Vercel deployment.
 5. Deploy to production:
@@ -197,7 +205,8 @@ npm run preview
 
 The app creates its own indexes on first request: a unique index on `users.email`,
 a compound index on `meals.userId` and `meals.updatedAt`, two indexes on the pantry
-collection, and a TTL index that expires password reset tokens automatically.
+collection, a TTL index that expires password reset tokens automatically, and TTL
+indexes that empty the `rateLimits` and `krogerCache` collections.
 
 ## Usage
 
@@ -262,7 +271,8 @@ All data lives in MongoDB Atlas, in the `mealprep` database unless `MONGODB_DB` 
   a pantry item never rewrites a meal you already saved
 - `passwordResets` — hashed, single-use reset tokens that expire after 30 minutes
 - `products` — a cache of public product data shared by all users (no user ids), one document per barcode with `_id` = the GTIN-14: `product` (or null when no source has it), `source`, `reason` and `fetchedAt`. A product is reused for 30 days and a not-found for 1 day; failed lookups are never stored, and when a refresh fails the old product is served marked `stale`. Nothing else reads it, so it can be dropped at any time
-- `rateLimits` — short-lived counters: login, sign-up and password-reset attempts per IP, change-password and delete-account attempts per account, and the one-minute wait between reset emails to one address
+- `krogerCache` — a cache of Kroger's public store and price answers shared by all users (no user ids): `_id` is the lookup key (`loc:{zip}` or `price:{locationId}:{upc}`), plus `value` and `expiresAt`. Stores are kept 24 hours and prices 1 hour; failed lookups are never stored. The `kroger_cache_ttl` index removes each document once `expiresAt` passes, and the collection can be dropped at any time
+- `rateLimits` — short-lived counters: login, sign-up and password-reset attempts per IP, change-password and delete-account attempts per account, Kroger lookups per account, and the one-minute wait between reset emails to one address
 
 The browser stores only the JWT and a cached copy of your name and email, both in `localStorage`. Clearing browser data logs you out. It does not delete your meals.
 
@@ -286,9 +296,11 @@ meal-prep-pantry/
 │   │   └── profile.js        # GET, PUT name and daily targets
 │   ├── ingredient.js         # GET, PUT, DELETE one pantry item by ?id=
 │   ├── meal.js               # GET, PUT, DELETE one meal by ?id=
-│   └── product.js            # GET one product by ?gtin= from the shared products cache or Open Food Facts (signed-in users; the 12th function, Vercel Hobby's limit)
+│   └── product.js            # GET one product by ?gtin= from the shared products cache or Open Food Facts; Kroger stores by ?zip= and a price by ?upc=&locationId= (signed-in users; the 12th function, Vercel Hobby's limit)
 ├── lib/                      # Server-side shared code
 │   ├── auth.js               # JWT sign, verify, response helpers
+│   ├── kroger.js             # Kroger API client: app token, stores near a ZIP (findLocations), a UPC's price at a store (getProductAtLocation)
+│   ├── krogerLookup.js       # Kroger lookups for api/product.js: the shared krogerCache, the per-user hourly limit and the error answers
 │   ├── mailer.js             # Gmail SMTP mail, logs instead when unset
 │   ├── mongodb.js            # Connection and index creation
 │   ├── productLookup.js      # Product lookup by GTIN-14: the ordered sources (Open Food Facts), the Product shape, and the products cache rules (getProduct)
@@ -364,6 +376,7 @@ meal-prep-pantry/
 - Product URLs are restricted to `http:` and `https:` on both the client and the server, so a `javascript:` URL cannot reach an anchor `href`.
 - Login and password-reset requests are each limited to 10 per IP per 15 minutes. The counters are in MongoDB (`lib/rateLimitStore.js`), so the limits hold across serverless instances. If the counters cannot be reached, login goes on without the limit, and a reset request sends no email.
 - Changing the password and deleting the account in Settings are each limited to 10 attempts per account per 15 minutes, counted in the same MongoDB store, so the limits hold across serverless instances. If the counters cannot be reached, both go on without the limit, and the password check still applies.
+- Kroger lookups (`/api/product?zip=` and `?upc=&locationId=`) are limited to 100 per account per hour, counting only lookups that miss the shared cache, in the same MongoDB store. If the counters cannot be reached, lookups go on without the limit. `KROGER_CLIENT_ID` and `KROGER_CLIENT_SECRET` stay on the server: no response or log contains them or Kroger's token.
 - The Gmail App Password grants mail access to that account and bypasses 2-Step Verification for sending. Keep it in the deployment environment only, never in the repository.
 - The front end and the API share one origin, so the API sets no CORS headers. Setting `VITE_API_URL` to a different origin will fail CORS until you add the headers back deliberately.
 
