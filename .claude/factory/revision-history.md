@@ -1,5 +1,9 @@
 # Revision history
 
+## 2026-12-20 · FAC-520 · round 1
+**Found:** A clear UPC-E barcode photo showed 'No barcode found' on every browser using the ZXing reader (iPhone Safari, Firefox, Chrome on Windows/Linux).
+**Root cause:** zxing-wasm 3.1.9 returns a UPC-E already expanded as 13 digits ('0042100005264'), but barcodeScan.js passed it to expandUpcE, which takes only the 8 printed digits, so the read was dropped; the unit test mocked an assumed 8-digit shape instead of the real reader's output.
+**Fix:** A UPC-E result is turned into its 12-digit UPC-A from 8, 12 or 13 digits; a unit test runs the real reader on a new e2e/fixtures/barcode-upce.png and barcode-scan.spec.js checks the photo fills 042100005264 and opens the lookup.
 ## 2026-12-20 � FAC-509 � round 1
 **Found:** deleting an item edited after the meal's last save changed the meal's totals back to the old copy (AC-5); Duplicate of a meal linked to an item with a pre-FAC-140 unit ('cups') got 400 'Invalid unit' (AC-9 must-not).
 **Root cause:** a linked row's stored fields were refreshed only on meal save, so once the item was gone the stale copy showed; and the meals API overlaid the item's raw servingSizeUnit, which the meal validator refuses, onto resolved rows.

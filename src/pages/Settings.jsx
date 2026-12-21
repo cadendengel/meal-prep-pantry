@@ -49,10 +49,10 @@ function Settings({ user, onLogout, onProfileChange }) {
       if (!isCurrent()) return;
       setName(profile.name);
       setTargets({
-        calories: profile.targets.calories ?? '',
-        protein: profile.targets.protein ?? '',
-        carbs: profile.targets.carbs ?? '',
-        fat: profile.targets.fat ?? '',
+        calories: profile.targets?.calories ?? '',
+        protein: profile.targets?.protein ?? '',
+        carbs: profile.targets?.carbs ?? '',
+        fat: profile.targets?.fat ?? '',
       });
     } catch (error) {
       // The form must not render when the current values are unknown.

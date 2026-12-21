@@ -216,6 +216,10 @@ On the landing page, choose "Create one", then enter a name, an email address an
 
 Macro totals update as you type.
 
+### Scan a barcode photo
+
+Next to the Barcode field on the pantry page and in each ingredient row, "Scan a barcode photo" takes a photo (or picks one) and reads a UPC-A, UPC-E, EAN-13, EAN-8 or ITF-14 barcode from it in the browser. The code goes into the Barcode field and is looked up as if you had typed it; a UPC-E is expanded to its 12-digit UPC-A first. Chrome on Android and macOS use the browser's own BarcodeDetector; other browsers, iPhone Safari included, load a ZXing WebAssembly reader from this site the first time a photo is read. Nothing is uploaded. If no barcode is found, take a sharper, closer photo or type the number.
+
 ### Scan a nutrition label
 
 1. Expand the ingredient row.
