@@ -1,4 +1,6 @@
-import { test, expect, seedPantryItem, fillAndSettle, openItems } from '../fixtures.js';
+import {
+  test, expect, seedPantryItem, fillAndSettle, openItems, breakItemList,
+} from '../fixtures.js';
 
 /** The AC-3 items: mixed case, one with no calories. */
 const FRUIT = [
@@ -161,22 +163,6 @@ test.describe('items list', () => {
 });
 
 test.describe('items list that failed to load', () => {
-  /**
-   * Make the list answer 500 while `list.down` is set. While `list.held` is a
-   * promise, the answer waits for it.
-   */
-  async function breakList(page) {
-    const list = { down: true, held: null };
-    await page.route('**/api/ingredients', async (route) => {
-      if (route.request().method() !== 'GET') return route.continue();
-      await list.held;
-      return list.down
-        ? route.fulfill({ status: 500, json: { error: 'E2E list is down' } })
-        : route.continue();
-    });
-    return list;
-  }
-
   const loadError = (page) => page.locator('.error-message');
   const retry = (page) => page.getByRole('button', { name: 'Retry' });
   const emptyState = (page) => page.getByText('Nothing saved yet. Add your first item above.');
@@ -185,7 +171,7 @@ test.describe('items list that failed to load', () => {
     signedInPage: page, api, account,
   }) => {
     await seedPantryItem(api, account.token, { name: 'Oats' });
-    const list = await breakList(page);
+    const list = await breakItemList(page);
     await openItems(page);
 
     await expect(loadError(page)).toHaveText('Could not load your items.');
@@ -208,7 +194,7 @@ test.describe('items list that failed to load', () => {
   });
 
   test('Retry on an account with no items shows the empty state', async ({ signedInPage: page }) => {
-    const list = await breakList(page);
+    const list = await breakItemList(page);
     await openItems(page);
 
     list.down = false;
@@ -223,7 +209,7 @@ test.describe('items list that failed to load', () => {
     signedInPage: page, api, account,
   }) => {
     const item = await seedPantryItem(api, account.token, { name: 'Oats' });
-    const list = await breakList(page);
+    const list = await breakItemList(page);
     await page.goto(`/items?edit=${item.id}`);
     await expect(retry(page)).toBeVisible();
 
@@ -238,7 +224,7 @@ test.describe('items list that failed to load', () => {
     signedInPage: page, api, account,
   }) => {
     const item = await seedPantryItem(api, account.token, { name: 'Oats' });
-    const list = await breakList(page);
+    const list = await breakItemList(page);
     await page.goto(`/items?edit=${item.id}`);
     await expect(retry(page)).toBeVisible();
 

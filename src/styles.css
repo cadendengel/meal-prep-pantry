@@ -1562,6 +1562,9 @@ body {
 
   /* Room to scroll Retry, the last thing on the page, clear of the error toast. */
   .list-load-error { margin-bottom: 8rem; }
+
+  /* The same for a dialog whose list failed to load: at the top, clear of the toast below. */
+  .modal.modal-load-failed { align-self: flex-start; }
 }
 
 /* Scan groceries */

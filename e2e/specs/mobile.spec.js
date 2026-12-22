@@ -235,6 +235,38 @@ test.describe('mobile layout', () => {
     }
   });
 
+  test('keeps the item picker Retry and Cancel clear of the error toast', async ({ signedInPage: page }) => {
+    // Long enough to wrap, so the toast is as tall as a real one gets.
+    const error = 'E2E list is down. Check your connection, wait a moment and then try again.';
+    await page.route('**/api/ingredients', (route) => route.fulfill({ status: 500, json: { error } }));
+    const dialog = page.getByRole('dialog', { name: 'Add items' });
+    const retry = dialog.getByRole('button', { name: 'Retry' });
+    // Whether a tap would reach the button at its top, middle and bottom.
+    const isClear = (name) => dialog.getByRole('button', { name }).evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      return [box.top + 2, box.top + box.height / 2, box.bottom - 2].every(
+        (y) => [box.left + 6, box.left + box.width / 2, box.right - 6].every(
+          (x) => button.contains(document.elementFromPoint(x, y))
+        )
+      );
+    });
+
+    await page.goto('/meal/new');
+    await page.getByRole('button', { name: 'Add items' }).click();
+    await expect(retry).toBeVisible();
+    for (const [width, height] of [[390, 844], [390, 500], [360, 780], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      const failed = page.waitForResponse((r) => r.url().endsWith('/api/ingredients') && r.status() === 500);
+      await retry.click();
+      await failed;
+      await expect(retry).toBeVisible();
+      await expect(page.locator('.toast-error')).toHaveCount(1);
+      for (const name of ['Retry', 'Cancel']) {
+        expect(await isClear(name), `${name} is covered at ${width}x${height}`).toBe(true);
+      }
+    }
+  });
+
   test('still saves a meal on a phone', async ({ signedInPage: page, api, account }) => {
     await seedPantryItem(api, account.token);
     await page.goto('/meal/new');
