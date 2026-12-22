@@ -372,6 +372,76 @@ test.describe('pantry', () => {
       expect(writes).toEqual([]);
       expect(await list(api, account.token)).toHaveLength(1);
     });
+
+    /** Every POST that adds an item. */
+    const recordAdds = (page) => {
+      const adds = [];
+      page.on('request', (r) => {
+        if (r.url().endsWith('/api/ingredients') && r.method() === 'POST') adds.push(r.url());
+      });
+      return adds;
+    };
+
+    test('cannot add while the list is still loading, then asks', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Oats', barcode: '' });
+      let release;
+      const held = new Promise((resolve) => { release = resolve; });
+      await page.route('**/api/ingredients', async (route) => {
+        if (route.request().method() === 'GET') await held;
+        await route.continue();
+      });
+      const adds = recordAdds(page);
+      const button = page.getByRole('button', { name: 'Add item', exact: true });
+
+      await page.goto('/items');
+      await expect(page.getByText('Loading items...')).toBeVisible();
+      await fillForm(page, { name: 'oats' });
+      await expect(button).toBeDisabled();
+      // Enter submits a form through its button, so it must do nothing too.
+      await page.locator('#pantry-name').press('Enter');
+
+      release();
+      await add(page);
+
+      await expect(dialog(page)).toContainText('same name');
+      expect(adds).toEqual([]);
+      expect(await list(api, account.token)).toHaveLength(1);
+    });
+
+    test('loads the list again before adding when it failed to load', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Oats', barcode: '' });
+      let down = true;
+      await page.route('**/api/ingredients', (route) => (
+        down && route.request().method() === 'GET'
+          ? route.fulfill({ status: 500, json: { error: 'E2E list is down' } })
+          : route.continue()
+      ));
+      const adds = recordAdds(page);
+
+      await page.goto('/items');
+      await expect(page.locator('.toast-error').first()).toContainText('E2E list is down');
+      await fillForm(page, { name: 'oats' });
+
+      // Still down: nothing is saved, because a duplicate cannot be ruled out.
+      const retry = page.waitForResponse(
+        (r) => r.url().endsWith('/api/ingredients') && r.request().method() === 'GET'
+      );
+      await add(page);
+      await retry;
+      await expect(page.getByRole('button', { name: 'Add item', exact: true })).toBeEnabled();
+
+      down = false;
+      await add(page);
+
+      await expect(dialog(page)).toContainText('same name');
+      await expect(page.getByRole('heading', { name: /Your items \(1\)/ })).toBeVisible();
+      expect(adds).toEqual([]);
+      expect(await list(api, account.token)).toHaveLength(1);
+    });
   });
 
   test.describe('density (weight of 1 cup)', () => {
