@@ -320,6 +320,18 @@ describe('mealsToJson with pantry', () => {
     expect(parsed.pantry).toEqual([{ name: 'Rice', servingSizeUnit: 'g' }]);
   });
 
+  it('includes each item\'s price history as stored, and leaves the CSV without it', () => {
+    const priceHistory = [
+      { store: 'Kroger', price: 3.49, date: '2026-12-21' },
+      { store: '', price: 1.99, date: '2026-12-22' },
+    ];
+    const withHistory = { ...pantryItem, priceHistory };
+    const parsed = JSON.parse(mealsToJson([], [withHistory]));
+    expect(parsed.items[0].priceHistory).toEqual(priceHistory);
+    expect(parsed.pantry[0].priceHistory).toEqual(priceHistory);
+    expect(pantryToCsv([withHistory])).toBe(pantryToCsv([pantryItem]));
+  });
+
   it('works with one argument', () => {
     const parsed = JSON.parse(mealsToJson([meal]));
     expect(parsed.mealCount).toBe(1);

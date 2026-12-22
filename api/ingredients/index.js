@@ -1,6 +1,7 @@
 import { getIngredientsCollection } from '../../lib/mongodb.js';
 import { authenticateRequest, sendError, sendSuccess } from '../../lib/auth.js';
 import { validateIngredientPayload, buildIngredientFields } from '../../lib/validation.js';
+import { recordSavedPrice } from '../../lib/priceHistory.js';
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
@@ -37,9 +38,11 @@ export default async function handler(req, res) {
         return sendError(res, 400, validationError);
       }
 
+      const fields = buildIngredientFields(req.body);
       const newIngredient = {
         userId,
-        ...buildIngredientFields(req.body),
+        ...fields,
+        priceHistory: recordSavedPrice([], fields),
         createdAt: new Date().toISOString(),
       };
 

@@ -1354,6 +1354,17 @@ body {
 .shopping-item .store-search { margin: 0; }
 .store-cost { font-weight: 600; color: #047857; }
 
+/* Price history (item cards) */
+.price-history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  color: #666;
+  font-size: 0.9rem;
+}
+.price-history-cheapest { font-weight: 600; color: #047857; }
+
 /* Kroger store (Settings) and Kroger price (item cards) */
 .kroger-current {
   display: flex;
