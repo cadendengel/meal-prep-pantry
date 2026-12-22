@@ -115,3 +115,58 @@ test.describe('dashboard', () => {
       .toContainText('25% of protein goal');
   });
 });
+
+test.describe('dashboard when the meals do not load', () => {
+  /** Make GET /api/meals answer 500 while `meals.down` is set. */
+  async function breakMeals(page) {
+    const meals = { down: true };
+    await page.route('**/api/meals', (route) => (
+      meals.down && route.request().method() === 'GET'
+        ? route.fulfill({ status: 500, json: { error: 'E2E meals are down' } })
+        : route.continue()
+    ));
+    return meals;
+  }
+
+  const loadError = (page) => page.locator('.error-message');
+  const retry = (page) => page.getByRole('button', { name: 'Retry' });
+
+  test('says so instead of showing an empty list, and Retry loads them', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedMeal(api, account.token, { name: 'Chili' });
+    const meals = await breakMeals(page);
+    await page.goto('/dashboard');
+
+    await expect(loadError(page)).toHaveText('Could not load your meals.');
+    await expect(page.getByText('No meals yet')).toHaveCount(0);
+    await fillAndSettle(page.getByLabel('Search meals'), 'zzz');
+    await expect(page.getByText('No meals match those filters.')).toHaveCount(0);
+    await fillAndSettle(page.getByLabel('Search meals'), '');
+
+    // Still down: the message and the button come back.
+    const again = page.waitForResponse((r) => r.url().endsWith('/api/meals'));
+    await retry(page).click();
+    await again;
+    await expect(retry(page)).toBeVisible();
+    await expect(loadError(page)).toBeVisible();
+
+    meals.down = false;
+    await retry(page).click();
+    await expect(page.locator('.meal-card h3')).toHaveText('Chili');
+    await expect(loadError(page)).toHaveCount(0);
+    await expect(retry(page)).toHaveCount(0);
+  });
+
+  test('Retry on an account with no meals shows the empty state', async ({ signedInPage: page }) => {
+    const meals = await breakMeals(page);
+    await page.goto('/dashboard');
+    await expect(retry(page)).toBeVisible();
+
+    meals.down = false;
+    await retry(page).click();
+
+    await expect(page.getByText('No meals yet. Create your first meal to get started!')).toBeVisible();
+    await expect(loadError(page)).toHaveCount(0);
+  });
+});
