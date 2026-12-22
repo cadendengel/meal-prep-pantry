@@ -159,3 +159,99 @@ test.describe('items list', () => {
     await expect(page.getByText('Nothing saved yet. Add your first item above.')).toBeVisible();
   });
 });
+
+test.describe('items list that failed to load', () => {
+  /**
+   * Make the list answer 500 while `list.down` is set. While `list.held` is a
+   * promise, the answer waits for it.
+   */
+  async function breakList(page) {
+    const list = { down: true, held: null };
+    await page.route('**/api/ingredients', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      await list.held;
+      return list.down
+        ? route.fulfill({ status: 500, json: { error: 'E2E list is down' } })
+        : route.continue();
+    });
+    return list;
+  }
+
+  const loadError = (page) => page.locator('.error-message');
+  const retry = (page) => page.getByRole('button', { name: 'Retry' });
+  const emptyState = (page) => page.getByText('Nothing saved yet. Add your first item above.');
+
+  test('says so instead of showing an empty list, and Retry loads it', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedPantryItem(api, account.token, { name: 'Oats' });
+    const list = await breakList(page);
+    await openItems(page);
+
+    await expect(loadError(page)).toHaveText('Could not load your items.');
+    await expect(page.getByRole('heading', { name: 'Your items', exact: true })).toBeVisible();
+    await expect(emptyState(page)).toHaveCount(0);
+
+    // Still down: the message and the button come back.
+    const again = page.waitForResponse((r) => r.url().endsWith('/api/ingredients'));
+    await retry(page).click();
+    await again;
+    await expect(retry(page)).toBeVisible();
+    await expect(loadError(page)).toBeVisible();
+
+    list.down = false;
+    await retry(page).click();
+    await expect(page.getByRole('heading', { name: 'Your items (1)' })).toBeVisible();
+    await expect(page.locator('.meal-card h3')).toHaveText('Oats');
+    await expect(loadError(page)).toHaveCount(0);
+    await expect(retry(page)).toHaveCount(0);
+  });
+
+  test('Retry on an account with no items shows the empty state', async ({ signedInPage: page }) => {
+    const list = await breakList(page);
+    await openItems(page);
+
+    list.down = false;
+    await retry(page).click();
+
+    await expect(emptyState(page)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your items (0)' })).toBeVisible();
+    await expect(loadError(page)).toHaveCount(0);
+  });
+
+  test('Retry opens the item from ?edit= when the form is untouched', async ({
+    signedInPage: page, api, account,
+  }) => {
+    const item = await seedPantryItem(api, account.token, { name: 'Oats' });
+    const list = await breakList(page);
+    await page.goto(`/items?edit=${item.id}`);
+    await expect(retry(page)).toBeVisible();
+
+    list.down = false;
+    await retry(page).click();
+
+    await expect(page.getByRole('heading', { name: 'Edit item' })).toBeVisible();
+    await expect(page.locator('#pantry-name')).toHaveValue('Oats');
+  });
+
+  test('Retry keeps what was typed, even while it was still loading', async ({
+    signedInPage: page, api, account,
+  }) => {
+    const item = await seedPantryItem(api, account.token, { name: 'Oats' });
+    const list = await breakList(page);
+    await page.goto(`/items?edit=${item.id}`);
+    await expect(retry(page)).toBeVisible();
+
+    let release;
+    list.held = new Promise((resolve) => { release = resolve; });
+    list.down = false;
+    await retry(page).click();
+    await expect(page.getByText('Loading items...')).toBeVisible();
+    await fillAndSettle(page.locator('#pantry-name'), 'Rice');
+    release();
+
+    await expect(page.getByRole('heading', { name: 'Your items (1)' })).toBeVisible();
+    await expect(page.locator('#pantry-name')).toHaveValue('Rice');
+    await expect(page.getByRole('heading', { name: 'Add an item' })).toBeVisible();
+  });
+});

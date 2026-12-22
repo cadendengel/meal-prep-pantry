@@ -87,6 +87,9 @@ function Items({ user, onLogout }) {
   const [krogerPrices, setKrogerPrices] = useState({});
   // The Product URL when its box took focus, to tell an edit from tabbing through.
   const urlAtFocus = useRef('');
+  // The form as it is now, for load() to read after its wait.
+  const formRef = useRef(form);
+  formRef.current = form;
 
   useEffect(() => { load(); }, []);
 
@@ -95,12 +98,13 @@ function Items({ user, onLogout }) {
       setLoading(true);
       const loaded = await getPantry();
       setItems(loaded);
+      setLoadFailed(false);
       // /items?edit={id} opens that item's edit form; an unknown id is ignored.
       // Applied here once, not in an effect on items, so a later save never
-      // overwrites what the user is typing.
+      // overwrites what the user is typing. A Retry skips it once the form is in use.
       const editId = searchParams.get('edit');
       const found = editId ? loaded.find((i) => i?.id === editId) : null;
-      if (found) startEdit(found);
+      if (found && formRef.current === EMPTY) startEdit(found);
     } catch (error) {
       setLoadFailed(true);
       toast.error(error.message || 'Could not load your items.');
@@ -459,7 +463,7 @@ function Items({ user, onLogout }) {
         </form>
 
         <div className="dashboard-header">
-          <h3>Your items ({items.length})</h3>
+          <h3>Your items{!loadFailed && ` (${items.length})`}</h3>
         </div>
 
         <div className="filter-bar">
@@ -479,6 +483,13 @@ function Items({ user, onLogout }) {
 
         {loading ? (
           <div className="loading">Loading items...</div>
+        ) : loadFailed ? (
+          <div className="form-section">
+            <div className="error-message">Could not load your items.</div>
+            <button type="button" className="btn btn-primary" onClick={load}>
+              Retry
+            </button>
+          </div>
         ) : filtered.length === 0 ? (
           <p className="empty-state">
             {items.length === 0 ? 'Nothing saved yet. Add your first item above.' : 'No match for that search.'}
