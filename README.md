@@ -270,7 +270,7 @@ Macro totals update as you type.
 
 ### Scan a barcode photo
 
-Next to the Barcode field on the pantry page and in each ingredient row, "Scan a barcode photo" takes a photo (or picks one) and reads a UPC-A, UPC-E, EAN-13, EAN-8 or ITF-14 barcode from it in the browser. The code goes into the Barcode field and is looked up as if you had typed it; a UPC-E is expanded to its 12-digit UPC-A first. Chrome on Android and macOS use the browser's own BarcodeDetector; other browsers, iPhone Safari included, load a ZXing WebAssembly reader from this site the first time a photo is read. Nothing is uploaded. If no barcode is found, take a sharper, closer photo or type the number.
+Next to the Barcode field on the Items page and in each ingredient row, "Scan a barcode photo" takes a photo (or picks one) and reads a UPC-A, UPC-E, EAN-13, EAN-8 or ITF-14 barcode from it in the browser. The code goes into the Barcode field and is looked up as if you had typed it; a UPC-E is expanded to its 12-digit UPC-A first. Chrome on Android and macOS use the browser's own BarcodeDetector; other browsers, iPhone Safari included, load a ZXing WebAssembly reader from this site the first time a photo is read. Nothing is uploaded. If no barcode is found, take a sharper, closer photo or type the number.
 
 ### Scan a nutrition label
 
@@ -298,7 +298,7 @@ OCR misreads are common. Always check the values it fills in.
 
 ### Scan groceries
 
-On Items, choose "Scan groceries" (or open `/pantry/scan`). Type or scan a barcode, check the values and choose "Save to pantry"; the barcode field is ready for the next item straight after, and "Added this session" lists what you saved. A code Open Food Facts does not know offers "Add by hand". When the barcode is already on a saved item, the page asks first: "Update {name}" (price, notes and the product link are kept), "Add as a new size", or "Cancel".
+On Items, choose "Scan groceries" (or open `/pantry/scan`). Type or scan a barcode, check the values and choose "Save to items"; the barcode field is ready for the next item straight after, and "Added this session" lists what you saved. A code Open Food Facts does not know offers "Add by hand". When the barcode is already on a saved item, the page asks first: "Update {name}" (price, notes and the product link are kept), "Add as a new size", or "Cancel".
 
 ### Product links
 

@@ -52,7 +52,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
   const [isDragging, setIsDragging] = useState(false);
   const [macroTextInput, setMacroTextInput] = useState('');
   const [savingToPantry, setSavingToPantry] = useState(false);
-  // The pantry item 'Save to pantry' found for this row, while the dialog asks.
+  // The pantry item 'Save to items' found for this row, while the dialog asks.
   const [pantryMatch, setPantryMatch] = useState(null);
   // Display only: servingsUsed stays the one stored quantity.
   const [amountUnitChoice, setAmountUnitChoice] = useState(null);
@@ -218,7 +218,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
 
   const handleSaveToPantry = async () => {
     if (!ingredient.name?.trim()) {
-      toast.error('Give the ingredient a name before saving it to the pantry.');
+      toast.error('Give the ingredient a name before saving it to your items.');
       return;
     }
     setSavingToPantry(true);
@@ -229,7 +229,7 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
       try {
         pantryItems = await getPantry();
       } catch (error) {
-        toast.error(error.message || 'Could not save to the pantry.');
+        toast.error(error.message || 'Could not save to your items.');
         return;
       }
       if (!mountedRef.current) return;
@@ -242,11 +242,11 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
 
       // A meal saved by an older version can hold a unit the pantry refuses.
       const created = await createPantryIngredient({ ...ingredient, servingSizeUnit: knownUnit(ingredient.servingSizeUnit) });
-      toast.success(`Saved ${ingredient.name} to your pantry.`);
+      toast.success(`Saved ${ingredient.name} to your items.`);
       // The row becomes linked to the item it created.
       if (created?.id) onUpdate(ingredient.id, (prev) => ({ ...prev, sourceIngredientId: created.id, itemId: created.id }));
     } catch (error) {
-      toast.error(error.message || 'Could not save to the pantry.');
+      toast.error(error.message || 'Could not save to your items.');
     } finally {
       setSavingToPantry(false);
     }
@@ -274,10 +274,10 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
         ...rowFields,
         servingSizeUnit: knownUnit(ingredient.servingSizeUnit),
       });
-      toast.success(`Updated ${ingredient.name} in your pantry.`);
+      toast.success(`Updated ${ingredient.name} in your items.`);
       onUpdate(ingredient.id, (prev) => ({ ...prev, sourceIngredientId: match.id, itemId: match.id }));
     } catch (error) {
-      toast.error(error.message || 'Could not update the pantry item.');
+      toast.error(error.message || 'Could not update the item.');
     } finally {
       setSavingToPantry(false);
     }
@@ -787,8 +787,8 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
 
       <ConfirmDialog
         open={pantryMatch !== null}
-        title="Update pantry item"
-        message={`Update "${pantryMatch?.name ?? ''}" in your pantry with this row's values?`}
+        title="Update item"
+        message={`Update "${pantryMatch?.name ?? ''}" in your items with this row's values?`}
         confirmLabel="Update"
         cancelLabel="Cancel"
         tone="primary"

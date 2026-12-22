@@ -573,8 +573,8 @@ function Items({ user, onLogout }) {
 
       <ConfirmDialog
         open={duplicate !== null}
-        title="Already in your pantry"
-        message={`"${duplicate?.item?.name ?? ''}" is already in your pantry (${duplicate?.reason === 'barcode' ? 'same barcode' : 'same name'}). Update it with these values, or add this as a separate item?`}
+        title="Already in your items"
+        message={`"${duplicate?.item?.name ?? ''}" is already in your items (${duplicate?.reason === 'barcode' ? 'same barcode' : 'same name'}). Update it with these values, or add this as a separate item?`}
         confirmLabel={`Update ${duplicate?.item?.name ?? ''}`}
         secondaryLabel="Add anyway"
         cancelLabel="Cancel"

@@ -244,7 +244,7 @@ function ScanGroceries({ user, onLogout }) {
                       <span className="scan-session-size"> · {item.packageSize}</span>
                     )}
                   </span>
-                  <Link to="/items">Edit in pantry</Link>
+                  <Link to="/items">Edit in items</Link>
                 </li>
               ))}
             </ul>
@@ -254,7 +254,7 @@ function ScanGroceries({ user, onLogout }) {
 
       <ConfirmDialog
         open={duplicate !== null}
-        title="Already in your pantry"
+        title="Already in your items"
         message={duplicate ? `${describeItem(duplicate.match)} is already saved with this barcode.` : ''}
         confirmLabel={`Update ${duplicate?.match?.name ?? 'item'}`}
         tone="primary"
@@ -267,7 +267,7 @@ function ScanGroceries({ user, onLogout }) {
       <ProductConfirmDialog
         open={pending !== null}
         product={pending?.product ?? null}
-        confirmLabel="Save to pantry"
+        confirmLabel="Save to items"
         onConfirm={handleConfirm}
         onCancel={handleCancel}
       />
