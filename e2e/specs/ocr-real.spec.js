@@ -6,13 +6,16 @@ import { installProductionCsp } from '../csp.js';
 /**
  * The real tesseract.js integration.
  *
- * Skipped unless E2E_REAL_OCR=1, because it loads the worker, core and
- * language data (from /tesseract/ on the app's own origin) and takes tens
- * of seconds. The rest of the OCR suite stubs recognition, so
- * without this nothing would notice if the tesseract.js API changed, or if
- * the worker stopped loading at all. It runs under the production CSP from
- * vercel.json (e2e/csp.js), so it also proves the worker, wasm core and
- * language data are allowed by that policy.
+ * The default npm run test:e2e skips it, because the rest of the OCR suite
+ * needs tesseract.js stubbed. It runs when E2E_REAL_OCR=1, and CI does that
+ * in its own step on every run. It takes under a minute, server startup
+ * included.
+ *
+ * It loads the worker, core and language data from /tesseract/ on the app's
+ * own origin. Without it nothing would notice if the tesseract.js API
+ * changed, or if the worker stopped loading at all. It runs under the
+ * production CSP from vercel.json (e2e/csp.js), so it also proves the worker,
+ * wasm core and language data are allowed by that policy.
  *
  *   E2E_REAL_OCR=1 npm run test:e2e -- ocr-real.spec.js
  */

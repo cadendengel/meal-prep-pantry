@@ -112,7 +112,7 @@ is exercised here too. The handlers are the real ones, not stubs.
 | `accessibility.spec.js` | Label association, keyboard sorting, `aria-sort`, focus trapping |
 | `mobile.spec.js` | Card layout, no horizontal overflow, collapsed nav, saving on a phone |
 | `ocr.spec.js` | Label scanning and the paste-text path, with recognition stubbed |
-| `ocr-real.spec.js` | The real tesseract.js integration. Skipped by default |
+| `ocr-real.spec.js` | The real tesseract.js integration. The default `npm run test:e2e` skips it; CI runs it in its own step |
 
 ## OCR
 
@@ -140,10 +140,13 @@ E2E_REAL_OCR=1 npm run test:e2e -- ocr-real.spec.js
 ```
 
 It renders a clean label to a PNG, scans it, and asserts only the calories
-figure. Asserting every field would turn it into a test of OCR accuracy
-rather than of the integration. It downloads language data on first run and
-takes tens of seconds, which is why it is not part of the default suite or
-of CI.
+and protein figures. Asserting every field would turn it into a test of OCR
+accuracy rather than of the integration. A second test blocks the worker
+script and checks that the error says why.
+
+The default `npm run test:e2e` skips it, because the other specs need the
+stub. CI runs it in its own step, after the end-to-end tests. The worker,
+core and language data come from `node_modules`, served by the app itself.
 
 ## Checking that a test can fail
 
