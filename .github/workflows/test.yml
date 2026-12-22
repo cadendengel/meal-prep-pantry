@@ -66,6 +66,11 @@ jobs:
         env:
           E2E_REAL_OCR: '1'
 
+      # Only packages that ship are checked (dev dependencies are left out). A newly
+      # published high or critical flaw turns CI red until the package is updated.
+      - name: Audit shipped packages
+        run: npm audit --omit=dev --audit-level=high
+
       # Not `needs`: a job with `needs` shows no check until the others finish.
       - name: Wait for the other browser tests
         id: wait

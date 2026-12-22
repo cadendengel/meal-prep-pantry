@@ -18,7 +18,9 @@ Deployed by Vercel: every merge to `main` goes to production, every pull request
 ## Pre-push checks
 
 Run `npm test` and `npm run build`, and the browser specs for every screen you changed. CI
-(GitHub Actions, "Tests") runs all three on the pull request; a red check never merges.
+(GitHub Actions, "Tests") runs all three on the pull request, then `npm audit --omit=dev
+--audit-level=high`, which fails on a high or critical known flaw in a shipped package; a red check
+never merges.
 
 ## Conventions
 
