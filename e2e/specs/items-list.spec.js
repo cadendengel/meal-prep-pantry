@@ -1,4 +1,4 @@
-import { test, expect, seedPantryItem, fillAndSettle } from '../fixtures.js';
+import { test, expect, seedPantryItem, fillAndSettle, openItems } from '../fixtures.js';
 
 /** The AC-3 items: mixed case, one with no calories. */
 const FRUIT = [
@@ -74,7 +74,7 @@ test.describe('items list', () => {
 
   test('recently updated puts the edited item first', async ({ signedInPage: page, api, account }) => {
     await seedFruit(api, account.token);
-    await page.goto('/items');
+    await openItems(page);
     await expect.poll(() => order(page)).toEqual(['Apple', 'banana', 'Cherry']);
 
     await page.locator('.meal-card').filter({
@@ -91,7 +91,7 @@ test.describe('items list', () => {
 
   test('search matches a barcode', async ({ signedInPage: page, api, account }) => {
     await seedFruit(api, account.token);
-    await page.goto('/items');
+    await openItems(page);
 
     const search = page.getByLabel('Search items');
     await expect(search).toHaveAttribute('placeholder', 'Search items');
@@ -104,7 +104,7 @@ test.describe('items list', () => {
 
   test('a brand search keeps the chosen Z-A order', async ({ signedInPage: page, api, account }) => {
     await seedFruit(api, account.token);
-    await page.goto('/items');
+    await openItems(page);
 
     await sortBy(page).selectOption({ label: 'Name Z-A' });
     await fillAndSettle(page.getByLabel('Search items'), 'ORCHARDCO');
@@ -113,7 +113,7 @@ test.describe('items list', () => {
 
   test('adding and editing keep the chosen sort', async ({ signedInPage: page, api, account }) => {
     await seedFruit(api, account.token);
-    await page.goto('/items');
+    await openItems(page);
     await sortBy(page).selectOption({ label: 'Name Z-A' });
     await expect.poll(() => order(page)).toEqual(['Cherry', 'banana', 'Apple']);
 
@@ -136,7 +136,7 @@ test.describe('items list', () => {
   });
 
   test('create, edit and delete an item', async ({ signedInPage: page }) => {
-    await page.goto('/items');
+    await openItems(page);
 
     await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Kiwi');
     await fillAndSettle(page.getByLabel('Calories'), '40');

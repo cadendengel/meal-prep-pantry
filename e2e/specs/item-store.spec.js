@@ -1,5 +1,5 @@
 import {
-  test, expect, seedMeal, seedPantryItem, fillAndSettle,
+  test, expect, seedMeal, seedPantryItem, fillAndSettle, openItems,
 } from '../fixtures.js';
 
 /**
@@ -62,7 +62,7 @@ test.describe('store on an item', () => {
   test('an item saved with a store and no URL groups under that store (AC-1)', async ({
     signedInPage: page, api, account,
   }) => {
-    await page.goto('/items');
+    await openItems(page);
     await fillAndSettle(page.locator('#pantry-name'), 'Bulk Rice');
     await fillAndSettle(page.locator('#pantry-store'), 'Costco');
     const post = page.waitForResponse((r) => r.url().includes('/api/ingredients') && r.request().method() === 'POST');
@@ -81,7 +81,7 @@ test.describe('store on an item', () => {
   test('a Product URL fills a blank Store, typed key by key, and never replaces one (AC-2)', async ({
     signedInPage: page,
   }) => {
-    await page.goto('/items');
+    await openItems(page);
     const url = page.locator('#pantry-productUrl');
     const store = page.locator('#pantry-store');
 
@@ -100,7 +100,7 @@ test.describe('store on an item', () => {
   });
 
   test('clicking Add item straight from the URL box saves the filled store', async ({ signedInPage: page }) => {
-    await page.goto('/items');
+    await openItems(page);
     await fillAndSettle(page.locator('#pantry-name'), 'Oats');
     await fillAndSettle(page.locator('#pantry-productUrl'), HEB_URL);
     const post = page.waitForRequest((r) => r.url().includes('/api/ingredients') && r.method() === 'POST');
@@ -250,7 +250,7 @@ test.describe('store on an item', () => {
       document.documentElement.scrollWidth, document.documentElement.clientWidth,
     ]);
 
-    await page.goto('/items');
+    await openItems(page);
     await fillAndSettle(page.locator('#pantry-store'), 'S'.repeat(60));
     let [scroll, client] = await widths();
     expect(scroll).toBe(client);

@@ -301,6 +301,50 @@ export async function uploadLabelImage(page, file = {}) {
 }
 
 /**
+ * Open /items and wait until every request for the saved items has been
+ * answered and shown.
+ *
+ * Items.jsx matches duplicates only against the items already loaded, so a
+ * form submitted earlier saves a second copy without asking. React.StrictMode
+ * in src/main.jsx also mounts the page twice in development, so the list is
+ * asked for twice and a late second answer can overwrite a saved change. A
+ * visible card or item count therefore does not mean the page is ready.
+ *
+ * @param {import('@playwright/test').Page} page - A signed-in page
+ * @returns {Promise<void>} Resolves once no list request is pending
+ */
+export async function openItems(page) {
+  let started = 0;
+  const pending = new Set();
+  const onRequest = (request) => {
+    if (request.method() !== 'GET' || new URL(request.url()).pathname !== '/api/ingredients') return;
+    started += 1;
+    pending.add(request);
+  };
+  const onDone = (request) => pending.delete(request);
+  page.on('request', onRequest);
+  page.on('requestfinished', onDone);
+  page.on('requestfailed', onDone);
+  try {
+    await page.goto('/items');
+    await expect(async () => {
+      expect(started, 'list requests started').toBeGreaterThan(0);
+      expect(pending.size, 'list requests pending').toBe(0);
+      expect(await page.getByText('Loading items...').count(), 'loading text').toBe(0);
+    }).toPass({ timeout: 30_000 });
+    // A request can finish before the page has handled its answer. Two frames
+    // let React render it.
+    await page.evaluate(() => new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    }));
+  } finally {
+    page.off('request', onRequest);
+    page.off('requestfinished', onDone);
+    page.off('requestfailed', onDone);
+  }
+}
+
+/**
  * Fill a control and wait until the value has been committed.
  *
  * These are controlled inputs. `fill` dispatches the event, but the React
