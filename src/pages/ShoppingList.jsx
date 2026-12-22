@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppNav from '../components/AppNav.jsx';
 import StoreSearchLinks from '../components/StoreSearchLinks.jsx';
@@ -13,22 +13,44 @@ function ShoppingList({ user, onLogout }) {
   const toast = useToast();
   const [meals, setMeals] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [checked, setChecked] = useState(() => new Set());
   // Line key -> backup id, for this visit only: never saved.
   const [swaps, setSwaps] = useState({});
 
+  // False once the user has left the page, for load() to read after its wait.
+  const mounted = useRef(false);
+  // The load error toast on screen, by id. Errors stay until dismissed, so
+  // without this each failed try would add one, and on a phone they cover Retry.
+  const loadToast = useRef(null);
+
+  const load = async () => {
+    try {
+      setLoading(true);
+      const loaded = await getMeals();
+      if (!mounted.current) return;
+      setMeals(loaded);
+      setLoadFailed(false);
+      toast.dismiss(loadToast.current);
+    } catch (error) {
+      if (!mounted.current) return;
+      setLoadFailed(true);
+      toast.dismiss(loadToast.current);
+      loadToast.current = toast.error(error.message || 'Could not load your meals.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    (async () => {
-      try {
-        setMeals(await getMeals());
-      } catch (error) {
-        toast.error(error.message || 'Could not load your meals.');
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [toast]);
+    mounted.current = true;
+    load();
+    return () => {
+      mounted.current = false;
+      toast.dismiss(loadToast.current);
+    };
+  }, []);
 
   const groups = useMemo(() => buildList(meals, selectedIds, swaps), [meals, selectedIds, swaps]);
   const grandTotal = groups.reduce((sum, g) => sum + g.cost, 0);
@@ -96,6 +118,13 @@ function ShoppingList({ user, onLogout }) {
 
         {loading ? (
           <div className="loading">Loading meals...</div>
+        ) : loadFailed ? (
+          <div className="form-section list-load-error">
+            <div className="error-message">Could not load your meals.</div>
+            <button type="button" className="btn btn-primary" onClick={load}>
+              Retry
+            </button>
+          </div>
         ) : meals.length === 0 ? (
           <p className="empty-state">No meals yet. Create one first.</p>
         ) : (

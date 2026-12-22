@@ -297,6 +297,109 @@ test.describe('shopping list with densities', () => {
   });
 });
 
+test.describe('shopping list that failed to load', () => {
+  /**
+   * Make the meals answer 500 while `meals.down` is set. While `meals.held` is
+   * a promise, the answer waits for it.
+   */
+  async function breakMeals(page) {
+    const meals = { down: true, held: null };
+    await page.route('**/api/meals', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      await meals.held;
+      return meals.down
+        ? route.fulfill({ status: 500, json: { error: 'E2E meals are down' } })
+        : route.continue();
+    });
+    return meals;
+  }
+
+  const loadError = (page) => page.locator('main .error-message');
+  const retry = (page) => page.getByRole('button', { name: 'Retry' });
+  const toasts = (page) => page.locator('.toast-error');
+  const emptyState = (page) => page.getByText('No meals yet. Create one first.');
+  const failedLoad = (page) => page.waitForResponse(
+    (r) => r.url().endsWith('/api/meals') && r.status() === 500
+  );
+
+  /** React.StrictMode asks for the meals twice in development; wait for both answers. */
+  async function openShoppingList(page) {
+    await page.goto('/shopping-list');
+    await page.waitForLoadState('networkidle');
+  }
+
+  test('says so instead of claiming there are no meals, and Retry loads them', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedMeal(api, account.token, { name: 'Some Meal' });
+    const meals = await breakMeals(page);
+    await openShoppingList(page);
+
+    await expect(loadError(page)).toHaveText('Could not load your meals.');
+    await expect(toasts(page)).toContainText('E2E meals are down');
+    await expect(toasts(page)).toHaveCount(1);
+    await expect(emptyState(page)).toHaveCount(0);
+
+    // Still down: the message and the button come back, with one toast.
+    const again = failedLoad(page);
+    await retry(page).click();
+    await again;
+    await expect(retry(page)).toBeVisible();
+    await expect(loadError(page)).toBeVisible();
+    await expect(toasts(page)).toHaveCount(1);
+
+    meals.down = false;
+    await retry(page).click();
+    await expect(page.locator('.picker-name')).toHaveText('Some Meal');
+    await expect(loadError(page)).toHaveCount(0);
+    await expect(retry(page)).toHaveCount(0);
+    await expect(toasts(page)).toHaveCount(0);
+  });
+
+  test('Retry on an account with no meals shows the empty state', async ({ signedInPage: page }) => {
+    const meals = await breakMeals(page);
+    await openShoppingList(page);
+
+    meals.down = false;
+    await retry(page).click();
+
+    await expect(emptyState(page)).toBeVisible();
+    await expect(loadError(page)).toHaveCount(0);
+    await expect(toasts(page)).toHaveCount(0);
+  });
+
+  test('leaving takes the error toast along, even for a load still waiting', async ({
+    signedInPage: page,
+  }) => {
+    const meals = await breakMeals(page);
+    await openShoppingList(page);
+    await expect(toasts(page)).toHaveCount(1);
+
+    const goTo = (name) => page.getByRole('link', { name, exact: true }).click();
+    await goTo('Items');
+    await expect(page).toHaveURL(/\/items$/);
+    await expect(toasts(page)).toHaveCount(0);
+
+    await goTo('Shopping List');
+    await expect(retry(page)).toBeVisible();
+    await expect(toasts(page)).toHaveCount(1);
+
+    // A load that fails after the user has left leaves no toast behind.
+    let release;
+    meals.held = new Promise((resolve) => { release = resolve; });
+    await retry(page).click();
+    await expect(page.getByText('Loading meals...')).toBeVisible();
+    await goTo('Items');
+    await expect(page).toHaveURL(/\/items$/);
+    const failed = failedLoad(page);
+    release();
+    await failed;
+    // Long enough for the page to handle the answer; a count that retries would pass before it.
+    await page.waitForTimeout(500);
+    expect(await toasts(page).count()).toBe(0);
+  });
+});
+
 /** Read a Playwright download as text. */
 async function readDownload(download) {
   const stream = await download.createReadStream();
