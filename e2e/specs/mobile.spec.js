@@ -126,7 +126,8 @@ test.describe('mobile layout', () => {
 
     await page.goto('/shopping-list');
     await page.waitForLoadState('networkidle');
-    for (const [width, height] of [[390, 844], [390, 780], [360, 780]]) {
+    // The page is short, so only a short screen puts the toast over Retry.
+    for (const [width, height] of [[390, 844], [320, 568], [390, 500]]) {
       await page.setViewportSize({ width, height });
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const failed = page.waitForResponse((r) => r.url().endsWith('/api/meals') && r.status() === 500);
