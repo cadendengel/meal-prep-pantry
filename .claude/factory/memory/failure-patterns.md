@@ -625,3 +625,21 @@ npm run test:e2e fails to start with 'vite:command-lock: Found another Vite dev 
 Vite 8 in this repo has a command lock: a second `npm run serve:qa` from the same checkout fails with 'vite:command-lock ... Found another Vite dev process for this project' while another serve:qa from that checkout is running, even on a different E2E_PORT. Stop the earlier server first; if it is not yours, another session is using the checkout.
 
 *2026-12-21, from FAC-530, approved in the Inbox.*
+
+## Symptom: a full npm run test:e2e fails scan-groceries.spec.js 'offers Add by hand for a...
+
+Symptom: a full npm run test:e2e fails scan-groceries.spec.js 'offers Add by hand for an unknown code' with 'The product databases could not be reached', while the spec passes alone. Cause: since FAC-517, unknown barcodes count against UPCitemdb's 6-per-minute limit, which all specs share through one database. It also fails on unchanged origin/dev (869be02), so it is not the card's regression; rerun the spec alone to confirm.
+
+*2026-12-22, from FAC-532, approved in the Inbox.*
+
+## Symptom: under the full `npm run test:e2e` load, varying 'Already in your pantry' tests...
+
+Symptom: under the full `npm run test:e2e` load, varying 'Already in your pantry' tests in pantry.spec.js fail because the dialog never appears. Likely cause (unconfirmed): Add is clicked before /items has loaded the saved items, so the duplicate check sees an empty list. Check: rerun pantry.spec.js on its own.
+
+*2026-12-22, from FAC-532, approved in the Inbox.*
+
+## pantry.spec.js:295 ('asks with same name when oats is added') fails intermittently, on...
+
+pantry.spec.js:295 ('asks with same name when oats is added') fails intermittently, on origin/dev too (6 of 60 with --repeat-each=60). Symptom: the 'Already in your pantry' dialog never appears and both 'oats' and 'Oats' are saved. Likely cause: src/pages/Items.jsx checks duplicates against the items list in state, so clicking Add before the list has loaded skips the prompt. Likely fix: have the app wait for the list before allowing Add, rather than only making the spec wait.
+
+*2026-12-22, from FAC-611, approved in the Inbox.*
