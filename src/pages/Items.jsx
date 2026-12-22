@@ -72,6 +72,8 @@ function Items({ user, onLogout }) {
   const toast = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  // The list never arrived, so `items` cannot say whether something is already saved.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState(DEFAULT_ITEM_SORT);
   const [form, setForm] = useState(EMPTY);
@@ -100,6 +102,7 @@ function Items({ user, onLogout }) {
       const found = editId ? loaded.find((i) => i?.id === editId) : null;
       if (found) startEdit(found);
     } catch (error) {
+      setLoadFailed(true);
       toast.error(error.message || 'Could not load your items.');
     } finally {
       setLoading(false);
@@ -189,7 +192,21 @@ function Items({ user, onLogout }) {
 
     if (!editingId) {
       // Adding: ask before creating a second copy of an item that is already saved.
-      const match = matchPantryItem(payload, items);
+      let saved = items;
+      if (loadFailed) {
+        setSaving(true);
+        try {
+          saved = await getPantry();
+        } catch (error) {
+          toast.error(error.message || 'Could not load your items.');
+          return;
+        } finally {
+          setSaving(false);
+        }
+        setItems(saved);
+        setLoadFailed(false);
+      }
+      const match = matchPantryItem(payload, saved);
       if (match) {
         setDuplicate({ ...match, payload });
         return;
@@ -429,7 +446,7 @@ function Items({ user, onLogout }) {
             </div>
 
             <div className="form-actions">
-              <button type="submit" className="btn btn-primary" disabled={saving}>
+              <button type="submit" className="btn btn-primary" disabled={saving || loading}>
                 {saving ? 'Saving...' : editingId ? 'Save changes' : 'Add item'}
               </button>
               {editingId && (

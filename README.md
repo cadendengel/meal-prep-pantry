@@ -134,7 +134,8 @@ test still passed. See [e2e/README.md](e2e/README.md).
 
 Label scanning is tested with recognition stubbed, because real OCR output
 varies too much to act as a regression signal. The real tesseract.js
-integration has its own opt-in test:
+integration has its own test, which the default `npm run test:e2e` skips and
+CI runs in its own step:
 
 ```bash
 E2E_REAL_OCR=1 npm run test:e2e -- ocr-real.spec.js

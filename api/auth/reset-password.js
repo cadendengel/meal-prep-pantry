@@ -52,14 +52,18 @@ export default async function handler(req, res) {
     const users = await getUsersCollection();
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    // The token is single use. Only the request that deletes the record may
+    // set the password, so two simultaneous requests cannot both succeed.
+    const { deletedCount } = await resets.deleteOne({ _id: record._id });
+    if (deletedCount !== 1) {
+      return sendError(res, 400, 'This reset link is invalid or has expired.');
+    }
+
     const updated = await users.findOneAndUpdate(
       { _id: new ObjectId(record.userId) },
       { $set: { password: hashedPassword, passwordChangedAt: new Date().toISOString() } },
       { returnDocument: 'after', projection: { password: 0 } }
     );
-
-    // The token is single use.
-    await resets.deleteOne({ _id: record._id });
 
     if (!updated) {
       return sendError(res, 400, 'This reset link is invalid or has expired.');
