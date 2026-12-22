@@ -1,11 +1,11 @@
 import {
   test, expect, seedPantryItem, seedMeal, PANTRY_ITEM, OFF_PRODUCT, fillAndSettle, uniqueClientIp,
-  confirmProduct, stubProduct, stubOats, uniqueGtin,
+  confirmProduct, stubProduct, stubOats, uniqueGtin, openItems,
 } from '../fixtures.js';
 
 test.describe('pantry', () => {
   test('saves an ingredient and lists it', async ({ signedInPage: page }) => {
-    await page.goto('/items');
+    await openItems(page);
     await expect(page.getByText('Nothing saved yet')).toBeVisible();
 
     await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), '  Rolled Oats  ');
@@ -25,7 +25,7 @@ test.describe('pantry', () => {
     const code = await stubOats(api);
     const requested = [];
     page.on('request', (request) => requested.push(request.url()));
-    await page.goto('/items');
+    await openItems(page);
 
     await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
@@ -53,7 +53,7 @@ test.describe('pantry', () => {
     page.on('request', (request) => {
       if (request.url().includes('/api/product')) requests += 1;
     });
-    await page.goto('/items');
+    await openItems(page);
 
     await fillAndSettle(page.getByLabel('Barcode').first(), '9999999999993');
     await page.getByRole('button', { name: 'Look up' }).click();
@@ -68,7 +68,7 @@ test.describe('pantry', () => {
   });
 
   test('saves a Package size and shows it on the card, also after a reload', async ({ signedInPage: page }) => {
-    await page.goto('/items');
+    await openItems(page);
 
     await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Oats');
     await fillAndSettle(page.getByLabel('Package size'), '  18 oz ');
@@ -86,7 +86,7 @@ test.describe('pantry', () => {
 
   test('a lookup without a package size leaves the Package size as typed', async ({ signedInPage: page, api }) => {
     const code = await stubOats(api);
-    await page.goto('/items');
+    await openItems(page);
 
     await fillAndSettle(page.getByLabel('Package size'), '18 oz');
     await fillAndSettle(page.getByLabel('Barcode').first(), code);
@@ -102,7 +102,7 @@ test.describe('pantry', () => {
     signedInPage: page, api, account,
   }) => {
     await seedPantryItem(api, account.token, { name: 'Old Rice' });
-    await page.goto('/items');
+    await openItems(page);
 
     await expect(page.getByRole('heading', { name: 'Old Rice', exact: true })).toBeVisible();
     await expect(page.getByText(/Package:/)).toHaveCount(0);
@@ -121,7 +121,7 @@ test.describe('pantry', () => {
     // gives up and answers reason 'unavailable'.
     const code = uniqueGtin();
     await stubProduct(api, 'off', code, { body: { ...OFF_PRODUCT, product: { ...OFF_PRODUCT.product, code } }, delayMs: 8000 });
-    await page.goto('/items');
+    await openItems(page);
 
     await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
@@ -137,7 +137,7 @@ test.describe('pantry', () => {
   test('says no product was found for a code no database knows', async ({ signedInPage: page }) => {
     // Not programmed in the stub, so every source answers 404.
     const code = uniqueGtin();
-    await page.goto('/items');
+    await openItems(page);
 
     await fillAndSettle(page.getByLabel('Barcode').first(), code);
     await page.getByRole('button', { name: 'Look up' }).click();
@@ -149,7 +149,7 @@ test.describe('pantry', () => {
   });
 
   test('refuses a barcode that is not a barcode', async ({ signedInPage: page }) => {
-    await page.goto('/items');
+    await openItems(page);
     await fillAndSettle(page.getByLabel('Barcode').first(), '123');
     await page.getByRole('button', { name: 'Look up' }).click();
     await expect(page.locator('.toast-error')).toContainText(/8 to 14 digits/);
@@ -161,7 +161,7 @@ test.describe('pantry', () => {
   });
 
   test('warns about a product URL that is not http', async ({ signedInPage: page }) => {
-    await page.goto('/items');
+    await openItems(page);
     await fillAndSettle(page.getByLabel('Product URL'), 'javascript:alert(1)');
     await expect(page.locator('.field-hint-error')).toBeVisible();
 
@@ -172,7 +172,7 @@ test.describe('pantry', () => {
 
   test('edits a saved ingredient', async ({ signedInPage: page, api, account }) => {
     await seedPantryItem(api, account.token);
-    await page.goto('/items');
+    await openItems(page);
 
     await page.getByRole('button', { name: 'Edit' }).click();
     await expect(page.getByRole('heading', { name: 'Edit item' })).toBeVisible();
@@ -191,7 +191,7 @@ test.describe('pantry', () => {
     }
     const order = () => page.locator('.meal-card h3').allTextContents();
 
-    await page.goto('/items');
+    await openItems(page);
     await expect(page.getByRole('heading', { name: /Your items \(3\)/ })).toBeVisible();
     await expect.poll(order).toEqual(['apple', 'Bread', 'Zucchini']);
 
@@ -214,7 +214,7 @@ test.describe('pantry', () => {
     signedInPage: page, api, account,
   }) => {
     await seedPantryItem(api, account.token);
-    await page.goto('/items');
+    await openItems(page);
 
     await page.getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
@@ -232,7 +232,7 @@ test.describe('pantry', () => {
   test('searches by name and by brand', async ({ signedInPage: page, api, account }) => {
     await seedPantryItem(api, account.token, { name: 'Almond Butter', brand: 'Nutco' });
     await seedPantryItem(api, account.token, { name: 'Brown Rice', brand: 'Grainco' });
-    await page.goto('/items');
+    await openItems(page);
 
     const search = page.getByLabel('Search items');
     await fillAndSettle(search, 'almond');
@@ -262,7 +262,7 @@ test.describe('pantry', () => {
       localStorage.setItem('user', JSON.stringify(u));
     }, [token, user]);
 
-    await page.goto('/items');
+    await openItems(page);
     await expect(page.getByText('Nothing saved yet')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Private Item' })).toHaveCount(0);
   });
@@ -282,7 +282,7 @@ test.describe('pantry', () => {
       signedInPage: page, api, account,
     }) => {
       await seedPantryItem(api, account.token, { name: 'Cola', barcode: '0036000291452' });
-      await page.goto('/items');
+      await openItems(page);
       await fillForm(page, { name: 'Cola Zero', barcode: '036000291452' });
       await add(page);
 
@@ -292,11 +292,39 @@ test.describe('pantry', () => {
       expect(await list(api, account.token)).toHaveLength(1);
     });
 
+    test('opens the form only after every slow list answer has arrived', async ({
+      signedInPage: page, api, account,
+    }) => {
+      await seedPantryItem(api, account.token, { name: 'Cola', barcode: '0036000291452' });
+      // The first answer is held 1 second and each later one 1 second longer.
+      let asked = 0;
+      let answered = 0;
+      await page.route('**/api/ingredients', async (route) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        asked += 1;
+        const holdMs = asked * 1000;
+        const response = await route.fetch();
+        await new Promise((resolve) => setTimeout(resolve, holdMs));
+        answered += 1;
+        return route.fulfill({ response });
+      });
+
+      await openItems(page);
+      expect(asked).toBeGreaterThan(0);
+      expect(answered).toBe(asked);
+
+      await fillForm(page, { name: 'Cola', barcode: '036000291452' });
+      await add(page);
+
+      await expect(dialog(page)).toBeVisible();
+      expect(await list(api, account.token)).toHaveLength(1);
+    });
+
     test('asks with same name when oats is added and Oats is saved without a barcode', async ({
       signedInPage: page, api, account,
     }) => {
       await seedPantryItem(api, account.token, { name: 'Oats', barcode: '' });
-      await page.goto('/items');
+      await openItems(page);
       await fillForm(page, { name: 'oats' });
       await add(page);
 
@@ -310,7 +338,7 @@ test.describe('pantry', () => {
       signedInPage: page, api, account,
     }) => {
       await seedPantryItem(api, account.token, { name: 'Oats', barcode: '8888888888888' });
-      await page.goto('/items');
+      await openItems(page);
       await fillForm(page, { name: 'Oats', barcode: '9999999999994' });
       await add(page);
 
@@ -325,7 +353,7 @@ test.describe('pantry', () => {
       const seeded = await seedPantryItem(api, account.token, {
         name: 'Cola', barcode: '0036000291452', price: 2.5, caloriesPerServing: 100, brand: 'Fizzco',
       });
-      await page.goto('/items');
+      await openItems(page);
       await fillForm(page, { name: 'Cola', barcode: '036000291452', calories: '120' });
       await add(page);
 
@@ -344,7 +372,7 @@ test.describe('pantry', () => {
 
     test('Add anyway saves a second item', async ({ signedInPage: page, api, account }) => {
       await seedPantryItem(api, account.token, { name: 'Cola', barcode: '0036000291452' });
-      await page.goto('/items');
+      await openItems(page);
       await fillForm(page, { name: 'Cola', barcode: '036000291452' });
       await add(page);
 
@@ -358,7 +386,7 @@ test.describe('pantry', () => {
 
     test('Cancel saves nothing and keeps the form filled', async ({ signedInPage: page, api, account }) => {
       await seedPantryItem(api, account.token, { name: 'Cola', barcode: '0036000291452' });
-      await page.goto('/items');
+      await openItems(page);
       await fillForm(page, { name: 'Cola Zero', barcode: '036000291452', calories: '120' });
       const writes = [];
       page.on('request', (r) => { if (r.url().includes('/api/ingredient') && r.method() !== 'GET') writes.push(r.url()); });
@@ -455,7 +483,7 @@ test.describe('pantry', () => {
     test('saves a typed cup weight, shows it, and edits or clears it', async ({
       signedInPage: page, api, account,
     }) => {
-      await page.goto('/items');
+      await openItems(page);
       const cupField = page.getByLabel('Weight of 1 cup (g)');
       await expect(page.getByText('Lets grams and cups of this ingredient convert. Leave empty if unknown.')).toBeVisible();
 
@@ -492,7 +520,7 @@ test.describe('pantry', () => {
       signedInPage: page, api, account,
     }) => {
       await seedPantryItem(api, account.token);
-      await page.goto('/items');
+      await openItems(page);
       await expect(card(page, PANTRY_ITEM.name)).toBeVisible();
       await expect(card(page, PANTRY_ITEM.name)).not.toContainText('1 cup ≈');
 
@@ -508,7 +536,7 @@ test.describe('pantry', () => {
     });
 
     test('refuses a negative cup weight and names the field', async ({ signedInPage: page, api, account }) => {
-      await page.goto('/items');
+      await openItems(page);
       await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Negative');
       await fillAndSettle(page.getByLabel('Weight of 1 cup (g)'), '-5');
       await page.getByRole('button', { name: 'Add item', exact: true }).click();
@@ -517,7 +545,7 @@ test.describe('pantry', () => {
     });
 
     test('saves a cup weight of 0 as no density', async ({ signedInPage: page, api, account }) => {
-      await page.goto('/items');
+      await openItems(page);
       await fillAndSettle(page.getByLabel('Name', { exact: false }).first(), 'Zero Cup');
       await fillAndSettle(page.getByLabel('Weight of 1 cup (g)'), '0');
       const save = page.waitForResponse((r) => r.url().includes('/api/ingredient') && r.request().method() === 'POST');
@@ -535,7 +563,7 @@ test.describe('pantry', () => {
     }) => {
       await seedPantryItem(api, account.token, { name: 'Zero Serving', servingSizeQuantity: 0, price: null });
       await seedPantryItem(api, account.token, { name: 'Real Serving', servingSizeQuantity: 32 });
-      await page.goto('/items');
+      await openItems(page);
       const meta = card(page, 'Zero Serving').locator('.meal-meta');
       await expect(meta).toContainText('g F');
       const text = (await meta.innerText()).trim();
@@ -552,7 +580,7 @@ test.describe('pantry', () => {
         serving_quantity: 228,
         serving_quantity_unit: 'g',
       });
-      await page.goto('/items');
+      await openItems(page);
       await fillAndSettle(page.getByLabel('Barcode').first(), code);
       await page.getByRole('button', { name: 'Look up' }).click();
       await confirmProduct(page);
@@ -562,7 +590,7 @@ test.describe('pantry', () => {
 
     test('leaves the cup weight empty when the lookup has no density', async ({ signedInPage: page, api }) => {
       const code = await stubOats(api);
-      await page.goto('/items');
+      await openItems(page);
       await fillAndSettle(page.getByLabel('Barcode').first(), code);
       await page.getByRole('button', { name: 'Look up' }).click();
       await confirmProduct(page);
@@ -608,7 +636,7 @@ test.describe('pantry', () => {
 
     test('fits a phone', async ({ signedInPage: page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto('/items');
+      await openItems(page);
       const label = page.locator('label[for="pantry-cupWeight"]');
       const field = page.getByLabel('Weight of 1 cup (g)');
       await field.scrollIntoViewIfNeeded();
@@ -686,7 +714,7 @@ test.describe('serving units', () => {
     await seedPantryItem(api, account.token);
     await withUnknownUnit(page, '**/api/ingredients', (body) => body.ingredients[0]);
 
-    await page.goto('/items');
+    await openItems(page);
     await page.getByRole('button', { name: 'Edit' }).click();
     await expect(page.getByLabel('Unit', { exact: true })).toHaveValue('serving');
 
@@ -770,7 +798,7 @@ test.describe('save to pantry from a meal row', () => {
   // The meal form is dirty after a save to the pantry, so the pantry opens in its own tab.
   async function openPantry(page) {
     const pantry = await page.context().newPage();
-    await pantry.goto('/items');
+    await openItems(pantry);
     return pantry;
   }
 
