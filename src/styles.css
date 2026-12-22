@@ -1559,6 +1559,9 @@ body {
 
   .meal-view-actions { flex-wrap: wrap; }
   .toast-stack { left: 1rem; right: 1rem; max-width: none; }
+
+  /* Room to scroll Retry, the last thing on the page, clear of the error toast. */
+  .list-load-error { margin-bottom: 8rem; }
 }
 
 /* Scan groceries */

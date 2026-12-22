@@ -1,5 +1,10 @@
 # Revision history
 
+## 2026-12-22 · FAC-736 · round 1
+**Found:** on /items at 390 and 360 px wide, two error toasts covered the whole Retry button after one failed retry, even scrolled to the bottom.
+**Root cause:** error toasts stay until dismissed and load() pushed a new one on every failure; on phones the toast stack is full width over the bottom of the page, where Retry is the last thing, and the tests only checked Retry at desktop size.
+**Fix:** Items.jsx keeps one list-error toast: a new failure replaces it and a successful load clears it, and .list-load-error leaves 8rem below Retry at phone widths, because even one toast covered half of it; mobile.spec.js checks Retry is uncovered after repeated failures at three phone sizes.
+
 ## 2026-12-20 · FAC-508 · round 1
 **Found:** /items/{id} was 2909 px wide at 390 px when a meal using the item had a 200-character name with no spaces (the API accepts that length).
 **Root cause:** overflow-wrap was added to the item's own fields and title but not to the used-in list, and the AC-9 test only made the item's own text long, not the meal names it shows.

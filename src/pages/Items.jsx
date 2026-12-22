@@ -90,6 +90,19 @@ function Items({ user, onLogout }) {
   // The form as it is now, for load() to read after its wait.
   const formRef = useRef(form);
   formRef.current = form;
+  // The list error toast on screen. Errors stay until dismissed, so without
+  // this each failed try would add one, and on a phone they cover Retry.
+  const loadToast = useRef(null);
+
+  const clearLoadError = () => {
+    toast.dismiss(loadToast.current);
+    loadToast.current = null;
+  };
+
+  const showLoadError = (error) => {
+    clearLoadError();
+    loadToast.current = toast.error(error.message || 'Could not load your items.');
+  };
 
   useEffect(() => { load(); }, []);
 
@@ -99,6 +112,7 @@ function Items({ user, onLogout }) {
       const loaded = await getPantry();
       setItems(loaded);
       setLoadFailed(false);
+      clearLoadError();
       // /items?edit={id} opens that item's edit form; an unknown id is ignored.
       // Applied here once, not in an effect on items, so a later save never
       // overwrites what the user is typing. A Retry skips it once the form is in use.
@@ -107,7 +121,7 @@ function Items({ user, onLogout }) {
       if (found && formRef.current === EMPTY) startEdit(found);
     } catch (error) {
       setLoadFailed(true);
-      toast.error(error.message || 'Could not load your items.');
+      showLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -202,13 +216,14 @@ function Items({ user, onLogout }) {
         try {
           saved = await getPantry();
         } catch (error) {
-          toast.error(error.message || 'Could not load your items.');
+          showLoadError(error);
           return;
         } finally {
           setSaving(false);
         }
         setItems(saved);
         setLoadFailed(false);
+        clearLoadError();
       }
       const match = matchPantryItem(payload, saved);
       if (match) {
@@ -484,7 +499,7 @@ function Items({ user, onLogout }) {
         {loading ? (
           <div className="loading">Loading items...</div>
         ) : loadFailed ? (
-          <div className="form-section">
+          <div className="form-section list-load-error">
             <div className="error-message">Could not load your items.</div>
             <button type="button" className="btn btn-primary" onClick={load}>
               Retry
