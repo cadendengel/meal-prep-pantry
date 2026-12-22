@@ -51,6 +51,30 @@ the database URI and that URI only exists once the database has started.
 reads the rewrites out of `vercel.json`, so a rewrite added for production
 is exercised here too. The handlers are the real ones, not stubs.
 
+## In CI
+
+`.github/workflows/test.yml` runs these tests in three parts at the same time,
+each with its own server and database. Every test is in exactly one part:
+
+| Check | Runs |
+| --- | --- |
+| `test` | Build, unit tests, part 1 (`--shard=1/3`), the real OCR tests, then waits for the other two |
+| `browser (2)` | Part 2 |
+| `browser (3)` | Part 3 |
+
+`test` is the required check. Its last test step, `scripts/wait-for-jobs.mjs`,
+passes only when both browser jobs ended in success, and otherwise prints which
+part did not and its address. A part whose tests fail uploads its report as
+`playwright-report-1`, `-2` or `-3`.
+
+To repeat one part locally: `npm run test:e2e -- --shard=2/3`.
+
+To run a failed check again on GitHub, use "Re-run all jobs". Running only one
+browser job again does not run `test` again, so `test` stays red.
+
+To change the number of parts, change every `--shard`, the matrix in the
+workflow, and `EXPECTED_JOBS` in the script.
+
 ## Conventions
 
 - **One account per test.** The `account` fixture registers a fresh user, so
@@ -112,7 +136,7 @@ is exercised here too. The handlers are the real ones, not stubs.
 | `accessibility.spec.js` | Label association, keyboard sorting, `aria-sort`, focus trapping |
 | `mobile.spec.js` | Card layout, no horizontal overflow, collapsed nav, saving on a phone |
 | `ocr.spec.js` | Label scanning and the paste-text path, with recognition stubbed |
-| `ocr-real.spec.js` | The real tesseract.js integration. The default `npm run test:e2e` skips it; CI runs it in its own step |
+| `ocr-real.spec.js` | The real tesseract.js integration. The default `npm run test:e2e` skips it; CI runs it in its own step of the `test` job |
 
 ## OCR
 
@@ -145,7 +169,7 @@ accuracy rather than of the integration. A second test blocks the worker
 script and checks that the error says why.
 
 The default `npm run test:e2e` skips it, because the other specs need the
-stub. CI runs it in its own step, after the end-to-end tests. The worker,
+stub. CI runs it in its own step of the `test` job, after part 1. The worker,
 core and language data come from `node_modules`, served by the app itself.
 
 ## Checking that a test can fail

@@ -7,10 +7,19 @@ on:
     branches: [main, dev]
   pull_request:
 
+# actions: read lets the test job read how the browser jobs ended.
+permissions:
+  contents: read
+  actions: read
+
+# The browser tests run in three parts at the same time: part 1 in test, parts
+# 2 and 3 in browser. test is the required check, and passes only when all
+# three parts passed.
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Longer than the 10 minutes the wait step allows, so that step can say why.
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +57,7 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: End-to-end tests
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=1/3
 
       # A separate run: the one above stubs tesseract.js, and ocr.spec.js and
       # others depend on that stub.
@@ -62,11 +71,70 @@ jobs:
       - name: Audit shipped packages
         run: npm audit --omit=dev --audit-level=high
 
+      # Not `needs`: a job with `needs` shows no check until the others finish.
+      - name: Wait for the other browser tests
+        id: wait
+        run: node scripts/wait-for-jobs.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Upload the report when something fails
+        # Not when only the wait failed: the failed part uploads its own report.
+        if: failure() && steps.wait.outcome != 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-1
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  # No name: the checks are browser (2) and browser (3), which
+  # scripts/wait-for-jobs.mjs looks for.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [2, 3]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      # The browser cache does not carry the system libraries Chromium needs,
+      # so they are installed even on a cache hit.
+      - name: Install browser system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: End-to-end tests
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
+
       - name: Upload the report when something fails
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
