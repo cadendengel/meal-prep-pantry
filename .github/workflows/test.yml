@@ -1,8 +1,10 @@
 name: Tests
 
 on:
+  # dev is tested after each merge because two pull requests that pass alone can
+  # still break it together.
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
 
 # actions: read lets the test job read how the browser jobs ended.
