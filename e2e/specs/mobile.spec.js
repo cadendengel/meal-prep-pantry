@@ -202,6 +202,39 @@ test.describe('mobile layout', () => {
     await expect(page).toHaveURL(/\/items$/);
   });
 
+  test('keeps the Shopping List Retry clear of the error toast', async ({ signedInPage: page }) => {
+    // Long enough to wrap, so the toast is as tall as a real one gets.
+    const error = 'E2E meals are down. Check your connection, wait a moment and then try again.';
+    await page.route('**/api/meals', (route) => route.fulfill({ status: 500, json: { error } }));
+    const retry = page.getByRole('button', { name: 'Retry' });
+    const toasts = page.locator('.toast-error');
+    // Whether a tap would reach Retry at its top, middle and bottom, scrolled to the end of the page.
+    const retryIsClear = () => retry.evaluate((button) => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      const box = button.getBoundingClientRect();
+      return [box.top + 2, box.top + box.height / 2, box.bottom - 2].every(
+        (y) => [box.left + 6, box.left + box.width / 2, box.right - 6].every(
+          (x) => button.contains(document.elementFromPoint(x, y))
+        )
+      );
+    });
+
+    await page.goto('/shopping-list');
+    await page.waitForLoadState('networkidle');
+    // The page is short, so only a short screen puts the toast over Retry.
+    for (const [width, height] of [[390, 844], [320, 568], [390, 500]]) {
+      await page.setViewportSize({ width, height });
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const failed = page.waitForResponse((r) => r.url().endsWith('/api/meals') && r.status() === 500);
+        await retry.click();
+        await failed;
+        await expect(retry).toBeVisible();
+        await expect(toasts).toHaveCount(1);
+        expect(await retryIsClear(), `Retry is covered at ${width}x${height}`).toBe(true);
+      }
+    }
+  });
+
   test('still saves a meal on a phone', async ({ signedInPage: page, api, account }) => {
     await seedPantryItem(api, account.token);
     await page.goto('/meal/new');
