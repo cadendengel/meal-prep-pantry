@@ -25,6 +25,9 @@ function IngredientPicker({
 }) {
   const [pantry, setPantry] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Retry bumps this to fetch the list again.
+  const [attempt, setAttempt] = useState(0);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState(() => new Set());
   const toast = useToast();
@@ -38,21 +41,32 @@ function IngredientPicker({
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
+    // Errors stay until dismissed, so Retry and close take this one down.
+    let errorToast;
 
     (async () => {
       setLoading(true);
       try {
         const rows = await getPantry();
-        if (!cancelled) setPantry(rows);
+        if (!cancelled) {
+          setPantry(rows);
+          setLoadFailed(false);
+        }
       } catch (error) {
-        if (!cancelled) toast.error(error.message || 'Could not load your items.');
+        if (!cancelled) {
+          setLoadFailed(true);
+          errorToast = toast.error(error.message || 'Could not load your items.');
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
 
-    return () => { cancelled = true; };
-  }, [open, toast]);
+    return () => {
+      cancelled = true;
+      toast.dismiss(errorToast);
+    };
+  }, [open, attempt, toast]);
 
   const excludeKey = excludeIds.join('|');
   const available = useMemo(() => {
@@ -80,6 +94,12 @@ function IngredientPicker({
     });
   };
 
+  const retry = () => {
+    // The Retry button is about to go, and focus must stay in the dialog.
+    searchRef.current?.focus();
+    setAttempt((n) => n + 1);
+  };
+
   const handleAdd = () => {
     // A Set keeps insertion order, so [...selected] is the order of checking.
     const byId = new Map(available.map((item) => [item.id, item]));
@@ -98,7 +118,13 @@ function IngredientPicker({
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="picker-title" ref={modalRef}>
+      <div
+        className={`modal modal-wide${loadFailed ? ' modal-load-failed' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="picker-title"
+        ref={modalRef}
+      >
         <h3 id="picker-title">{title}</h3>
 
         <div className="form-group">
@@ -115,10 +141,17 @@ function IngredientPicker({
 
         {loading ? (
           <div className="loading">Loading items...</div>
+        ) : loadFailed ? (
+          <div>
+            <div className="error-message">Could not load your items.</div>
+            <button type="button" className="btn btn-primary" onClick={retry}>
+              Retry
+            </button>
+          </div>
         ) : filtered.length === 0 ? (
           <p className="empty-state">
             {pantry.length === 0
-              ? 'You have no items yet. Save one from the Pantry page first.'
+              ? 'You have no items yet. Save one from the Items page first.'
               : available.length === 0
                 ? 'No other items to choose.'
                 : 'No item matches that search.'}
@@ -148,7 +181,8 @@ function IngredientPicker({
         )}
 
         <div className="modal-actions">
-          <button type="button" className="btn btn-primary" onClick={handleAdd} disabled={selected.size === 0}>
+          <button type="button" className="btn btn-primary" onClick={handleAdd}
+            disabled={loadFailed || selected.size === 0}>
             Add {selected.size > 0 ? `${selected.size} ` : ''}{actionLabel}
           </button>
           <button type="button" className="btn btn-secondary" onClick={onClose}>

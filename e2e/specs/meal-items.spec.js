@@ -1,5 +1,5 @@
 import {
-  test, expect, seedPantryItem, seedMeal, fillAndSettle, TEST_PASSWORD,
+  test, expect, seedPantryItem, seedMeal, fillAndSettle, breakItemList, TEST_PASSWORD,
 } from '../fixtures.js';
 
 /**
@@ -365,5 +365,141 @@ test.describe('meal rows linked to items', () => {
     const response = await save;
     expect(response.status()).toBe(201);
     expect(response.request().postDataJSON().ingredients[0].itemId).toBe(oats.id);
+  });
+});
+
+test.describe('item picker when the items failed to load', () => {
+  const EMPTY_TEXT = 'You have no items yet. Save one from the Items page first.';
+  const addDialog = (page) => page.getByRole('dialog', { name: 'Add items' });
+  const openPicker = (page) => page.getByRole('button', { name: 'Add items' }).click();
+  const retry = (dialog) => dialog.getByRole('button', { name: 'Retry' });
+  const loadError = (dialog) => dialog.locator('.error-message');
+  const toasts = (page) => page.locator('.toast-error');
+  const failedLoad = (page) => page.waitForResponse(
+    (r) => r.url().endsWith('/api/ingredients') && r.status() === 500
+  );
+
+  test('says so instead of saying there are no items, and Retry loads them', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedPantryItem(api, account.token, OATS);
+    const list = await breakItemList(page);
+    await page.goto('/meal/new');
+    await openPicker(page);
+    const dialog = addDialog(page);
+
+    await expect(loadError(dialog)).toHaveText('Could not load your items.');
+    await expect(retry(dialog)).toBeVisible();
+    await expect(dialog.getByText(/You have no items yet/)).toHaveCount(0);
+    await expect(toasts(page)).toHaveCount(1);
+
+    // Still down: the message and the button come back, with one toast, not two.
+    const failed = failedLoad(page);
+    await retry(dialog).click();
+    await failed;
+    await expect(retry(dialog)).toBeVisible();
+    await expect(toasts(page)).toHaveCount(1);
+    // Focus stayed in the dialog although the button was replaced for a moment.
+    await expect(dialog.getByLabel('Search')).toBeFocused();
+
+    list.down = false;
+    await retry(dialog).click();
+    await expect(dialog.locator('.picker-name')).toHaveText('Oats · Mill Co');
+    await expect(loadError(dialog)).toHaveCount(0);
+    await expect(retry(dialog)).toHaveCount(0);
+    await expect(toasts(page)).toHaveCount(0);
+
+    await dialog.getByRole('checkbox').check();
+    await dialog.getByRole('button', { name: 'Add 1 to meal' }).click();
+    await expect(page.locator('.ingredient-name-text')).toHaveText('Oats');
+  });
+
+  test('closing takes the error toast down, and reopening fetches again', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedPantryItem(api, account.token, OATS);
+    const list = await breakItemList(page);
+    await page.goto('/meal/new');
+    const dialog = addDialog(page);
+
+    for (let visit = 0; visit < 2; visit += 1) {
+      const failed = failedLoad(page);
+      await openPicker(page);
+      await failed;
+      await expect(retry(dialog)).toBeVisible();
+      await expect(toasts(page)).toHaveCount(1);
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(toasts(page)).toHaveCount(0);
+    }
+
+    list.down = false;
+    await openPicker(page);
+    await expect(dialog.locator('.picker-name')).toHaveText('Oats · Mill Co');
+    await expect(loadError(dialog)).toHaveCount(0);
+  });
+
+  test('a failed reload hides the earlier list and what was checked in it cannot be added', async ({
+    signedInPage: page, api, account,
+  }) => {
+    await seedPantryItem(api, account.token, OATS);
+    const list = await breakItemList(page);
+    list.down = false;
+    await page.goto('/meal/new');
+    const dialog = addDialog(page);
+    await openPicker(page);
+    await dialog.getByRole('checkbox').check();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+    list.down = true;
+    await openPicker(page);
+    await expect(retry(dialog)).toBeVisible();
+    await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Add 1 to meal' })).toBeDisabled();
+
+    // The check is still there once the list is back.
+    list.down = false;
+    await retry(dialog).click();
+    await expect(dialog.getByRole('checkbox')).toBeChecked();
+    await expect(dialog.getByRole('button', { name: 'Add 1 to meal' })).toBeEnabled();
+  });
+
+  test('Retry on an account with no items points to the Items page', async ({
+    signedInPage: page,
+  }) => {
+    const list = await breakItemList(page);
+    await page.goto('/meal/new');
+    await openPicker(page);
+    const dialog = addDialog(page);
+
+    await expect(retry(dialog)).toBeVisible();
+    list.down = false;
+    await retry(dialog).click();
+
+    await expect(dialog.getByText(EMPTY_TEXT)).toBeVisible();
+    await expect(loadError(dialog)).toHaveCount(0);
+  });
+
+  test('the backup picker shows the same error and Retry', async ({
+    signedInPage: page, api, account,
+  }) => {
+    const oats = await seedPantryItem(api, account.token, OATS);
+    await seedPantryItem(api, account.token, { ...OATS, name: 'Rice', brand: '' });
+    const meal = await seedMeal(api, account.token, {
+      name: 'Oat Bowl', ingredients: [linkedRow(oats)],
+    });
+    const list = await breakItemList(page);
+    await page.goto(`/meal/${meal.id}/edit`);
+    await page.getByRole('button', { name: 'Expand ingredient 1' }).click();
+    await page.getByRole('button', { name: 'Add backup for Oats', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add backup items for Oats' });
+
+    await expect(loadError(dialog)).toHaveText('Could not load your items.');
+    await expect(dialog.getByText(/You have no items yet/)).toHaveCount(0);
+
+    list.down = false;
+    await retry(dialog).click();
+    await expect(dialog.locator('.picker-name')).toHaveText('Rice');
+    await expect(toasts(page)).toHaveCount(0);
   });
 });

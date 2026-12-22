@@ -387,4 +387,23 @@ export async function confirmProduct(page) {
   await expect(dialog).toBeHidden();
 }
 
+/**
+ * Make GET /api/ingredients answer 500 while `list.down` is true. While
+ * `list.held` is a promise, the answer waits for it.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @returns {Promise<{down: boolean, held: Promise<void> | null}>}
+ */
+export async function breakItemList(page) {
+  const list = { down: true, held: null };
+  await page.route('**/api/ingredients', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    await list.held;
+    return list.down
+      ? route.fulfill({ status: 500, json: { error: 'E2E list is down' } })
+      : route.continue();
+  });
+  return list;
+}
+
 export { expect };
