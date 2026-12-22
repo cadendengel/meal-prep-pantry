@@ -283,7 +283,7 @@ test.describe('settings', () => {
       for (const item of parsed.items) expect(item).not.toHaveProperty('userId');
       expect(parsed.pantry.map((p) => p.name).sort()).toEqual(['Pantry Alpha', 'Pantry Beta']);
       for (const item of parsed.pantry) expect(item).not.toHaveProperty('userId');
-      await expect(page.locator('.toast-success')).toContainText('Exported 0 meals and 2 pantry items.');
+      await expect(page.locator('.toast-success')).toContainText('Exported 0 meals and 2 items.');
       await expect(page.locator('.toast-error')).toHaveCount(0);
     });
 
@@ -299,7 +299,7 @@ test.describe('settings', () => {
       const parsed = JSON.parse(text);
       expect(parsed.mealCount).toBe(2);
       expect(parsed.pantryCount).toBe(1);
-      await expect(page.locator('.toast-success')).toContainText('Exported 2 meals and 1 pantry item.');
+      await expect(page.locator('.toast-success')).toContainText('Exported 2 meals and 1 item.');
     });
 
     test('exports the items as CSV', async ({ signedInPage: page, api, account }) => {
@@ -405,7 +405,7 @@ test.describe('settings', () => {
       await page.goto('/settings');
 
       await expect(page.getByText(
-        'Download every meal and pantry item. CSV opens in a spreadsheet (one file for meals, one for the pantry). JSON keeps the full structure of both.',
+        'Download every meal and item. CSV opens in a spreadsheet (one file for meals, one for items). JSON keeps the full structure of both.',
         { exact: true }
       )).toBeVisible();
       for (const name of ['Export CSV', 'Export JSON', 'Export items CSV']) {

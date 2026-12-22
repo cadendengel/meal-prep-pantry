@@ -65,9 +65,10 @@ test.describe('delete account', () => {
       await route.continue();
     });
 
+    await expect(page.getByText('every meal and every item')).toBeVisible();
     await page.getByRole('button', { name: 'Delete account' }).click();
     const dialog = page.getByRole('alertdialog', { name: 'Delete your account?' });
-    await expect(dialog).toContainText('meals and pantry items will be removed permanently');
+    await expect(dialog).toContainText('Your account, meals and items will be removed permanently. This cannot be undone.');
 
     const request = page.waitForRequest(isDeleteUser);
     const response = page.waitForResponse((r) => isDeleteUser(r.request()));

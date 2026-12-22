@@ -113,7 +113,7 @@ test.describe('Scan groceries', () => {
     await lookUp(page, oats);
     let dialog = productDialog(page);
     await expect(dialog.getByLabel('Name')).toHaveValue('E2E Stub Oats');
-    await dialog.getByRole('button', { name: 'Save to pantry' }).click();
+    await dialog.getByRole('button', { name: 'Save to items' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator('.toast-success')).toContainText('Saved E2E Stub Oats.');
     await expect(page.getByText('Added this session (1)')).toBeVisible();
@@ -123,7 +123,7 @@ test.describe('Scan groceries', () => {
     await lookUp(page, muesli);
     dialog = productDialog(page);
     await expect(dialog.getByLabel('Name')).toHaveValue('E2E Scan Muesli');
-    await dialog.getByRole('button', { name: 'Save to pantry' }).click();
+    await dialog.getByRole('button', { name: 'Save to items' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Added this session (2)')).toBeVisible();
 
@@ -131,7 +131,7 @@ test.describe('Scan groceries', () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('E2E Scan Muesli');
     await expect(rows.nth(1)).toContainText('E2E Stub Oats');
-    await expect(rows.first().getByRole('link', { name: 'Edit in pantry' })).toHaveAttribute('href', '/items');
+    await expect(rows.first().getByRole('link', { name: 'Edit in items' })).toHaveAttribute('href', '/items');
 
     const saved = await listIngredients(api, account.token);
     expect(saved.map((i) => i.name).sort()).toEqual(['E2E Scan Muesli', 'E2E Stub Oats']);
@@ -141,13 +141,13 @@ test.describe('Scan groceries', () => {
     await expect(page.locator('.meal-card')).toHaveCount(2);
   });
 
-  test('asks Already in your pantry for a code saved in its 13-digit form', async ({ signedInPage: page, api, account }) => {
+  test('asks Already in your items for a code saved in its 13-digit form', async ({ signedInPage: page, api, account }) => {
     const soup = await stubSoup(api);
     await seedSoup(api, account.token, soup.ean);
     await page.goto('/pantry/scan');
 
     await lookUp(page, soup.upc);
-    const prompt = page.getByRole('alertdialog', { name: 'Already in your pantry' });
+    const prompt = page.getByRole('alertdialog', { name: 'Already in your items' });
     await expect(prompt).toBeVisible();
     await expect(prompt).toContainText('"E2E Scan Soup" (10.75 oz) is already saved with this barcode.');
     await expect(prompt.getByRole('button', { name: 'Update E2E Scan Soup' })).toBeVisible();
@@ -174,7 +174,7 @@ test.describe('Scan groceries', () => {
     // The lookup has no package size, so the saved one is shown and kept.
     await expect(dialog.getByLabel('Package size')).toHaveValue('10.75 oz');
     await dialog.getByLabel('Calories').fill('95');
-    await dialog.getByRole('button', { name: 'Save to pantry' }).click();
+    await dialog.getByRole('button', { name: 'Save to items' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator('.toast-success')).toContainText('Saved E2E Scan Soup.');
     await expect(page.getByText('Added this session (1)')).toBeVisible();
@@ -198,7 +198,7 @@ test.describe('Scan groceries', () => {
     await page.getByRole('button', { name: 'Add as a new size' }).click();
     const dialog = productDialog(page);
     await dialog.getByLabel('Package size').fill('22.6 oz');
-    await dialog.getByRole('button', { name: 'Save to pantry' }).click();
+    await dialog.getByRole('button', { name: 'Save to items' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Added this session (1)')).toBeVisible();
 
@@ -218,7 +218,7 @@ test.describe('Scan groceries', () => {
     const dialog = productDialog(page);
     await expect(dialog.getByLabel('Name')).toHaveValue('');
     await dialog.getByLabel('Name').fill('E2E Hand Pencil Snack');
-    await dialog.getByRole('button', { name: 'Save to pantry' }).click();
+    await dialog.getByRole('button', { name: 'Save to items' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Added this session (1)')).toBeVisible();
 
@@ -253,7 +253,7 @@ test.describe('Scan groceries', () => {
     await productDialog(page).getByRole('button', { name: 'Cancel' }).click();
 
     await lookUp(page, soup.upc);
-    await expect(page.getByRole('alertdialog', { name: 'Already in your pantry' })).toContainText('Old twelve');
+    await expect(page.getByRole('alertdialog', { name: 'Already in your items' })).toContainText('Old twelve');
     expect(errors).toEqual([]);
   });
 
@@ -264,7 +264,7 @@ test.describe('Scan groceries', () => {
     await lookUp(page, oats);
     const dialog = productDialog(page);
     await dialog.getByLabel('Name').fill('Rindfleischetikettierungsüberwachungsaufgabenübertragungsgesetz');
-    await dialog.getByRole('button', { name: 'Save to pantry' }).click();
+    await dialog.getByRole('button', { name: 'Save to items' }).click();
     await expect(page.getByText('Added this session (1)')).toBeVisible();
 
     const overflow = await page.evaluate(() => ({

@@ -125,7 +125,7 @@ workflow, and `EXPECTED_JOBS` in the script.
 | `password-reset.spec.js` | Finishing a reset and signing in with the new password, wrong, expired and used links, short and mismatched passwords, 390 px |
 | `pantry.spec.js` | Ingredient CRUD, barcode fill, search, URL validation, cross-account isolation |
 | `barcode-confirm.spec.js` | The "Check the product" dialog after a barcode lookup: edits, calorie warning, Cancel, per-100 g, meal rows, 390 px |
-| `scan-groceries.spec.js` | /pantry/scan: two saves in a row, the 'Already in your pantry' prompt (Update keeps price, Add as a new size), Add by hand, old barcodes, signed out, 390 px |
+| `scan-groceries.spec.js` | /pantry/scan: two saves in a row, the 'Already in your items' prompt (Update keeps price, Add as a new size), Add by hand, old barcodes, signed out, 390 px |
 | `shopping-list.spec.js` | Store grouping, combining across meals, unit conversion, prorated cost, link safety |
 | `item-store.spec.js` | The Store box: filling from the Product URL, grouping, meal and item views, records without a store, 390 px |
 | `dashboard.spec.js` | Per-serving macros, sort, filter, duplicate, delete, goal share |

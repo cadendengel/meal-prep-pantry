@@ -159,7 +159,7 @@ function Settings({ user, onLogout, onProfileChange }) {
         toast.success(`Exported ${plural(meals.length, 'meal')}.`);
       } else {
         downloadText(datedFilename('meals', 'json'), mealsToJson(meals, pantry), 'application/json');
-        toast.success(`Exported ${plural(meals.length, 'meal')} and ${plural(pantry.length, 'pantry item')}.`);
+        toast.success(`Exported ${plural(meals.length, 'meal')} and ${plural(pantry.length, 'item')}.`);
       }
     } catch (error) {
       toast.error(error.message || 'Export failed.');
@@ -377,7 +377,7 @@ function Settings({ user, onLogout, onProfileChange }) {
         <div className="form-section">
           <h3>Export your data</h3>
           <p className="page-intro">
-            Download every meal and pantry item. CSV opens in a spreadsheet (one file for meals, one for the pantry). JSON keeps the full structure of both.
+            Download every meal and item. CSV opens in a spreadsheet (one file for meals, one for items). JSON keeps the full structure of both.
           </p>
           <div className="form-actions">
             <button type="button" className="btn btn-secondary" onClick={() => handleExport('csv')} disabled={exporting}>
@@ -395,7 +395,7 @@ function Settings({ user, onLogout, onProfileChange }) {
         <form onSubmit={handleDeleteSubmit} onInvalidCapture={reportInvalidField(toast)} className="form-section">
           <h3>Delete account</h3>
           <p className="page-intro">
-            This permanently deletes your account, every meal and every pantry item. It cannot be undone.
+            This permanently deletes your account, every meal and every item. It cannot be undone.
             Export your data first if you want a copy.
           </p>
           <div className="form-row form-row-1">
@@ -422,7 +422,7 @@ function Settings({ user, onLogout, onProfileChange }) {
       <ConfirmDialog
         open={confirmingDelete}
         title="Delete your account?"
-        message="Your account, meals and pantry items will be removed permanently. This cannot be undone."
+        message="Your account, meals and items will be removed permanently. This cannot be undone."
         tone="danger"
         confirmLabel="Delete account"
         onConfirm={confirmDelete}
