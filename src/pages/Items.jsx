@@ -46,6 +46,11 @@ const NUMERIC_FIELDS = [
   ['price', 'Price per container', '0.01'],
 ];
 
+// The list error toast on screen, by id. Errors stay until dismissed, so without
+// this each failed try would add one, and on a phone they cover Retry. Kept
+// outside the page because toasts outlive it: the next visit replaces this one.
+let loadToastId = null;
+
 /** The last price paid per store and the cheapest one; nothing without a history. */
 function PriceHistory({ history }) {
   const { lastByStore, cheapest } = summarizePrices(history);
@@ -90,26 +95,33 @@ function Items({ user, onLogout }) {
   // The form as it is now, for load() to read after its wait.
   const formRef = useRef(form);
   formRef.current = form;
-  // The list error toast on screen. Errors stay until dismissed, so without
-  // this each failed try would add one, and on a phone they cover Retry.
-  const loadToast = useRef(null);
+  // False once the user has left the page, for load() to read after its wait.
+  const mounted = useRef(false);
 
   const clearLoadError = () => {
-    toast.dismiss(loadToast.current);
-    loadToast.current = null;
+    toast.dismiss(loadToastId);
+    loadToastId = null;
   };
 
   const showLoadError = (error) => {
     clearLoadError();
-    loadToast.current = toast.error(error.message || 'Could not load your items.');
+    loadToastId = toast.error(error.message || 'Could not load your items.');
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    mounted.current = true;
+    load();
+    return () => {
+      mounted.current = false;
+      clearLoadError();
+    };
+  }, []);
 
   const load = async () => {
     try {
       setLoading(true);
       const loaded = await getPantry();
+      if (!mounted.current) return;
       setItems(loaded);
       setLoadFailed(false);
       clearLoadError();
@@ -120,6 +132,7 @@ function Items({ user, onLogout }) {
       const found = editId ? loaded.find((i) => i?.id === editId) : null;
       if (found && formRef.current === EMPTY) startEdit(found);
     } catch (error) {
+      if (!mounted.current) return;
       setLoadFailed(true);
       showLoadError(error);
     } finally {

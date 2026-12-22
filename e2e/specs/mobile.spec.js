@@ -89,6 +89,17 @@ test.describe('mobile layout', () => {
       .toBeLessThanOrEqual(overflow.clientWidth + 1);
   });
 
+  // Whether a tap would reach Retry at its top, middle and bottom, scrolled to the end of the page.
+  const retryIsClear = (page) => page.getByRole('button', { name: 'Retry' }).evaluate((button) => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    const box = button.getBoundingClientRect();
+    return [box.top + 2, box.top + box.height / 2, box.bottom - 2].every(
+      (y) => [box.left + 6, box.left + box.width / 2, box.right - 6].every(
+        (x) => button.contains(document.elementFromPoint(x, y))
+      )
+    );
+  });
+
   test('keeps Retry clear of the error toasts after repeated failed loads', async ({ signedInPage: page }) => {
     let down = true;
     // Long enough to wrap, so the toast is as tall as a real one gets.
@@ -101,16 +112,6 @@ test.describe('mobile layout', () => {
     const retry = page.getByRole('button', { name: 'Retry' });
     const toasts = page.locator('.toast-error');
     const failedLoad = () => page.waitForResponse((r) => r.url().endsWith('/api/ingredients') && r.status() === 500);
-    // Whether a tap would reach Retry at its top, middle and bottom, scrolled to the end of the page.
-    const retryIsClear = () => retry.evaluate((button) => {
-      window.scrollTo(0, document.documentElement.scrollHeight);
-      const box = button.getBoundingClientRect();
-      return [box.top + 2, box.top + box.height / 2, box.bottom - 2].every(
-        (y) => [box.left + 6, box.left + box.width / 2, box.right - 6].every(
-          (x) => button.contains(document.elementFromPoint(x, y))
-        )
-      );
-    });
 
     await openItems(page);
     for (const [width, height] of [[390, 844], [390, 780], [360, 780]]) {
@@ -121,7 +122,7 @@ test.describe('mobile layout', () => {
         await failed;
         await expect(retry).toBeVisible();
         await expect(toasts).toHaveCount(1);
-        expect(await retryIsClear(), `Retry is covered at ${width}x${height}`).toBe(true);
+        expect(await retryIsClear(page), `Retry is covered at ${width}x${height}`).toBe(true);
       }
     }
 
@@ -132,12 +133,55 @@ test.describe('mobile layout', () => {
     await failed;
     await expect(page.getByRole('button', { name: 'Add item', exact: true })).toBeEnabled();
     await expect(toasts).toHaveCount(1);
-    expect(await retryIsClear(), 'Retry is covered after a failed add').toBe(true);
+    expect(await retryIsClear(page), 'Retry is covered after a failed add').toBe(true);
 
     down = false;
     await retry.click();
     await expect(page.getByRole('heading', { name: 'Your items (0)' })).toBeVisible();
     await expect(toasts).toHaveCount(0);
+  });
+
+  test('keeps Retry clear of the error toasts after leaving and coming back', async ({ signedInPage: page }) => {
+    let held = null;
+    const error = 'E2E list is down. Check your connection, wait a moment and then try again.';
+    await page.route('**/api/ingredients', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      await held;
+      return route.fulfill({ status: 500, json: { error } });
+    });
+    const toasts = page.locator('.toast-error');
+    const goTo = async (name) => {
+      await page.locator('.nav-toggle').click();
+      await page.getByRole('link', { name, exact: true }).click();
+    };
+
+    await openItems(page);
+    for (const [width, height] of [[390, 844], [360, 780]]) {
+      await page.setViewportSize({ width, height });
+      for (let visit = 0; visit < 2; visit += 1) {
+        await goTo('Meals');
+        await expect(page).toHaveURL(/\/dashboard$/);
+        await expect(toasts).toHaveCount(0);
+        await goTo('Items');
+        await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+        await expect(toasts).toHaveCount(1);
+        expect(await retryIsClear(page), `Retry is covered at ${width}x${height}`).toBe(true);
+      }
+    }
+
+    // A load that fails after the user has left leaves no toast behind.
+    let release;
+    held = new Promise((resolve) => { release = resolve; });
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByText('Loading items...')).toBeVisible();
+    await goTo('Meals');
+    await expect(page).toHaveURL(/\/dashboard$/);
+    const failed = page.waitForResponse((r) => r.url().endsWith('/api/ingredients') && r.status() === 500);
+    release();
+    await failed;
+    // Long enough for the page to handle the answer; a count that retries would pass before it.
+    await page.waitForTimeout(500);
+    expect(await toasts.count()).toBe(0);
   });
 
   test('collapses the navigation behind a toggle', async ({ signedInPage: page }) => {
