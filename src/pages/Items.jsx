@@ -24,6 +24,7 @@ import {
 } from '../../lib/fieldLimits.js';
 import { reportInvalidField } from '../utils/formValidation.js';
 import { matchPantryItem } from '../utils/mealIngredient.js';
+import { summarizePrices } from '../utils/priceHistory.js';
 import { sortItems, ITEM_SORTS, DEFAULT_ITEM_SORT } from '../utils/sortItems.js';
 import { storeIdFromUrl } from '../utils/storeSearch.js';
 import { KNOWN_STORE_NAMES, storeAfterUrl } from '../utils/nutritionParser.js';
@@ -44,6 +45,27 @@ const NUMERIC_FIELDS = [
   ['fatPerServing', 'Fat (g)', '0.1'],
   ['price', 'Price per container', '0.01'],
 ];
+
+/** The last price paid per store and the cheapest one; nothing without a history. */
+function PriceHistory({ history }) {
+  const { lastByStore, cheapest } = summarizePrices(history);
+  if (!cheapest) return null;
+  const store = (entry) => entry.store || 'No store';
+  const price = (entry) => `$${entry.price.toFixed(2)}`;
+  return (
+    <div className="price-history">
+      <span>Last paid</span>
+      {lastByStore.map((entry) => (
+        <span key={entry.store}>
+          {`${store(entry)}: ${price(entry)}${entry.date && ` on ${entry.date}`}`}
+        </span>
+      ))}
+      <span className="price-history-cheapest">
+        {`Cheapest I've paid: ${price(cheapest)} at ${store(cheapest)}${cheapest.date && ` (${cheapest.date})`}`}
+      </span>
+    </div>
+  );
+}
 
 function Items({ user, onLogout }) {
   const navigate = useNavigate();
@@ -464,6 +486,7 @@ function Items({ user, onLogout }) {
                   {item.price != null && <span>${Number(item.price).toFixed(2)} per container</span>}
                   {hasDensity(item.density) && <span>1 cup ≈ {cupWeightFromDensity(item.density)} g</span>}
                 </div>
+                <PriceHistory history={item.priceHistory} />
                 <StoreSearchLinks
                   name={item.name}
                   brand={item.brand}
