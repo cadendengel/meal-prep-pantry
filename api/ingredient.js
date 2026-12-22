@@ -3,6 +3,7 @@ import { getIngredientsCollection, getMealsCollection } from '../lib/mongodb.js'
 import { authenticateRequest, sendError, sendSuccess } from '../lib/auth.js';
 import { validateIngredientPayload, buildIngredientFields, buildMealIngredient } from '../lib/validation.js';
 import { snapshotItemInRows } from '../lib/mealItems.js';
+import { recordSavedPrice } from '../lib/priceHistory.js';
 
 // Before an item is deleted, write its current values into every meal row
 // that links to it, so those meals keep the totals they showed (the stored
@@ -56,9 +57,16 @@ export default async function handler(req, res) {
         return sendError(res, 400, validationError);
       }
 
+      // The price history grows from the stored one; a client-sent one is ignored.
+      const stored = await ingredients.findOne({ _id: objectId, userId });
+      if (!stored) {
+        return sendError(res, 404, 'Ingredient not found');
+      }
+
+      const fields = buildIngredientFields(req.body);
       const updated = await ingredients.findOneAndUpdate(
         { _id: objectId, userId },
-        { $set: buildIngredientFields(req.body) },
+        { $set: { ...fields, priceHistory: recordSavedPrice(stored.priceHistory, fields) } },
         { returnDocument: 'after' }
       );
 
