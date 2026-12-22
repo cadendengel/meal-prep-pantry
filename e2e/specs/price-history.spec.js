@@ -1,4 +1,4 @@
-import { test, expect, seedPantryItem, fillAndSettle } from '../fixtures.js';
+import { test, expect, seedPantryItem, fillAndSettle, openItems } from '../fixtures.js';
 
 /**
  * The prices an item was saved with, by store and day, and what its card
@@ -32,7 +32,7 @@ async function editPrice(page, name, store, price) {
 
 test.describe('price history on an item card', () => {
   test('shows the last price per store and the cheapest paid (AC-1, AC-2)', async ({ signedInPage: page }) => {
-    await page.goto('/items');
+    await openItems(page);
     await fillAndSettle(page.locator('#pantry-name'), 'Oats');
     await fillAndSettle(page.locator('#pantry-store'), 'Kroger');
     await fillAndSettle(page.locator('#pantry-price'), '3.49');
@@ -51,7 +51,7 @@ test.describe('price history on an item card', () => {
       `Cheapest I've paid: $3.29 at Walmart (${walmart.date})`,
     ];
     await expect(lines).toHaveText(expected);
-    await page.reload();
+    await openItems(page);
     await expect(lines).toHaveText(expected);
 
     const raised = await editPrice(page, 'Oats', 'Kroger', '3.59');
@@ -60,7 +60,7 @@ test.describe('price history on an item card', () => {
   });
 
   test('names a price without a store "No store" (AC-5)', async ({ signedInPage: page }) => {
-    await page.goto('/items');
+    await openItems(page);
     await fillAndSettle(page.locator('#pantry-name'), 'Market Eggs');
     await fillAndSettle(page.locator('#pantry-price'), '1.99');
     const { priceHistory: [{ date }] } = await save(page, 'POST', 'Add item');
