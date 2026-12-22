@@ -38,7 +38,7 @@ function Dashboard({ user, onLogout, targets }) {
   const [sortBy, setSortBy] = useState('updated');
   const [highProteinOnly, setHighProteinOnly] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [duplicating, setDuplicating] = useState(null);
 
@@ -47,10 +47,10 @@ function Dashboard({ user, onLogout, targets }) {
   const loadMeals = async () => {
     try {
       setLoading(true);
-      setError('');
+      setLoadFailed(false);
       setMeals(await getMeals());
-    } catch (err) {
-      setError(err.message || 'Failed to load meals');
+    } catch {
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -162,8 +162,13 @@ function Dashboard({ user, onLogout, targets }) {
 
         {loading ? (
           <div className="loading">Loading meals...</div>
-        ) : error ? (
-          <div className="error-message">{error}</div>
+        ) : loadFailed ? (
+          <div className="form-section list-load-error">
+            <div className="error-message">Could not load your meals.</div>
+            <button type="button" className="btn btn-primary" onClick={loadMeals}>
+              Retry
+            </button>
+          </div>
         ) : visible.length === 0 ? (
           <div className="empty-state">
             <p>
