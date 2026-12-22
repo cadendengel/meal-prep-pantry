@@ -172,6 +172,8 @@ npm run preview
 
 ## Deployment
 
+A bad release? [docs/ROLLBACK.md](docs/ROLLBACK.md) says how to put the last good version back.
+
 1. Create a MongoDB Atlas cluster and a database user.
 2. Allow network access from Vercel. Atlas has no fixed egress range for Vercel, so use `0.0.0.0/0` and rely on the database user credentials, or use an Atlas private endpoint.
 3. Install the CLI and deploy:
