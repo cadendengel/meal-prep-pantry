@@ -643,3 +643,27 @@ Symptom: under the full `npm run test:e2e` load, varying 'Already in your pantry
 pantry.spec.js:295 ('asks with same name when oats is added') fails intermittently, on origin/dev too (6 of 60 with --repeat-each=60). Symptom: the 'Already in your pantry' dialog never appears and both 'oats' and 'Oats' are saved. Likely cause: src/pages/Items.jsx checks duplicates against the items list in state, so clicking Add before the list has loaded skips the prompt. Likely fix: have the app wait for the list before allowing Add, rather than only making the spec wait.
 
 *2026-12-22, from FAC-611, approved in the Inbox.*
+
+## Symptom: an e2e test on /items fails now and then with no 'Already in your pantry' dial...
+
+Symptom: an e2e test on /items fails now and then with no 'Already in your pantry' dialog, or a saved item disappears from the list. Cause: Items.jsx matches duplicates only against loaded items, and React.StrictMode sends GET /api/ingredients twice in development, so a late second answer overwrites the list after a save. Fix: before typing, wait until every GET /api/ingredients request has been answered; a visible card or the 'Your items (n)' heading only proves the first answer arrived.
+
+*2026-12-23, from FAC-695, approved in the Inbox.*
+
+## In meal-prep-pantry, two npm run test:e2e runs cannot run at once from one checkout, ev...
+
+In meal-prep-pantry, two npm run test:e2e runs cannot run at once from one checkout, even on different ports: the second exits with 'vite:command-lock: Found another Vite dev process for this project'. Run Playwright shards one after another, or raise --workers in a single run, and give each run its own --output folder.
+
+*2026-12-23, from FAC-700, approved in the Inbox.*
+
+## Symptom: on a phone, a button at the bottom of a page cannot be tapped after an error....
+
+Symptom: on a phone, a button at the bottom of a page cannot be tapped after an error. Cause: error toasts never time out, and at widths up to 768px .toast-stack spans the full width over the bottom of the page, so even one toast can cover the last control. Fix: keep one toast per repeatable failure (dismiss the previous id from toast.error before showing the next), leave bottom space under the control, and test in mobile.spec.js with document.elementFromPoint and a message long enough to wrap.
+
+*2026-12-23, from FAC-736, approved in the Inbox.*
+
+## In meal-prep-pantry, the 'pantry export' tests in settings.spec.js can fail with '.toas...
+
+In meal-prep-pantry, the 'pantry export' tests in settings.spec.js can fail with '.toast-success not found' on an overloaded machine: success toasts disappear after 5 seconds, and the tests read the whole download before checking the toast. Check CPU load and repeat them alone (--grep "pantry export" --repeat-each=5) before calling it a regression; checking the toast before reading the file would remove the race.
+
+*2026-12-23, from FAC-860, approved in the Inbox.*
