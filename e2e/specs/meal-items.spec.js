@@ -274,6 +274,51 @@ test.describe('meal rows linked to items', () => {
     expect(saved.ingredients[0]).toMatchObject({ name: 'Salsa', itemId, sourceIngredientId: itemId });
   });
 
+  test("updating an item from a typed-in row keeps what the row leaves blank", async ({
+    signedInPage: page, api, account,
+  }) => {
+    const item = await seedPantryItem(api, account.token, {
+      name: 'Rice Cakes',
+      barcode: '4006381333931',
+      price: 3.25,
+      servingsPerContainer: 14,
+      servingSizeQuantity: 1,
+      servingSizeUnit: 'piece',
+    });
+    await page.goto('/meal/new');
+    await page.getByRole('button', { name: '+ Add Ingredient' }).click();
+    const row = page.locator('.ingredient-row');
+    await fillAndSettle(row.getByLabel('Ingredient 1 name'), 'rice cakes');
+    await fillAndSettle(row.getByLabel('Calories', { exact: true }), '40');
+    await row.getByRole('button', { name: 'Save to items' }).click();
+
+    const put = page.waitForResponse(
+      (r) => r.url().includes('/api/ingredient?id=') && r.request().method() === 'PUT'
+    );
+    await page.getByRole('alertdialog', { name: 'Update item' }).getByRole('button', { name: 'Update' }).click();
+    expect((await put).status()).toBe(200);
+
+    const { ingredients } = await (await api.get('/api/ingredients', auth(account.token))).json();
+    expect(ingredients).toHaveLength(1);
+    expect(ingredients[0]).toMatchObject({
+      id: item.id,
+      name: 'Rice Cakes',
+      barcode: '4006381333931',
+      price: 3.25,
+      servingsPerContainer: 14,
+      servingSizeQuantity: 1,
+      servingSizeUnit: 'piece',
+      caloriesPerServing: 40,
+    });
+
+    // The now linked row shows the item's values, not the blanks it was typed with.
+    await expect(row.locator('.ingredient-name-text')).toHaveText('Rice Cakes');
+    await expect(itemValue(row, 'Price per container')).toHaveText('$3.25');
+    await expect(itemValue(row, 'Servings per container')).toHaveText('14');
+    await expect(itemValue(row, 'Serving size')).toHaveText('1 piece');
+    await expect(itemValue(row, 'Calories')).toHaveText('40');
+  });
+
   test('a meal saved before rows were linked edits as before and stays unlinked (AC-7)', async ({
     signedInPage: page, api, account,
   }) => {

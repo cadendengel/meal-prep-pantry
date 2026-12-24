@@ -124,6 +124,34 @@ export function findPantryMatch(ingredient, pantryItems) {
   return matchPantryItem(ingredient, pantryItems)?.item ?? null;
 }
 
+const isBlankValue = (value) => value === null || value === undefined
+  || (typeof value === 'string' && value.trim() === '');
+
+const nameKey = (name) => (typeof name === 'string' ? name.trim().toLowerCase() : '');
+
+/**
+ * The values 'Update' writes from a meal row over its matching item: only what
+ * the row holds, so a blank field leaves the item's own value in place.
+ *
+ * The unit goes with the serving size: a typed row starts at 'g', which says
+ * nothing about the item until a size is entered. A name that differs only in
+ * letter case stays as the item has it.
+ *
+ * @param {object} row - Meal ingredient row, possibly saved by an older version
+ * @param {object} item - The item being updated
+ * @returns {object} Fields to lay over the item
+ */
+export function rowFieldsForUpdate(row, item) {
+  const fields = Object.fromEntries(
+    Object.keys(MEAL_INGREDIENT_DEFAULTS)
+      .filter((field) => !isBlankValue(row[field]))
+      .map((field) => [field, row[field]])
+  );
+  if (fields.servingSizeQuantity === undefined) delete fields.servingSizeUnit;
+  if (nameKey(fields.name) === nameKey(item?.name)) delete fields.name;
+  return fields;
+}
+
 /**
  * A meal row's backup items for display, in order.
  *
