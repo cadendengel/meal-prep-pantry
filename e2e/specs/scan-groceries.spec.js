@@ -1,5 +1,6 @@
 import {
-  test, expect, fillAndSettle, productDialog, seedPantryItem, stubOats, stubProduct, uniqueGtin,
+  test, expect, fillAndSettle, productDialog, seedPantryItem, setOcrResult, stubOats, stubProduct,
+  uniqueGtin, OCR_FULL_LABEL, TINY_PNG,
 } from '../fixtures.js';
 import { hasValidCheckDigit, sameBarcode } from '../../lib/gtin.js';
 
@@ -74,6 +75,17 @@ async function lookUp(page, code) {
   const field = page.getByLabel('Barcode');
   await fillAndSettle(field, code);
   await page.getByRole('button', { name: 'Look up' }).click();
+}
+
+/** Scan a label in the product dialog, with the OCR stub answering `text`, and wait for Calories. */
+async function scanLabel(page, text, calories) {
+  const dialog = productDialog(page);
+  await expect(dialog).toBeVisible();
+  await setOcrResult(page, { text });
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'label.png', mimeType: 'image/png', buffer: TINY_PNG,
+  });
+  await expect(dialog.getByLabel('Calories')).toHaveValue(calories);
 }
 
 async function listIngredients(api, token) {
@@ -188,6 +200,47 @@ test.describe('Scan groceries', () => {
     expect(items[0].productUrl).toBe('https://www.heb.com/e2e-soup');
     expect(items[0].packageSize).toBe('10.75 oz');
   });
+
+  test('a new item keeps the servings per container read from a label', async ({ signedInPage: page, api, account }) => {
+    const oats = await stubOats(api);
+    await page.goto('/pantry/scan');
+
+    await lookUp(page, oats);
+    await scanLabel(page, OCR_FULL_LABEL, '170');
+    const dialog = productDialog(page);
+    await dialog.getByRole('button', { name: 'Save to items' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Added this session (1)')).toBeVisible();
+
+    const items = await listIngredients(api, account.token);
+    expect(items).toHaveLength(1);
+    expect(items[0].servingsPerContainer).toBe(8);
+  });
+
+  for (const { title, text, calories, servings } of [
+    { title: 'Update takes the label\'s servings per container', text: OCR_FULL_LABEL, calories: '170', servings: 8 },
+    { title: 'Update keeps the saved servings per container when the label has none', text: 'Calories 200\nProtein 10g', calories: '200', servings: 15 },
+  ]) {
+    test(title, async ({ signedInPage: page, api, account }) => {
+      const soup = await stubSoup(api);
+      const seeded = await seedSoup(api, account.token, soup.ean);
+      expect(seeded.servingsPerContainer).toBe(15);
+      await page.goto('/pantry/scan');
+
+      await lookUp(page, soup.upc);
+      await page.getByRole('button', { name: 'Update E2E Scan Soup' }).click();
+      await scanLabel(page, text, calories);
+      const dialog = productDialog(page);
+      await dialog.getByRole('button', { name: 'Save to items' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText('Added this session (1)')).toBeVisible();
+
+      const items = await listIngredients(api, account.token);
+      expect(items).toHaveLength(1);
+      expect(items[0].caloriesPerServing).toBe(Number(calories));
+      expect(items[0].servingsPerContainer).toBe(servings);
+    });
+  }
 
   test('Add as a new size leaves two items with that barcode', async ({ signedInPage: page, api, account }) => {
     const soup = await stubSoup(api);
