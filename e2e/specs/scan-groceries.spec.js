@@ -1,8 +1,11 @@
+import { fileURLToPath } from 'node:url';
 import {
   test, expect, fillAndSettle, productDialog, seedPantryItem, setOcrResult, stubOats, stubProduct,
   uniqueGtin, OCR_FULL_LABEL, TINY_PNG,
 } from '../fixtures.js';
 import { hasValidCheckDigit, sameBarcode } from '../../lib/gtin.js';
+
+const BARCODE_PHOTO = fileURLToPath(new URL('../fixtures/barcode-ean13.png', import.meta.url));
 
 /**
  * /pantry/scan: look up, check and save one item after another, and ask
@@ -381,6 +384,54 @@ test.describe('Scan groceries', () => {
     const items = await listIngredients(api, account.token);
     expect(items).toHaveLength(1);
     expect(items[0].barcode).toBe(`0${unknown}`);
+  });
+
+  test('hides Add by hand while the field holds another code than the one not found', async ({ signedInPage: page, api, account }) => {
+    const unknown = uniqueGtin();
+    const other = uniqueGtin();
+    await page.goto('/pantry/scan');
+    const field = page.getByLabel('Barcode');
+    const byHand = page.getByRole('button', { name: 'Add by hand' });
+
+    await lookUp(page, unknown);
+    await expect(byHand).toBeVisible();
+
+    await field.fill(other);
+    await expect(byHand).toHaveCount(0);
+    await field.fill('');
+    await expect(byHand).toHaveCount(0);
+
+    // Back to the code that was not found: it is offered again, for that code.
+    await field.fill(unknown);
+    await byHand.click();
+    const dialog = productDialog(page);
+    await dialog.getByLabel('Name').fill('E2E Hand Corrected');
+    await dialog.getByRole('button', { name: 'Save to items' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Added this session (1)')).toBeVisible();
+    const items = await listIngredients(api, account.token);
+    expect(items.map((i) => i.barcode)).toEqual([`0${unknown}`]);
+  });
+
+  test('hides Add by hand when a barcode photo changes the field and its lookup fails', async ({ signedInPage: page }) => {
+    const unknown = uniqueGtin();
+    await page.addInitScript(() => { delete window.BarcodeDetector; });
+    await page.goto('/pantry/scan');
+    const byHand = page.getByRole('button', { name: 'Add by hand' });
+
+    await lookUp(page, unknown);
+    await expect(byHand).toBeVisible();
+
+    await page.route('**/api/product?*', (route) => route.fulfill({
+      status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'E2E lookup down' }),
+    }));
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Scan a barcode photo' }).click();
+    await (await chooser).setFiles(BARCODE_PHOTO);
+
+    await expect(page.getByLabel('Barcode')).toHaveValue('9999999999994');
+    await expect(page.locator('.toast-error').filter({ hasText: 'E2E lookup down' })).toBeVisible();
+    await expect(byHand).toHaveCount(0);
   });
 
   test('empties the field after a hand-added save, so the next code is read alone', async ({ signedInPage: page, api, account }) => {
