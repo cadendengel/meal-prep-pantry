@@ -227,6 +227,12 @@ test.describe('barcode lookup confirm dialog', () => {
     const nameBox = await dialog.getByLabel('Name').boundingBox();
     const brandBox = await dialog.getByLabel('Brand').boundingBox();
     expect(brandBox.y).toBeGreaterThan(nameBox.y + nameBox.height - 1);
+    const unitBox = await dialog.getByLabel('Unit').boundingBox();
+    const perContainerBox = await dialog.getByLabel('Servings per container').boundingBox();
+    const caloriesBox = await dialog.getByLabel('Calories').boundingBox();
+    expect(perContainerBox.x).toBeCloseTo(unitBox.x, 0);
+    expect(perContainerBox.y).toBeGreaterThan(unitBox.y + unitBox.height - 1);
+    expect(caloriesBox.y).toBeGreaterThan(perContainerBox.y + perContainerBox.height - 1);
 
     const useButton = dialog.getByRole('button', { name: 'Use these values' });
     await useButton.scrollIntoViewIfNeeded();
@@ -270,6 +276,52 @@ test.describe('barcode lookup confirm dialog', () => {
     await expect(page.locator('.toast-success')).toContainText('Found E2E Plain Label Beans');
     await expect(page.locator('.toast-success')).not.toContainText('per 100 g');
     expect(pageErrors).toEqual([]);
+  });
+
+  test('a label without servings per container keeps the typed one', async ({ signedInPage: page, api }) => {
+    const code = await stubNoNutrition(api);
+    const dialog = await lookUpInPantry(page, code);
+    const perContainer = dialog.getByLabel('Servings per container');
+
+    await perContainer.fill('12');
+    await setOcrResult(page, { text: 'Calories 200\nProtein 10g' });
+    await scanLabelInDialog(dialog);
+    await expect(dialog.getByLabel('Calories')).toHaveValue('200');
+    await expect(perContainer).toHaveValue('12');
+  });
+
+  test('a corrected servings per container fills the item form', async ({ signedInPage: page, api }) => {
+    const code = await stubNoNutrition(api);
+    const dialog = await lookUpInPantry(page, code);
+    const perContainer = dialog.getByLabel('Servings per container');
+
+    await setOcrResult(page, { text: OCR_FULL_LABEL });
+    await scanLabelInDialog(dialog);
+    await expect(perContainer).toHaveValue('8');
+    await perContainer.fill('6');
+    await dialog.getByRole('button', { name: 'Use these values' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#pantry-servingsPerContainer')).toHaveValue('6');
+  });
+
+  test('a corrected servings per container fills a meal ingredient row', async ({ signedInPage: page, api }) => {
+    const code = await stubNoNutrition(api);
+    await page.goto('/meal/new');
+    await fillAndSettle(page.getByLabel('Meal Name'), 'Container Meal');
+    await fillAndSettle(page.getByLabel('Servings Per Meal'), '2');
+    await page.getByRole('button', { name: '+ Add Ingredient' }).click();
+    await fillAndSettle(page.getByLabel('Barcode'), code);
+    await page.getByRole('button', { name: 'Look up' }).click();
+    const dialog = productDialog(page);
+    const perContainer = dialog.getByLabel('Servings per container');
+
+    await setOcrResult(page, { text: OCR_FULL_LABEL });
+    await scanLabelInDialog(dialog);
+    await expect(perContainer).toHaveValue('8');
+    await perContainer.fill('6');
+    await dialog.getByRole('button', { name: 'Use these values' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByLabel('Servings per container')).toHaveValue('6');
   });
 
   test('an unreadable label leaves Calories empty', async ({ signedInPage: page, api }) => {
