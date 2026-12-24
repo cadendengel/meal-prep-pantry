@@ -147,7 +147,11 @@ describe('toIngredient per-100 unit', () => {
     expect(unitOf({ quantity })).toBe('ml');
   });
 
-  it.each(['400 g bowl', 'Small 200 g', '220 g (2 roll)', 'Apple roll 1 kg'])('gives g for quantity %j', (quantity) => {
+  it.each(['6x33cl', '4x250ml', '6 x 33 cl', '24X330ML', '6 x33cl', '4x1,5L'])('gives ml for multipack quantity %j', (quantity) => {
+    expect(unitOf({ quantity })).toBe('ml');
+  });
+
+  it.each(['400 g bowl', 'Small 200 g', '220 g (2 roll)', 'Apple roll 1 kg', 'Box 12 x 30 g', '6x30g', 'Box2l'])('gives g for quantity %j', (quantity) => {
     expect(unitOf({ quantity })).toBe('g');
   });
 

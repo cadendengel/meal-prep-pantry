@@ -157,6 +157,18 @@ test.describe('barcode lookup confirm dialog', () => {
     await expect(dialog.getByLabel('Calories')).toHaveValue('375');
   });
 
+  test('says when a multipack drink\'s values are per 100 ml', async ({ signedInPage: page, api }) => {
+    const code = uniqueGtin();
+    await stubProduct(api, 'off', code, {
+      body: { ...PER_100G_PRODUCT, product: { ...PER_100G_PRODUCT.product, code, quantity: '6x33cl' } },
+    });
+    const dialog = await lookUpInPantry(page, code);
+
+    await expect(dialog.getByText('Values are per 100 ml, because the product lists no serving size.')).toBeVisible();
+    await expect(dialog.getByLabel('Serving size')).toHaveValue('100');
+    await expect(dialog.getByLabel('Unit')).toHaveValue('ml');
+  });
+
   test('a product with no nutrition sets no serving size and does not claim per 100 g', async ({ signedInPage: page, api }) => {
     const code = await stubNoNutrition(api);
     const dialog = await lookUpInPantry(page, code);
