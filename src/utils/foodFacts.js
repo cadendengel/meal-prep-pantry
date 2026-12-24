@@ -84,8 +84,9 @@ function productDensity(product) {
   return density === null ? null : Math.round(density * 1e4) / 1e4;
 }
 
-// A volume in the package text: "1 L", "500 mL", "75 cl", "1,5 l".
-const VOLUME_QUANTITY = /\b\d+(?:[.,]\d+)?\s*(?:ml|cl|l)\b/i;
+// A volume in the package text: "1 L", "500 mL", "75 cl", "1,5 l", "6x33cl".
+// The "x" of a multipack follows a count or a space, not a word ("Box2l").
+const VOLUME_QUANTITY = /(?:^|[^a-z0-9]|(?:\d|\b)x)\d+(?:[.,]\d+)?\s*(?:ml|cl|l)\b/i;
 
 function cleanText(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
