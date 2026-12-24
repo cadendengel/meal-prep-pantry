@@ -29,12 +29,14 @@ import CameraScanner from './CameraScanner.jsx';
  * - onProduct(found): called with the looked-up product instead of opening
  *   the dialog here (no "Found" toast); the field is cleared.
  * - onNotFound(gtin14): called after the not-found toast.
+ * - onBarcodeChange(text): called with the field's text whenever it changes,
+ *   whether typed, read from a photo or the camera, or emptied.
  * - inputRef: attached to the barcode <input>, so the page can focus it.
  * - resetKey: the field is emptied when this changes, for a code the page
  *   has finished with without a product from the lookup.
  */
 function BarcodeLookup({
-  onFound, onProduct, onNotFound, inputRef, resetKey, disabled = false,
+  onFound, onProduct, onNotFound, onBarcodeChange, inputRef, resetKey, disabled = false,
 }) {
   const inputId = useId();
   const [barcode, setBarcode] = useState('');
@@ -46,6 +48,7 @@ function BarcodeLookup({
   const toast = useToast();
 
   useEffect(() => setBarcode(''), [resetKey]);
+  useEffect(() => onBarcodeChange?.(barcode), [barcode]);
 
   const handleLookup = async (code = barcode) => {
     const trimmed = code.trim();

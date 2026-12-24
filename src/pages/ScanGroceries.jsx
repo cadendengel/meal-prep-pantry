@@ -97,6 +97,7 @@ function ScanGroceries({ user, onLogout }) {
   const [pending, setPending] = useState(null);
   const [duplicate, setDuplicate] = useState(null);
   const [notFoundCode, setNotFoundCode] = useState(null);
+  const [fieldText, setFieldText] = useState('');
   const [saving, setSaving] = useState(false);
   const [refocus, setRefocus] = useState(0);
   const [barcodeReset, setBarcodeReset] = useState(0);
@@ -111,6 +112,9 @@ function ScanGroceries({ user, onLogout }) {
       .catch((error) => toast.error(error.message || 'Could not load your items.'))
       .finally(() => setPantryLoading(false));
   }, []);
+
+  // Only while the field still holds the code that was not found.
+  const offerByHand = notFoundCode !== null && normalizeGtin(fieldText) === notFoundCode;
 
   const startProduct = (product) => {
     setNotFoundCode(null);
@@ -229,11 +233,12 @@ function ScanGroceries({ user, onLogout }) {
           <BarcodeLookup
             onProduct={startProduct}
             onNotFound={(code) => setNotFoundCode(code)}
+            onBarcodeChange={setFieldText}
             inputRef={inputRef}
             resetKey={barcodeReset}
             disabled={saving || pantryLoading}
           />
-          {notFoundCode && (
+          {offerByHand && (
             <div className="form-actions">
               <button type="button" className="btn btn-secondary"
                 onClick={() => startProduct(emptyProduct(notFoundCode))}>
