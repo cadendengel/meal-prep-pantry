@@ -227,6 +227,65 @@ test.describe('Scan groceries', () => {
     expect(items[0].barcode).toBe(`0${unknown}`);
   });
 
+  test('empties the field after a hand-added save, so the next code is read alone', async ({ signedInPage: page, api, account }) => {
+    const unknown = uniqueGtin();
+    const oats = await stubOats(api);
+    await page.goto('/pantry/scan');
+    const field = page.getByLabel('Barcode');
+
+    await lookUp(page, unknown);
+    await expect(page.locator('.toast-error')).toContainText(`No product found for ${unknown}`);
+    // Not found: the code stays, so a mistyped digit can be corrected.
+    await expect(field).toHaveValue(unknown);
+    await page.getByRole('button', { name: 'Add by hand' }).click();
+    const dialog = productDialog(page);
+    await expect(field).toHaveValue(unknown);
+    await dialog.getByLabel('Name').fill('E2E Hand Crackers');
+    await dialog.getByRole('button', { name: 'Save to items' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(field).toHaveValue('');
+    await expect(field).toBeFocused();
+
+    // Typed as a scanner would, into whatever has focus: fill() would replace
+    // a left-over code and hide it.
+    await page.keyboard.type(oats);
+    await page.keyboard.press('Enter');
+    await expect(productDialog(page).getByLabel('Name')).toHaveValue('E2E Stub Oats');
+
+    const items = await listIngredients(api, account.token);
+    expect(items.map((i) => i.barcode)).toEqual([`0${unknown}`]);
+  });
+
+  test('empties the field when Add by hand is cancelled', async ({ signedInPage: page }) => {
+    const unknown = uniqueGtin();
+    await page.goto('/pantry/scan');
+    const field = page.getByLabel('Barcode');
+
+    await lookUp(page, unknown);
+    await expect(field).toHaveValue(unknown);
+    await page.getByRole('button', { name: 'Add by hand' }).click();
+    await productDialog(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(productDialog(page)).toHaveCount(0);
+    await expect(field).toHaveValue('');
+    await expect(field).toBeFocused();
+  });
+
+  test('empties the field when Add by hand is cancelled at Already in your items', async ({ signedInPage: page, api, account }) => {
+    const unknown = uniqueGtin();
+    await seedPantryItem(api, account.token, { name: 'E2E Hand Saved', barcode: `0${unknown}` });
+    await page.goto('/pantry/scan');
+    const field = page.getByLabel('Barcode');
+
+    await lookUp(page, unknown);
+    await expect(field).toHaveValue(unknown);
+    await page.getByRole('button', { name: 'Add by hand' }).click();
+    const prompt = page.getByRole('alertdialog', { name: 'Already in your items' });
+    await prompt.getByRole('button', { name: 'Cancel' }).click();
+    await expect(prompt).toBeHidden();
+    await expect(field).toHaveValue('');
+    await expect(field).toBeFocused();
+  });
+
   test('answers not found for more unknown codes in a row than UPCitemdb allows a minute', async ({ api, account }) => {
     // The real limit is 6 a minute; e2e/run.js raises it for the shared database.
     for (let i = 0; i < 8; i += 1) {

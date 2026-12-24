@@ -30,6 +30,7 @@ function emptyProduct(barcode) {
     fatPerServing: null,
     density: null,
     sourceLabel: 'Entered by hand',
+    enteredByHand: true,
   };
 }
 
@@ -97,6 +98,7 @@ function ScanGroceries({ user, onLogout }) {
   const [notFoundCode, setNotFoundCode] = useState(null);
   const [saving, setSaving] = useState(false);
   const [refocus, setRefocus] = useState(0);
+  const [barcodeReset, setBarcodeReset] = useState(0);
 
   const loadPantry = async () => {
     const items = await getPantry();
@@ -139,7 +141,14 @@ function ScanGroceries({ user, onLogout }) {
     setPending({ product, mode: 'create' });
   };
 
+  // The lookup empties the field for a product it finds. A code added by hand
+  // is still there, and the next one would be typed onto the end of it.
+  const clearIfByHand = (product) => {
+    if (product?.enteredByHand) setBarcodeReset((n) => n + 1);
+  };
+
   const cancelDuplicate = () => {
+    clearIfByHand(duplicate?.product);
     setDuplicate(null);
     focusBarcode();
   };
@@ -170,6 +179,7 @@ function ScanGroceries({ user, onLogout }) {
           ...ingredientFields(edited),
           density: isValidDensity(edited.density) ? edited.density : null,
         });
+      clearIfByHand(pending.product);
       setPending(null);
       nextKey.current += 1;
       const key = nextKey.current;
@@ -192,6 +202,7 @@ function ScanGroceries({ user, onLogout }) {
   };
 
   const handleCancel = () => {
+    clearIfByHand(pending?.product);
     setPending(null);
     focusBarcode();
   };
@@ -218,6 +229,7 @@ function ScanGroceries({ user, onLogout }) {
             onProduct={startProduct}
             onNotFound={(code) => setNotFoundCode(code)}
             inputRef={inputRef}
+            resetKey={barcodeReset}
             disabled={saving || pantryLoading}
           />
           {notFoundCode && (
