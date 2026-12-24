@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MEAL_INGREDIENT_DEFAULTS, blankIngredient, fromPantry, findPantryMatch, matchPantryItem, rowBackups } from '../mealIngredient.js';
+import { MEAL_INGREDIENT_DEFAULTS, blankIngredient, fromPantry, findPantryMatch, matchPantryItem, rowBackups, rowFieldsForUpdate } from '../mealIngredient.js';
 import { buildIngredientFields, buildMealIngredient } from '../../../lib/validation.js';
 
 // Stored on a pantry item and deliberately not copied into a meal.
@@ -307,6 +307,42 @@ describe('matchPantryItem', () => {
     expect(matchPantryItem({ name: 5, barcode: 7 }, items)).toBeNull();
     expect(matchPantryItem({ name: 'Oats', barcode: '9999999999994' }, items)).toBeNull();
     expect(matchPantryItem(null, null)).toBeNull();
+  });
+});
+
+describe('rowFieldsForUpdate', () => {
+  const item = { id: 'a', name: 'Rice Cakes' };
+
+  it('takes only what a typed row holds', () => {
+    const row = { ...blankIngredient(), name: 'rice cakes', caloriesPerServing: 40 };
+
+    expect(rowFieldsForUpdate(row, item)).toStrictEqual({ caloriesPerServing: 40 });
+  });
+
+  it.each(['', '   ', null, undefined])('leaves out every field that is %j', (blank) => {
+    const row = Object.fromEntries(Object.keys(MEAL_INGREDIENT_DEFAULTS).map((field) => [field, blank]));
+
+    expect(rowFieldsForUpdate(row, item)).toStrictEqual({});
+  });
+
+  it('leaves out fields a row saved by an older version lacks', () => {
+    expect(rowFieldsForUpdate({ id: 'row-1', servingsUsed: 2 }, item)).toStrictEqual({ servingsUsed: 2 });
+  });
+
+  it('keeps 0 as a value', () => {
+    expect(rowFieldsForUpdate({ price: 0, fatPerServing: 0 }, item)).toStrictEqual({ fatPerServing: 0, price: 0 });
+  });
+
+  it('takes the unit with the serving size', () => {
+    expect(rowFieldsForUpdate({ servingSizeQuantity: 2, servingSizeUnit: 'piece' }, item))
+      .toStrictEqual({ servingSizeQuantity: 2, servingSizeUnit: 'piece' });
+    expect(rowFieldsForUpdate({ servingSizeQuantity: null, servingSizeUnit: 'g' }, item)).toStrictEqual({});
+  });
+
+  it('takes a name that differs in more than letter case', () => {
+    expect(rowFieldsForUpdate({ name: 'Brown Rice Cakes' }, item)).toStrictEqual({ name: 'Brown Rice Cakes' });
+    expect(rowFieldsForUpdate({ name: ' RICE CAKES ' }, item)).toStrictEqual({});
+    expect(rowFieldsForUpdate({ name: 'Rice' }, { id: 'b', name: null })).toStrictEqual({ name: 'Rice' });
   });
 });
 

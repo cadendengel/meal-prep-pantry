@@ -17,7 +17,8 @@ import {
   listUnits, knownUnit, isCountUnit, isValidDensity, convert, dimensionOf, MASS, VOLUME, ML_PER_CUP,
 } from '../utils/units.js';
 import { createPantryIngredient, getPantry, updatePantryIngredient } from '../utils/api.js';
-import { MEAL_INGREDIENT_DEFAULTS, findPantryMatch, rowBackups } from '../utils/mealIngredient.js';
+import { findPantryMatch, rowBackups, rowFieldsForUpdate } from '../utils/mealIngredient.js';
+import { itemValues } from '../../lib/mealItems.js';
 import { useToast } from './Toast.jsx';
 import BarcodeLookup from './BarcodeLookup.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
@@ -260,22 +261,20 @@ function IngredientRow({ ingredient, index, onUpdate, onDelete, onAddBackups, de
     if (!match) return;
     setPantryMatch(null);
     setSavingToPantry(true);
-    // PUT replaces every field, so the row's values go over the item's own:
-    // pantry-only fields such as brand are kept. A field missing from a row
-    // saved by an older version keeps the item's value.
-    const rowFields = Object.fromEntries(
-      Object.keys(MEAL_INGREDIENT_DEFAULTS)
-        .filter((field) => ingredient[field] !== undefined)
-        .map((field) => [field, ingredient[field]])
-    );
+    // PUT replaces every field, so what the row holds goes over the item's own
+    // values: blank fields and pantry-only ones such as brand are kept.
+    const rowFields = rowFieldsForUpdate(ingredient, match);
     try {
-      await updatePantryIngredient(match.id, {
+      const updated = await updatePantryIngredient(match.id, {
         ...match,
         ...rowFields,
-        servingSizeUnit: knownUnit(ingredient.servingSizeUnit),
+        servingSizeUnit: knownUnit(rowFields.servingSizeUnit ?? match.servingSizeUnit),
       });
       toast.success(`Updated ${ingredient.name} in your items.`);
-      onUpdate(ingredient.id, (prev) => ({ ...prev, sourceIngredientId: match.id, itemId: match.id }));
+      // The row is now linked, so it shows the item's values, kept ones included.
+      onUpdate(ingredient.id, (prev) => ({
+        ...prev, ...itemValues(updated ?? {}), sourceIngredientId: match.id, itemId: match.id,
+      }));
     } catch (error) {
       toast.error(error.message || 'Could not update the item.');
     } finally {
