@@ -69,8 +69,6 @@ function updatePayload(target, edited) {
     ...fields,
     name: typeof fields.name === 'string' && fields.name.trim() ? fields.name : target.name,
     density: isValidDensity(edited.density) ? edited.density : (saved.density ?? null),
-    servingsPerContainer: typeof edited.servingsPerContainer === 'number'
-      ? edited.servingsPerContainer : (saved.servingsPerContainer ?? null),
   };
 }
 

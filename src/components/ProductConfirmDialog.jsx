@@ -53,8 +53,7 @@ function ProductConfirmBody({ product, onConfirm, onCancel, confirmLabel }) {
   const [carbs, setCarbs] = useState(toText(product.carbsPerServing));
   const [fat, setFat] = useState(toText(product.fatPerServing));
   const [imageFailed, setImageFailed] = useState(false);
-  // Not shown in the dialog: a label photo may supply it, and it is handed on.
-  const [servingsPerContainer, setServingsPerContainer] = useState(product.servingsPerContainer ?? null);
+  const [servingsPerContainer, setServingsPerContainer] = useState(toText(product.servingsPerContainer));
   const [scanning, setScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
   const [labelUsed, setLabelUsed] = useState(false);
@@ -112,7 +111,7 @@ function ProductConfirmBody({ product, onConfirm, onCancel, confirmLabel }) {
       if (parsed.protein !== null) setProtein(String(parsed.protein));
       if (parsed.carbs !== null) setCarbs(String(parsed.carbs));
       if (parsed.fat !== null) setFat(String(parsed.fat));
-      if (parsed.servingsPerContainer !== null) setServingsPerContainer(parsed.servingsPerContainer);
+      if (parsed.servingsPerContainer !== null) setServingsPerContainer(String(parsed.servingsPerContainer));
       setLabelUsed(true);
     } catch (error) {
       if (mountedRef.current) toast.error(error.message);
@@ -137,7 +136,7 @@ function ProductConfirmBody({ product, onConfirm, onCancel, confirmLabel }) {
       proteinPerServing: parseNumber(protein),
       carbsPerServing: parseNumber(carbs),
       fatPerServing: parseNumber(fat),
-      servingsPerContainer,
+      servingsPerContainer: parseNumber(servingsPerContainer),
       perServingSource: labelUsed ? 'serving' : product.perServingSource,
     });
   };
@@ -212,6 +211,7 @@ function ProductConfirmBody({ product, onConfirm, onCancel, confirmLabel }) {
               {listUnits().map((u) => <option key={u} value={u}>{u}</option>)}
             </select>
           </div>
+          {numberInput('perContainer', 'Servings per container', servingsPerContainer, setServingsPerContainer)}
           {numberInput('calories', 'Calories', calories, setCalories)}
           {numberInput('protein', 'Protein (g)', protein, setProtein)}
           {numberInput('carbs', 'Carbs (g)', carbs, setCarbs)}

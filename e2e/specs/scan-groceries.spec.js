@@ -208,6 +208,7 @@ test.describe('Scan groceries', () => {
     await lookUp(page, oats);
     await scanLabel(page, OCR_FULL_LABEL, '170');
     const dialog = productDialog(page);
+    await expect(dialog.getByLabel('Servings per container')).toHaveValue('8');
     await dialog.getByRole('button', { name: 'Save to items' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Added this session (1)')).toBeVisible();
@@ -215,6 +216,108 @@ test.describe('Scan groceries', () => {
     const items = await listIngredients(api, account.token);
     expect(items).toHaveLength(1);
     expect(items[0].servingsPerContainer).toBe(8);
+  });
+
+  test('a new item saves the corrected servings per container', async ({ signedInPage: page, api, account }) => {
+    const oats = await stubOats(api);
+    await page.goto('/pantry/scan');
+
+    await lookUp(page, oats);
+    await scanLabel(page, OCR_FULL_LABEL, '170');
+    const dialog = productDialog(page);
+    const perContainer = dialog.getByLabel('Servings per container');
+    await expect(perContainer).toHaveValue('8');
+    await perContainer.fill('6');
+    await dialog.getByRole('button', { name: 'Save to items' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Added this session (1)')).toBeVisible();
+
+    const items = await listIngredients(api, account.token);
+    expect(items).toHaveLength(1);
+    expect(items[0].servingsPerContainer).toBe(6);
+  });
+
+  for (const { title, typed, servings } of [
+    { title: 'Update shows the saved servings per container and keeps it', typed: null, servings: 15 },
+    { title: 'Update with a cleared servings per container saves none', typed: '', servings: null },
+  ]) {
+    test(title, async ({ signedInPage: page, api, account }) => {
+      const soup = await stubSoup(api);
+      await seedSoup(api, account.token, soup.ean);
+      await page.goto('/pantry/scan');
+
+      await lookUp(page, soup.upc);
+      await page.getByRole('button', { name: 'Update E2E Scan Soup' }).click();
+      const dialog = productDialog(page);
+      const perContainer = dialog.getByLabel('Servings per container');
+      await expect(perContainer).toHaveValue('15');
+      if (typed !== null) await perContainer.fill(typed);
+      await dialog.getByRole('button', { name: 'Save to items' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText('Added this session (1)')).toBeVisible();
+
+      const items = await listIngredients(api, account.token);
+      expect(items).toHaveLength(1);
+      expect(items[0].servingsPerContainer).toBe(servings);
+      expect(items[0].price).toBe(4.99);
+      expect(items[0].notes).toBe('keep me');
+      expect(items[0].productUrl).toBe('https://www.heb.com/e2e-soup');
+    });
+  }
+
+  test('leaves servings per container blank for a product without it', async ({ signedInPage: page, api, account }) => {
+    const oats = await stubOats(api);
+    await page.goto('/pantry/scan');
+
+    await lookUp(page, oats);
+    const dialog = productDialog(page);
+    await expect(dialog.getByLabel('Servings per container')).toHaveValue('');
+    await dialog.getByRole('button', { name: 'Save to items' }).click();
+    await expect(page.getByText('Added this session (1)')).toBeVisible();
+    expect(await page.locator('.toast-error').count()).toBe(0);
+
+    const items = await listIngredients(api, account.token);
+    expect(items[0].servingsPerContainer).toBeNull();
+  });
+
+  test('leaves servings per container blank for Add by hand', async ({ signedInPage: page, api, account }) => {
+    const unknown = uniqueGtin();
+    await page.goto('/pantry/scan');
+
+    await lookUp(page, unknown);
+    await page.getByRole('button', { name: 'Add by hand' }).click();
+    const dialog = productDialog(page);
+    await expect(dialog.getByLabel('Servings per container')).toHaveValue('');
+    await dialog.getByLabel('Name').fill('E2E Hand Rice Cakes');
+    await dialog.getByRole('button', { name: 'Save to items' }).click();
+    await expect(page.getByText('Added this session (1)')).toBeVisible();
+    // The only error is the lookup's own, from before the dialog.
+    await expect(page.locator('.toast-error')).toHaveCount(1);
+    await expect(page.locator('.toast-error')).toContainText(`No product found for ${unknown}`);
+
+    const items = await listIngredients(api, account.token);
+    expect(items[0].servingsPerContainer).toBeNull();
+  });
+
+  test('Update of an older item without servings per container leaves it blank', async ({ signedInPage: page, api, account }) => {
+    const soup = await stubSoup(api);
+    const seeded = await seedPantryItem(api, account.token, {
+      name: 'E2E Scan Soup', barcode: soup.ean, servingsPerContainer: null,
+    });
+    expect(seeded.servingsPerContainer).toBeNull();
+    await page.goto('/pantry/scan');
+
+    await lookUp(page, soup.upc);
+    await page.getByRole('button', { name: 'Update E2E Scan Soup' }).click();
+    const dialog = productDialog(page);
+    await expect(dialog.getByLabel('Servings per container')).toHaveValue('');
+    await dialog.getByRole('button', { name: 'Save to items' }).click();
+    await expect(page.getByText('Added this session (1)')).toBeVisible();
+    expect(await page.locator('.toast-error').count()).toBe(0);
+
+    const items = await listIngredients(api, account.token);
+    expect(items).toHaveLength(1);
+    expect(items[0].servingsPerContainer).toBeNull();
   });
 
   for (const { title, text, calories, servings } of [
