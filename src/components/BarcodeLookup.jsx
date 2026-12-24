@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { lookupBarcode, isPlausibleBarcode, barcodeProblem } from '../utils/foodFacts.js';
 import { normalizeGtin, lookupCode } from '../../lib/gtin.js';
 import { useToast } from './Toast.jsx';
@@ -30,9 +30,11 @@ import CameraScanner from './CameraScanner.jsx';
  *   the dialog here (no "Found" toast); the field is cleared.
  * - onNotFound(gtin14): called after the not-found toast.
  * - inputRef: attached to the barcode <input>, so the page can focus it.
+ * - resetKey: the field is emptied when this changes, for a code the page
+ *   has finished with without a product from the lookup.
  */
 function BarcodeLookup({
-  onFound, onProduct, onNotFound, inputRef, disabled = false,
+  onFound, onProduct, onNotFound, inputRef, resetKey, disabled = false,
 }) {
   const inputId = useId();
   const [barcode, setBarcode] = useState('');
@@ -42,6 +44,8 @@ function BarcodeLookup({
   const [cameraOpen, setCameraOpen] = useState(false);
   const fileInputRef = useRef(null);
   const toast = useToast();
+
+  useEffect(() => setBarcode(''), [resetKey]);
 
   const handleLookup = async (code = barcode) => {
     const trimmed = code.trim();
