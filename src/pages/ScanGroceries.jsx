@@ -12,7 +12,7 @@ import { normalizeGtin, sameBarcode } from '../../lib/gtin.js';
 /** Dialog fields that Update fills from the saved item when the lookup has none. */
 const PREFILL_FIELDS = [
   'name', 'brand', 'packageSize', 'servingSizeQuantity', 'caloriesPerServing',
-  'proteinPerServing', 'carbsPerServing', 'fatPerServing',
+  'proteinPerServing', 'carbsPerServing', 'fatPerServing', 'servingsPerContainer',
 ];
 
 /** The product "Add by hand" opens: every value empty, the barcode filled. */
@@ -51,6 +51,7 @@ function ingredientFields(edited) {
     proteinPerServing: edited.proteinPerServing,
     carbsPerServing: edited.carbsPerServing,
     fatPerServing: edited.fatPerServing,
+    servingsPerContainer: edited.servingsPerContainer ?? null,
   };
 }
 
@@ -67,6 +68,8 @@ function updatePayload(target, edited) {
     ...fields,
     name: typeof fields.name === 'string' && fields.name.trim() ? fields.name : target.name,
     density: isValidDensity(edited.density) ? edited.density : (saved.density ?? null),
+    servingsPerContainer: typeof edited.servingsPerContainer === 'number'
+      ? edited.servingsPerContainer : (saved.servingsPerContainer ?? null),
   };
 }
 
