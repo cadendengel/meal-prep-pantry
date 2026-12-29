@@ -9,3 +9,9 @@ Moved to the workspaces hub (meal-prep-pantry/lessons.md) on 2026-12-20. New pro
 To test vercel.json headers locally, serve dist/ with a small node server that adds the vercel.json headers and proxies /api to npm run serve:qa (Vite dev server ignores vercel.json and the e2e CSP helper relaxes script-src/style-src); vite binds localhost (IPv6), so proxy to 'localhost', not 127.0.0.1.
 
 *2026-12-29, from FAC-27.*
+
+## On Windows, a trial net listen() does not prove a port is free: binding localhost succe...
+
+On Windows, a trial net listen() does not prove a port is free: binding localhost succeeds while another process holds the same port on 127.0.0.1, 0.0.0.0 or ::. Check by connecting to both 127.0.0.1 and ::1 instead.
+
+*2026-12-29, from FAC-262.*
