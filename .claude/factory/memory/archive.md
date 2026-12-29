@@ -735,3 +735,19 @@ The plan checker counts sentences by full stops, so a quoted message ending in a
 Archived on 2026-12-27 from model-notes.md: joined.
 
 *2026-12-17, from FAC-30, approved in the Inbox.*
+
+## Python edits of README.md on this Windows machine fail to match text with em-dashes unl...
+
+Python edits of README.md on this Windows machine fail to match text with em-dashes unless the file is opened with encoding='utf-8' (the default codepage is cp1252); a multi-file edit script that asserts mid-way can leave earlier files written and later ones not, so check git diff --stat before committing.
+
+Archived on 2026-12-29 from failure-patterns.md: joined.
+
+*2026-12-21, from FAC-517, approved in the Inbox.*
+
+## A Python script that edits docs/STORES.md fails with UnicodeDecodeError ('charmap' code...
+
+A Python script that edits docs/STORES.md fails with UnicodeDecodeError ('charmap' codec) on this Windows machine, because the file has emoji and Python's default encoding is cp1252. Open the file with encoding='utf-8' (and newline='' for CRLF), or set PYTHONUTF8=1.
+
+Archived on 2026-12-29 from failure-patterns.md: joined.
+
+*2026-12-21, from FAC-521, approved in the Inbox.*

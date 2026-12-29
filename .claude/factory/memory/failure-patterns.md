@@ -128,23 +128,11 @@ Symptom: a meal row linked to an item (itemId) shows different totals once the i
 
 *2026-12-21, from FAC-509, approved in the Inbox.*
 
-## Python edits of README.md on this Windows machine fail to match text with em-dashes unl...
-
-Python edits of README.md on this Windows machine fail to match text with em-dashes unless the file is opened with encoding='utf-8' (the default codepage is cp1252); a multi-file edit script that asserts mid-way can leave earlier files written and later ones not, so check git diff --stat before committing.
-
-*2026-12-21, from FAC-517, approved in the Inbox.*
-
 ## Symptom: a decoder wrapper's unit tests pass but real photos are dropped (FAC-520: UPC-...
 
 Symptom: a decoder wrapper's unit tests pass but real photos are dropped (FAC-520: UPC-E). Cause: the test mocked the library's output in an assumed shape (8-digit UPC-E) while zxing-wasm 3.1.9 returns it pre-expanded as 13 digits. Fix: capture real output by running the real reader in node (vi.importActual plus wasmBinary from node_modules) on a fixture the library's writer generated, and assert on that, not on a hand-written mock.
 
 *2026-12-21, from FAC-520, approved in the Inbox.*
-
-## A Python script that edits docs/STORES.md fails with UnicodeDecodeError ('charmap' code...
-
-A Python script that edits docs/STORES.md fails with UnicodeDecodeError ('charmap' codec) on this Windows machine, because the file has emoji and Python's default encoding is cp1252. Open the file with encoding='utf-8' (and newline='' for CRLF), or set PYTHONUTF8=1.
-
-*2026-12-21, from FAC-521, approved in the Inbox.*
 
 ## Symptom: a full npm run test:e2e fails scan-groceries.spec.js 'offers Add by hand for a...
 
@@ -262,3 +250,9 @@ Symptom: e2e lookup tests, often in a spec merged from another card, show 'No pr
 Symptom: e2e tests on /items (varying 'Already in your pantry' tests in pantry.spec.js, such as pantry.spec.js:295 'asks with same name when oats is added') fail now and then, more under the full `npm run test:e2e` load: the dialog never appears and both 'oats' and 'Oats' are saved, or a saved item disappears from the list. It also failed on origin/dev (6 of 60 with --repeat-each=60). Cause: src/pages/Items.jsx matches duplicates only against the items loaded in state, so clicking Add before the list has loaded skips the prompt; and React.StrictMode sends GET /api/ingredients twice in development, so a late second answer overwrites the list after a save. Fix: in the app, wait for the list before allowing Add, rather than only making the spec wait; in specs, before typing, wait until every GET /api/ingredients request has been answered (a visible card or the 'Your items (n)' heading only proves the first answer arrived). To check, rerun pantry.spec.js on its own.
 
 *2026-12-22, from FAC-532, FAC-611, FAC-695, added to on 2026-12-27.*
+
+## Symptom: a scripted Python edit of a file with non-ASCII text fails on this Windows mac...
+
+Symptom: a scripted Python edit of a file with non-ASCII text fails on this Windows machine: an edit of README.md finds no match for text with em-dashes, or a script that edits docs/STORES.md (which has emoji) stops with UnicodeDecodeError ('charmap' codec). Cause: Python's default encoding here is cp1252. Fix: open the file with encoding='utf-8' (and newline='' for CRLF), or set PYTHONUTF8=1. Also, a multi-file edit script that asserts mid-way can leave earlier files written and later ones not, so check git diff --stat before committing.
+
+*2026-12-21, from FAC-517, FAC-521, added to on 2026-12-29.*
